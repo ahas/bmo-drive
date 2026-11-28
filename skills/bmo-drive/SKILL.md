@@ -1,69 +1,72 @@
 ---
 name: bmo-drive
-description: How the bmo-drive MCP tools walk, read, write, copy, move and share the files of a place: the owner's drive, a machine's volumes, its S3-compatible store or another machine's volumes, with the arguments each takes.
+description: How the bmo-drive tools walk, read, write, copy, move, delete and share the files of a place (the owner's drive, this machine's volumes, its S3-compatible store or a node's volumes), with the arguments each takes.
 ---
 
 # bmo-drive
 
-The drive service walks files across places: the volumes of the machine it stands on, that machine's
-S3-compatible store and the volumes of the other machines its node list holds, which are the
-administrator's alone, and each owner's own BMO drive. The `bmo-drive` MCP server
-reaches the service through its own client, one tool for each route a harness needs.
-
-## Starting the server
-
-Register the server with the harness as a stdio MCP server:
-
-```
-bmo-drive mcp
-```
-
-It reaches the service at the settings' `server.listen` with the settings' token. `--address <url>` names
-another service; the token is still the settings' (`BMO_DRIVE_SERVER__TOKEN` sets it from the environment).
-It acts for the administrator's owner key unless `--owner <key>` or `BMO_DRIVE_OWNER` names another; any
-other owner reaches its own drive alone.
+The drive service walks files across places: each owner's own BMO drive, and for the administrator alone
+this machine's volumes, its S3-compatible store (Garage) and the volumes of the nodes it knows. The
+`bmo-drive` MCP server has one tool for each step below.
 
 ## Places first
 
-Every tool but `drive_places` names a place by its `placeName`, so start with
-`drive_places`. It lists the owner's BMO drive (`drive`), then, for the administrator, this machine's
-volumes (`volume:<mount>`) and its store (`garage`); with `nodeName`
-it lists that node's volumes (`node:<nodeName>:<mount>`) instead, reading the node over the network. A place
-whose `reason` is set cannot be opened now; its `reasonCode` says why.
+Every tool but `drive_places` takes a `placeName`, so start with `drive_places`. It lists the owner's drive
+(`drive`), then, for the administrator, this machine's volumes (`volume:<mount>`) and its store (`garage`).
+Pass `nodeName` to list that node's volumes (`node:<nodeName>:<mount>`) instead. A place whose `reason` is
+set cannot be opened now; its `reasonCode` says why.
+
+A path is names joined by `/` from the place's top, never with `.` or `..`.
 
 ## Walking and reading
 
-- `drive_entries` lists the folder at `path` (the place's top where none is given) a page at a time:
-  `after` is how many entries were already read, `limit` how many to read, and `totalCount` how many the
-  folder holds. `sort` (`name`, `byteCount`, `changedAt`), `order` and `folders` shape the listing.
-- A path is names joined by `/` from the place's top, never with `.` or `..`. `drive_read`, `drive_write`,
-  `drive_move` and `drive_delete` take the entry's path as `entryPath`; `drive_entries` and `drive_share` take it as
-  `path`.
-- `drive_read` answers a file's bytes in base64, at most 4 MiB from `start`. Read a longer file a part at
-  a time, moving `start` on by `byteCount` until it reaches `fileByteCount`.
+- `drive_entries` with `placeName` and `path` (default: the place's top) lists a folder a page at a time.
+  `after` is how many entries were already read, `limit` how many to read, and the answer's `totalCount` how
+  many the folder holds. `sort` (`name`, `byteCount`, `changedAt`), `order` and `folders` shape the list.
+- `drive_read` with `placeName` and `entryPath` answers a file's bytes in base64. Pass `start` (default: 0)
+  and `byteCount` (default and most: 4 MiB). For a longer file, move `start` on by the answer's `byteCount`
+  until it reaches `fileByteCount`.
 
 ## Changing
 
-- `drive_write` writes a whole file from base64 `content`, replacing what stands there; `conflict` set to
-  `refuse`, `rename` or `skip` asks otherwise.
-- `drive_folder` makes a folder, `drive_copy` copies entries into a folder of the same place or of the place
-  `toPlaceName` names, `drive_move` renames or moves an entry inside its place, and `drive_delete` deletes
-  an entry, a folder with everything in it. To move between places, copy and then delete what was copied.
-- A name already taken is refused with `conflict` and the colliding `names` unless `conflict` says to
-  `replace`, `rename` (keep both) or `skip`.
-- Some locations are protected and refuse every change with `protected`; reading them is untouched.
-- A write into the BMO drive of an owner with a quota is refused with `quota-exceeded` (413) where it would
-  take the drive past its quota; the refusal carries `usedBytes` and `quotaBytes`.
+- `drive_write` with `placeName`, `entryPath` and base64 `content` writes a whole file. `conflict`
+  (`replace`, `refuse`, `rename` or `skip`; default: `replace`) settles a name already taken.
+- `drive_folder` with `placeName` and `path` makes a folder.
+- `drive_copy` with `placeName`, `paths` (a list) and `to` (the folder they go into) copies entries.
+  Pass `toPlaceName` to copy into another place; default: the same place.
+- `drive_move` with `placeName`, `entryPath` and `path` (where it goes) renames or moves an entry inside
+  its place. To move between places, copy, then delete what was copied.
+- `drive_delete` with `placeName` and `entryPath` deletes an entry, a folder with everything in it.
+- `drive_folder`, `drive_copy` and `drive_move` refuse a name already taken with `conflict` and the
+  colliding `names`, unless you pass `conflict` as `replace`, `rename` (keep both) or `skip`.
 
 ## Sharing
 
-`drive_share` with `placeName` and `path` makes a link to one file or folder, until `expiresAt` (epoch milliseconds) or with no end
-where none is given; asking again for the same entry hands back the link that stands. Hand the person the
-link's `url`: it opens a page with a download, a folder downloading as its zip.
+`drive_share` with `placeName` and `path` makes a link to one file or folder. Pass `expiresAt` in epoch
+milliseconds; default: no end. Pass `actorName` for who makes it. Asking again for the same entry gives back
+the link that exists. Hand the person the answer's `url`: it opens a download page, a folder downloading as
+a zip.
 
 ## Refusals
 
-A refused call comes back as a tool error whose text is the service's `status`, `code` and `error`. The
-codes are the service's (`docs/api.md`, 「Refusals」): `not-found`, `conflict`, `bad-request`,
-`upstream-failed` for a node or the store that did not answer, and the service's own rule codes such as
-`outside-place`, `place-top`, `is-folder`, `protected`, `quota-exceeded` and `storage-unready`.
+A tool error's text is JSON with `status`, `code` and `error`, the service's English sentence. Match on
+`code`:
+
+| Code | What to do |
+|---|---|
+| `not-found` | Nothing at that place or path. List the folder again with `drive_entries`. |
+| `conflict` | The name is taken; the answer's `names` lists them. Call again with `conflict` set to `replace`, `rename` or `skip`, as the person wants. |
+| `bad-request`, `bad-name` | The arguments or a new name do not fit. Fix what the sentence names and call again. |
+| `outside-place`, `link-loop`, `place-top`, `into-itself` | The path leaves its place, loops, names the place's top, or puts a folder inside itself. Pick another path. |
+| `is-folder`, `not-folder`, `folder-taken` | The entry is not the kind the tool takes. List the folder and pick the right entry. |
+| `protected` | The location refuses every change; reading it still works. Do not retry; say so. |
+| `no-permission`, `forbidden` | This owner may not read or change it. Do not retry; say so. |
+| `quota-exceeded` | The write would pass the drive's quota (`usedBytes`, `quotaBytes`). Tell the person; free space first. |
+| `bad-expiry` | `expiresAt` has passed. Pass a time in the future, or leave it out. |
+| `not-shareable` | Only a file or a folder can be shared. Pick one. |
+| `outside-bucket`, `no-bucket`, `bucket-not-file`, `bucket-rename`, `bucket-move` | Garage needs a path inside a bucket, and a bucket is never renamed, moved or read as a file. Fix the path. |
+| `garage-closed`, `storage-unready` | The store or the drive cannot be opened now; the sentence says why. Report it; do not retry in a loop. |
+| `upstream-failed` | A node or the store did not answer. Try once more, then report the sentence. |
+| `failed-io`, `failed` | The file system refused; the sentence says why. Report it. |
+| `unauthorized` | The server's token is wrong. Report the sentence; do not retry. |
+| no `code` | The service could not be reached. Report the sentence. |

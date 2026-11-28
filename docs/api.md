@@ -448,7 +448,7 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
 ## The harness plugin
 
 The plugin is `bmo-drive`: the MCP server `bmo-drive mcp` starts and the skill
-`skills/bmo-drive/SKILL.md`, which tells a harness when and how to use it. The server reaches the service
+`skills/bmo-drive/SKILL.md`, which tells a harness how to use it. The server reaches the service
 at `--address`, or at the settings' `server.listen` where none is given, with the settings' token; it acts
 for the owner key `--owner` or `BMO_DRIVE_OWNER` gives, else the settings' `owners.administrator`; and each
 tool is one call of the service's own client. A refusal comes back as a tool error carrying the route's
