@@ -63,8 +63,8 @@ under `drive.*`, with `drive.error.<code>` for each refusal code of `docs/api.md
   module `bundle.js`, whose default export holds the two pages' routes, the stylesheet `bundle.css`, the
   utility classes the screens use on the layer's tokens, `words.json`, the language pack as one object keyed
   by locale, and `layer.json`. The components and the Vue and Nuxt functions the pages use without importing
-  them are imported in the build, which stands in `client/console/`. A deployment builds the folder in each
-  release, and the service answers its files with its manifest.
+  them are imported in the build, which stands in `client/console/`. The building machine builds the folder and
+  copies it into each release, and the service answers its files with its manifest.
 - **The layer.** `client/vendor/` holds bmo-ui's release file as bmo-ui's release verb wrote it, the one
   bmo-chat's `shared-versions.toml` pins; the bundle is installed, built and typechecked against it. The
   component library stands at the exact version that release names, and the install applies the layer's own
