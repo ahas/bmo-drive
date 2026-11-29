@@ -1,6 +1,7 @@
 //! Routes, the calls they answer, their refusals, and the router the service stands them on
 //! (`docs/api.md`, 「Conventions」).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::pin::Pin;
@@ -12,6 +13,7 @@ use axum::http::{Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{MethodFilter, MethodRouter};
+use bmo_app_service::Refusal;
 use bmo_console_face::ConsoleFace;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -93,15 +95,20 @@ pub fn route_faults() -> Vec<String> {
     .collect()
 }
 
-/// A refusal: a status, and a body carrying a kebab-case code under `code` and an English sentence under
-/// `error` (`docs/api.md`, 「Refusals」).
+/// A refusal: a status, and a body in the platform's refusal shape, a kebab-case code under `code`, an English
+/// sentence under `error`, and where the caller may not do what it asked, who may under `whoMay` and the step
+/// it takes instead under `next` (`docs/api.md`, 「Refusals」).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refused {
   pub status: StatusCode,
   /// The kebab-case code a caller matches on.
-  pub code: &'static str,
+  pub code: Cow<'static, str>,
   /// The English sentence, for a log.
   pub error: String,
+  /// Who may do what was refused.
+  pub who_may: Option<Box<str>>,
+  /// The step the caller takes instead.
+  pub next: Option<Box<str>>,
   /// What else the body carries beside them, under the names the route gives it.
   pub more: Map<String, Value>,
 }
@@ -111,10 +118,24 @@ impl Refused {
   pub fn new(status: StatusCode, code: &'static str, error: impl Into<String>) -> Self {
     Self {
       status,
-      code,
+      code: Cow::Borrowed(code),
       error: error.into(),
+      who_may: None,
+      next: None,
       more: Map::new(),
     }
+  }
+
+  /// Who may do what was refused.
+  pub fn who_may(mut self, who: impl Into<String>) -> Self {
+    self.who_may = Some(who.into().into_boxed_str());
+    self
+  }
+
+  /// The step the caller takes instead.
+  pub fn next(mut self, next: impl Into<String>) -> Self {
+    self.next = Some(next.into().into_boxed_str());
+    self
   }
 
   /// A body or a query not of the route's shape: 400 `bad-request`, the sentence naming what is wrong.
@@ -170,12 +191,39 @@ impl std::fmt::Display for Refused {
   }
 }
 
+impl From<bmo_app_service::Refused> for Refused {
+  fn from(refused: bmo_app_service::Refused) -> Self {
+    let Refusal {
+      code,
+      error,
+      who_may,
+      next,
+    } = refused.refusal;
+
+    Self {
+      status: refused.status,
+      code: Cow::Owned(code),
+      error,
+      who_may: who_may.map(String::into_boxed_str),
+      next: next.map(String::into_boxed_str),
+      more: Map::new(),
+    }
+  }
+}
+
 impl IntoResponse for Refused {
   fn into_response(self) -> Response {
+    let refusal = Refusal {
+      code: self.code.into_owned(),
+      error: self.error,
+      who_may: self.who_may.map(String::from),
+      next: self.next.map(String::from),
+    };
     let mut body = self.more;
 
-    body.insert("code".into(), json!(self.code));
-    body.insert("error".into(), json!(self.error));
+    if let Value::Object(fields) = json!(refusal) {
+      body.extend(fields);
+    }
 
     (self.status, Json(Value::Object(body))).into_response()
   }

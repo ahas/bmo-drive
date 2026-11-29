@@ -54,7 +54,8 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
     .await
     .map_err(|why| format!("{listen} could not be listened on: {why}"))?;
 
-  bmo_app_service::serve_until(listener, router, async move {
+  let running_work = bmo_app_service::manifest!()?.running_work;
+  bmo_app_service::serve_as_until(listener, router, running_work, async move {
     bmo_app_service::shutdown_signal().await;
     events.stop();
   })

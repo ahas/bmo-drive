@@ -236,7 +236,7 @@ async fn every_other_route_takes_either_token_held_to_the_key_and_the_role() {
   assert_eq!(body["code"], "forbidden");
 
   // The machine branch stays the administrator's key's alone, whatever role a member's key comes with.
-  assert_eq!(status("/nodes", Some(CONSOLE_TOKEN), Some("1"), Some("administrator")).await, 404);
+  assert_eq!(status("/nodes", Some(CONSOLE_TOKEN), Some("1"), Some("administrator")).await, 403);
   assert_eq!(status("/nodes", Some(CONSOLE_TOKEN), Some(ADMINISTRATOR), Some("member")).await, 502);
 }
 

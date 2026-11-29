@@ -42,10 +42,11 @@ impl Owner {
   /// characters.
   pub fn checked(key: Option<&str>, role: Option<&str>, settings: &Settings) -> Result<Self, Refused> {
     if !role.and_then(ConsoleRole::of_name).is_some_and(|held| held.allows(console::ROLE)) {
-      return Err(Refused::forbidden(format!(
-        "the route needs a role allowing {}, Owner-Role",
-        console::ROLE.name()
-      )));
+      return Err(
+        Refused::forbidden(format!("the route needs a role allowing {}, Owner-Role", console::ROLE.name()))
+          .who_may(format!("a reader holding the role {} or one above it", console::ROLE.name()))
+          .next("Call through the console signed in as a reader holding that role, which sets Owner-Role."),
+      );
     }
 
     Self::keyed(key, settings)
@@ -58,14 +59,26 @@ impl Owner {
       Some(key) if !key.is_empty() => {
         Err(Refused::bad_request("the owner key is longer than 200 characters"))
       }
-      _ => Err(Refused::forbidden("the route needs an owner key, Owner-Key")),
+      _ => Err(
+        Refused::forbidden("the route needs an owner key, Owner-Key")
+          .who_may("a call naming the owner it acts for in Owner-Key")
+          .next("Call through the console, which sets Owner-Key, or name the owner key in Owner-Key."),
+      ),
     }
   }
 
-  /// Nothing where the owner is the administrator; to any other, what is the administrator's alone is
-  /// answered as if it did not stand, saying `error`.
-  pub fn administrator_only(&self, error: &str) -> Result<(), Refused> {
-    if self.administrator { Ok(()) } else { Err(Refused::not_found(error)) }
+  /// Nothing where the owner is the administrator; to any other, `what` is refused 403 as the administrator's
+  /// alone, saying who may and what to do instead.
+  pub fn administrator_only(&self, what: &str) -> Result<(), Refused> {
+    if self.administrator {
+      return Ok(());
+    }
+
+    Err(
+      Refused::forbidden(format!("{what} is the drive administrator's alone"))
+        .who_may("the drive's administrator, the owner key the setting owners.administrator names")
+        .next("Ask the drive's administrator, or work in your own BMO drive, the place drive."),
+    )
   }
 }
 

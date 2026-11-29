@@ -62,3 +62,8 @@ value = "http://127.0.0.1:{{port.drive.server}}"
 file = "env/web-console.env"
 key = "DRIVE_TOKEN"
 value = "{{token.drive.console}}"
+
+# A skill of the service's, handed with the first call of its tools.
+[[skill]]
+name = "bmo-drive"
+dir = "skills/bmo-drive"

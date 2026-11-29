@@ -312,7 +312,7 @@ impl Route for StorageRead {
   const PATH: &'static str = "/storage";
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    call.owner()?.administrator_only("no such route for this owner")?;
+    call.owner()?.administrator_only("the storage")?;
 
     let settings = &call.standing().settings;
     let storage = &settings.storage;
@@ -341,7 +341,7 @@ crate::route!(StorageRead);
 
 /// The owner a quota route's path names, asked by the administrator alone.
 async fn quota_owner(call: &mut Call) -> Result<Owner, Refused> {
-  call.owner()?.administrator_only("no such route for this owner")?;
+  call.owner()?.administrator_only("a quota")?;
 
   let key = call.path_param("ownerKey").await?;
 

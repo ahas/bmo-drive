@@ -41,7 +41,18 @@ impl ToolFailure {
         status,
         answer: Some(answer),
         ..
-      }) => json!({ "status": status, "code": answer.code, "error": answer.error, "names": answer.names }),
+      }) => {
+        let mut content =
+          json!({ "status": status, "code": answer.code, "error": answer.error, "names": answer.names });
+
+        if let Some(who_may) = &answer.who_may {
+          content["whoMay"] = json!(who_may);
+        }
+        if let Some(next) = &answer.next {
+          content["next"] = json!(next);
+        }
+        content
+      }
       Self::Client(failure @ ClientFailure::Answered { status, .. }) => {
         json!({ "status": status, "error": failure.to_string() })
       }

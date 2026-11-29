@@ -49,8 +49,9 @@ a zip.
 
 ## Refusals
 
-A tool error's text is JSON with `status`, `code` and `error`, the service's English sentence. Match on
-`code`:
+A tool error's text is JSON with `status`, `code` and `error`, the service's English sentence; a refusal of what
+this owner may not do also carries `whoMay`, who may do it, and `next`, the step to take instead, which you tell
+the person. Match on `code`:
 
 | Code | What to do |
 |---|---|
@@ -60,7 +61,7 @@ A tool error's text is JSON with `status`, `code` and `error`, the service's Eng
 | `outside-place`, `link-loop`, `place-top`, `into-itself` | The path leaves its place, loops, names the place's top, or puts a folder inside itself. Pick another path. |
 | `is-folder`, `not-folder`, `folder-taken` | The entry is not the kind the tool takes. List the folder and pick the right entry. |
 | `protected` | The location refuses every change; reading it still works. Do not retry; say so. |
-| `no-permission`, `forbidden` | This owner may not read or change it. Do not retry; say so. |
+| `no-permission`, `forbidden` | This owner may not read or change it. Do not retry; tell the person who may (`whoMay`) and what to do next (`next`). |
 | `quota-exceeded` | The write would pass the drive's quota (`usedBytes`, `quotaBytes`). Tell the person; free space first. |
 | `bad-expiry` | `expiresAt` has passed. Pass a time in the future, or leave it out. |
 | `not-shareable` | Only a file or a folder can be shared. Pick one. |

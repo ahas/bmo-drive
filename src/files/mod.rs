@@ -551,9 +551,9 @@ impl Places for Machine {
 }
 
 /// Nothing where `owner` reaches the place `id`: its own space always, the machine branch as the
-/// administrator alone; to anyone else a machine place is no place.
+/// administrator alone; to anyone else a machine place is refused.
 fn reaches(id: &str, owner: &Owner) -> Result<(), Refused> {
-  if id == SPACE { Ok(()) } else { owner.administrator_only("no such place") }
+  if id == SPACE { Ok(()) } else { owner.administrator_only("a machine place") }
 }
 
 /// The places a place name reaches for `owner`: its own space, or the reading of the machine the place
@@ -605,7 +605,7 @@ impl Route for PlacesList {
     let query: PlacesQuery = call.query()?;
     let all = match named_node(query.node_name) {
       Some(name) => {
-        owner.administrator_only("no such node")?;
+        owner.administrator_only("a node's places")?;
         node::machine(call.standing(), &name, false).await?.places()?
       }
       None => {
@@ -634,7 +634,7 @@ impl Route for MachineRead {
   const PATH: &'static str = "/machine";
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    call.owner()?.administrator_only("no such machine")?;
+    call.owner()?.administrator_only("the machine")?;
 
     let query: MachineQuery = call.query()?;
     let machine = match named_node(query.node_name) {
@@ -661,7 +661,7 @@ impl Route for NodesList {
   const PATH: &'static str = "/nodes";
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    call.owner()?.administrator_only("no such route for this owner")?;
+    call.owner()?.administrator_only("the node list")?;
 
     let query: NodesQuery = call.query()?;
     let all = node::listed(call.standing())

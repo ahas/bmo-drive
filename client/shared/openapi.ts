@@ -759,6 +759,10 @@ export interface components {
             error: string;
             /** @description Every entry that would collide, beside a `conflict` over a name already taken. */
             names?: string[] | null;
+            /** @description The step the caller takes instead, beside a refusal of what the caller may not do. */
+            next?: string | null;
+            /** @description Who may do what was refused, beside a refusal of what the caller may not do. */
+            whoMay?: string | null;
         };
     };
     responses: {

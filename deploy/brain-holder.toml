@@ -1,0 +1,11 @@
+# Generated from bmo-app.toml by bmo-app-sdk's bmo-app-declare.
+# Change the manifest and run `bmo-app-declare bmo-app.toml` again; do not hand-edit this file.
+# This service's standing line in every agent's brain: when to reach for it. How its tools are
+# called is their skill's and manual's, handed with a tool's first call in a session.
+held_by = "drive"
+
+[[memory]]
+key = "drive.when"
+type = "tip"
+recall_condition = "a file to find, read, write or share in a drive"
+text = "Start with drive_places, then walk, read, write or share the place's files with the drive_* tools."

@@ -52,8 +52,9 @@ in the same commit and follows the version rule (「Versions」).
   by the key, as follows.
 - **The administrator's key** is the setting `owners.administrator`. The machine branch (「Places」, the
   machines and the nodes), the quotas and the storage are that key's alone: to any other key a machine
-  place, `GET /machine`, a node, `GET /storage` and `GET`/`PUT /quotas/{ownerKey}` are answered 404
-  `not-found`, as if they did not stand. An empty setting makes no key the administrator.
+  place, `GET /machine`, a node, `GET /nodes`, `GET /storage` and `GET`/`PUT /quotas/{ownerKey}` are refused 403
+  `forbidden`, naming the administrator as the one who may and the owner's own drive as the next step. An empty
+  setting makes no key the administrator.
 - **Every other route acts for the key it is given:** the place `drive` is that owner's own space
   (`docs/files.md`, 「The BMO drive」), the share links listed and taken away are that owner's, the member
   shares granted and taken off are that owner's, the member shares read are those naming that key as their
@@ -119,8 +120,8 @@ kind, its `id` the event number, and its `data` `{"id", "kind", "at", "data"}`.
 - **`GET /places`** lists the asking owner's BMO drive, the place `drive`, then, for the administrator,
   this machine's places, read now: its volumes, then its Garage where it has one. With `nodeName` it lists
   that node's volumes instead, from the node's reading of the last minute or, where none stands, read now
-  (`docs/files.md`, 「A node's drives」), and to any key but the administrator's it is refused 404
-  `not-found`. The places stand in that one order, and the cursor `after` is how many of them were already
+  (`docs/files.md`, 「A node's drives」), and to any key but the administrator's it is refused 403
+  `forbidden`. The places stand in that one order, and the cursor `after` is how many of them were already
   read; `limit` is 1 to 1000, 1000 where none is asked.
 - **`GET /machine`** is this machine and its drives, read now; with `nodeName`, that node, read now, the
   reading replacing the one its places were listed from. It is the administrator's alone.
@@ -358,6 +359,11 @@ them as the contract names. This section names only what the drive hands the cra
 
 ## Refusals
 
+Every refusal is the platform's refusal shape (bmo-app-sdk's `docs/service.md`, 「Refusals and notices」): `code`
+and `error`, with `names` beside a `conflict` and `usedBytes` and `quotaBytes` beside a `quota-exceeded`; and a
+refusal of what the caller may not do, every 403 `forbidden`, also carries `whoMay`, who may do it, and `next`,
+the step the caller takes instead. A refusal of anything else leaves both out.
+
 Beside the common codes of bmo-chat's `docs/conventions.md` (「Errors」), which this service answers as
 that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route`, `not-found`, `conflict`,
 `gone`, `failed`, `upstream-failed`), these are the service's own, each answered 422 but `quota-exceeded`, answered
@@ -396,11 +402,12 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
   get, a count, sort, order or conflict not among its own, an upload with no `Content-Length` and an upload
   that ended before its length; the sentence names which.
 - **`forbidden`** covers a route that takes the owner key asked without it or with an empty one, or without
-  an `Owner-Role` that allows `member` (「Owners」).
+  an `Owner-Role` that allows `member`, and the machine branch, the node list, the storage and the quotas asked
+  for by any key but the administrator's (「Owners」); `whoMay` names the reader the route needs or the
+  administrator, and `next` the console call or the owner's own drive.
 - **`not-found`** covers nothing at a path, a place the current reading does not list, a node the node list
-  does not hold, the machine branch, the node list, the storage and the quotas asked for by any key but the
-  administrator's, a share link as above, and a member share asked by any key but its owner's or, for a
-  reading, its member's.
+  does not hold, a share link as above, and a member share asked by any key but its owner's or, for a reading,
+  its member's.
 - **`conflict`** covers a name already taken (with `names`) and a bucket asked to be deleted that still
   holds objects.
 - **`upstream-failed`** covers the node service not answering, a node that could not be reached or whose

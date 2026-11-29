@@ -37,7 +37,7 @@ pub enum ClientFailure {
   #[error("the service answered {status}: {}", answer.as_ref().map_or(body.as_str(), |answer| answer.error.as_str()))]
   Answered {
     status: u16,
-    answer: Option<WireError>,
+    answer: Option<Box<WireError>>,
     body: String,
   },
   /// The service answered, but not in the route's shape.

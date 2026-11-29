@@ -12,7 +12,7 @@ DATA_ROOT="$HOME/.local/share/bmo/data"
 DATA_FOLDER="drive"
 CHECKOUT="~/repos/ahas/bmo/services/drive"
 TOOL=""
-HOLDER=""
+HOLDER="drive"
 CHECKOUTS="${BMO_DATA_DIR:-$HOME/.local/share/bmo/data}/testbed/checkouts.toml"
 
 DRY=1

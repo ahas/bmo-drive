@@ -13,6 +13,7 @@ data_folder = "drive"
 service_port = 13110
 port_name = "drive.server"
 checkout = "~/repos/ahas/bmo/services/drive"
+holder = "drive"
 base_libraries = ["bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"]
 shared_versions = "bmo-chat"
 korean_ledger = "korean-ledger.json"
@@ -65,3 +66,19 @@ value = "http://127.0.0.1:{{port.drive.server}}"
 file = "env/web-console.env"
 key = "DRIVE_TOKEN"
 value = "{{token.drive.console}}"
+
+# The service's standing line in every agent's brain, held by its holder: when to reach for it.
+[[memory]]
+key = "drive.when"
+type = "tip"
+recall_condition = "a file to find, read, write or share in a drive"
+text = "Start with drive_places, then walk, read, write or share the place's files with the drive_* tools."
+
+# How its tools are used, handed with the first call of any of them.
+[[skill]]
+name = "bmo-drive"
+dir = "skills/bmo-drive"
+
+# The release a person's machine runs, packed as an artifact: what it keeps beside the binaries.
+[artifact]
+keep = ["client/dist", "settings.toml", "skills"]

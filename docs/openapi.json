@@ -1058,6 +1058,20 @@
               "array",
               "null"
             ]
+          },
+          "next": {
+            "description": "The step the caller takes instead, beside a refusal of what the caller may not do.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whoMay": {
+            "description": "Who may do what was refused, beside a refusal of what the caller may not do.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

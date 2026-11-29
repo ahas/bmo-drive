@@ -63,7 +63,19 @@ set -eu
 bmo pocket app deploy/app.toml
 '''
 
-# The release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md): the binary, the
-# built console, the app declaration under deploy/, the repository's settings and its skill.
+# This service's standing line in every agent's brain, declared once the service is up (the brain's
+# docs/boundary-api.md, 「Declarations and holders」); a machine with no brain passes.
+[[deploy.step]]
+id = "holder-declare"
+phase = "after-health"
+command = '''
+set -eu
+brain="$HOME/.local/share/bmo-brain/deploy/bin/bmo-brain"
+[ -x "$brain" ] || exit 0
+"$brain" holder declare deploy/brain-holder.toml
+'''
+
+# The release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md): the binaries
+# and what the release keeps beside them.
 [artifact]
 keep = ["client/dist", "settings.toml", "skills"]

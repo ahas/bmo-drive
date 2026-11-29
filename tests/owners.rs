@@ -208,7 +208,7 @@ async fn a_write_past_the_quota_is_refused_before_anything_changes() {
     ),
     (422, "no-quota".into())
   );
-  assert_eq!(status(owner.quota("7").await.unwrap_err()).0, 404);
+  assert_eq!(status(owner.quota("7").await.unwrap_err()).0, 403);
 }
 
 #[tokio::test]
@@ -240,8 +240,18 @@ async fn the_machines_are_the_administrators_alone() {
   assert_eq!(storage.default_quota_bytes, DEFAULT_QUOTA);
   assert!(storage.reason.is_none());
 
-  assert_eq!(status(owner.machine(&MachineQuery::default()).await.unwrap_err()).0, 404);
-  assert_eq!(status(owner.entries(&volume, &EntriesQuery::default()).await.unwrap_err()).0, 404);
+  let ClientFailure::Answered {
+    status: 403,
+    answer: Some(refusal),
+    ..
+  } = owner.machine(&MachineQuery::default()).await.unwrap_err()
+  else {
+    panic!("a member's read of the machine is refused 403");
+  };
+  assert_eq!(refusal.code, "forbidden");
+  assert!(refusal.who_may.is_some_and(|who| who.contains("administrator")));
+  assert!(refusal.next.is_some());
+  assert_eq!(status(owner.entries(&volume, &EntriesQuery::default()).await.unwrap_err()).0, 403);
   assert_eq!(
     status(
       owner
@@ -253,9 +263,9 @@ async fn the_machines_are_the_administrators_alone() {
         .unwrap_err()
     )
     .0,
-    404
+    403
   );
-  assert_eq!(status(owner.storage().await.unwrap_err()).0, 404);
+  assert_eq!(status(owner.storage().await.unwrap_err()).0, 403);
 }
 
 #[tokio::test]
@@ -334,5 +344,5 @@ async fn share_links_open_in_both_branches() {
     })
     .await
     .unwrap_err();
-  assert_eq!(status(refused).0, 404);
+  assert_eq!(status(refused).0, 403);
 }

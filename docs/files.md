@@ -36,8 +36,9 @@ flowchart TD
 - **The files split in two branches:**
   - **the machines:** this machine's volumes, its Garage and the nodes' volumes (「The machines」, 「The
     places」). They are the administrator's alone, the owner whose key the settings name as the
-    administrator's. To every other key they are answered as if they did not stand: none of them is
-    listed, and a machine place, this machine or a node asked for is not found.
+    administrator's. To every other key none of them is listed, and a machine place, this machine or a
+    node asked for is refused as the administrator's alone, naming the administrator and the owner's own
+    drive as the next step.
   - **the BMO drive:** one personal space for every owner key, the administrator's among them (「The BMO
     drive」). Each owner sees only their own.
 - **A caller learns which branches are its from the service,** never from a name: the service answers
