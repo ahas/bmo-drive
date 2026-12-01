@@ -1,6 +1,6 @@
 {
   "drive": {
-    "title": "Files",
+    "title": "Drive",
     "label": {
       "chosen": "{n} items · {name} selected",
       "chosen_many": "{n} items · {k} selected",

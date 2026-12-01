@@ -1,6 +1,6 @@
 {
   "drive": {
-    "title": "파일",
+    "title": "드라이브",
     "label": {
       "chosen": "{n}개 항목 · {name} 선택",
       "chosen_many": "{n}개 항목 · {k}개 선택",
