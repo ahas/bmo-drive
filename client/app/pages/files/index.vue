@@ -5,7 +5,8 @@
        under the toolbar, and the other two rise from the bottom edge. -->
   <UDashboardPanel id="files" :ui="{ body: 'p-0 sm:p-0 gap-0 sm:gap-0 overflow-y-hidden [&>*]:max-w-none' }">
     <template #header>
-      <UDashboardNavbar :title="$t('drive.title')" icon="i-material-symbols-folder-open-outline" />
+      <!-- The console draws the bar where it offers one, its window's buttons with it; the page draws its own elsewhere. -->
+      <UDashboardNavbar v-if="consoleBar === null" :title="$t('drive.title')" icon="i-material-symbols-folder-open-outline" />
     </template>
 
     <template #body>
@@ -250,6 +251,11 @@ import type { FilesPress } from "../../components/DriveList.vue";
 import type { FilesUploading } from "bmo-ui/app/components/FilesProgress.vue";
 import type { BarAction, BarProperty } from "bmo-ui/app/domain/tabs";
 import type { BreadcrumbItem, ContextMenuItem, DropdownMenuItem, SplitterItem } from "@nuxt/ui";
+
+// The console's title bar (bmo-web's docs/web.md, 「The title bar」): the console draws it over this screen, its
+// window's buttons with it in the desktop app, wherever it offers one.
+definePageMeta({ consoleTitleBar: true });
+const consoleBar = inject<object | null>("bmo-console-title-bar", null);
 
 // The Files screen (docs/files.md). The place, the folder, the chosen
 // file, the view and the sort live in the address; how wide the parts are, and the folder each viewer
