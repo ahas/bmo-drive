@@ -303,6 +303,20 @@ starts; an entry that fails once the zip has started ends the answer as broken.
   - `content` reads a shared file at the empty path, or a file under a shared folder; a folder asked to be
     read as a file is refused 422 `is-folder`, and a path under a shared file 404 `not-found`.
 
+## As a project's source
+
+The drive answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
+project links a file or a folder of a person's own space. The three reads stand under `/project-source`, each
+named for its reader in `Owner-Key` alone, the role taken as `member`, and each reaches that reader's own space and
+nothing else: no machine place, and no other person's space. A thing's reference is its path from the space's
+top, and its one kind is `file`, a file or a folder.
+
+| Method and path | Sends | Answers |
+|---|---|---|
+| `GET /project-source/find` | query `kind?`, `q?`, `limit?` | 200, `items`: the entries of the folder `q` names before its last `/` (the top where it names none) whose names hold the words after it, letters compared without regard to case, each `ref`, `title` (its name) and `summary` (its folder); at most 50, 20 where no limit is asked |
+| `POST /project-source/resolve` | `refs` | 200, `items`: each `ref` with `state` `ok`, `title`, `icon`, `summary` (a file's length), `changedAt` and `path`, the console path that opens its folder in the files screen; or `gone` where nothing stands there now |
+| `GET /project-source/read` | query `ref` | 200, `text` and `truncated`: a file's first million bytes as UTF-8 text; 422 `no-text` for a folder or a file that is not text |
+
 ## The console face
 
 The service serves its Files screen and its file share page as a console face of bmo-ui's console plugin
