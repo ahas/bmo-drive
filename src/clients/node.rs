@@ -69,9 +69,13 @@ struct NodePage {
 }
 
 impl Node {
+  /// The node service at its address, asked over the road the base gives that address: its socket beside
+  /// its port where one answers on this machine, its address everywhere else.
   pub fn new(address: &str, token: &str) -> Self {
     Self {
-      http: reqwest::Client::new(),
+      http: bmo_app_transport::apply(reqwest::Client::builder(), address)
+        .build()
+        .unwrap_or_default(),
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
     }

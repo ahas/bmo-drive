@@ -224,12 +224,7 @@ async fn road(standing: &Standing, name: &str) -> Result<Result<Arc<dyn Road>, F
       hub_address,
       hub_token_file,
       agent_name,
-    } => Arc::new(HubRoad {
-      hub_address,
-      token_file: hub_token_file,
-      agent: agent_name,
-      shell: posix(),
-    }),
+    } => Arc::new(HubRoad::new(hub_address, hub_token_file, agent_name, posix())),
   }))
 }
 

@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use axum::body::Bytes;
 use base64::Engine;
@@ -252,7 +252,8 @@ async fn run_ssh(args: Vec<String>, input: Option<Upload>, output: mpsc::Sender<
   }
 }
 
-/// A hub node's road: its hub's exec aimed at its own agent.
+/// A hub node's road: its hub's exec aimed at its own agent, asked of that hub's address over the
+/// road the base gives it.
 pub struct HubRoad {
   /// The hub's control address.
   pub hub_address: String,
@@ -261,9 +262,29 @@ pub struct HubRoad {
   /// The name the hub knows the node's agent by.
   pub agent: String,
   pub shell: Arc<dyn Shell>,
+  /// The client of this hub's control address, on the road the base gives that address: the hub's
+  /// socket beside its port where one answers on this machine, its address everywhere else. A hub
+  /// stands where the node service names it, which is usually another machine, and then the address
+  /// carries the call.
+  http: reqwest::Client,
 }
 
-static HTTP: LazyLock<reqwest::Client> = LazyLock::new(reqwest::Client::new);
+impl HubRoad {
+  /// The road to a hub, with the client of that hub's own address.
+  pub fn new(hub_address: String, token_file: String, agent: String, shell: Arc<dyn Shell>) -> Self {
+    let http = bmo_app_transport::apply(reqwest::Client::builder(), &hub_address)
+      .build()
+      .unwrap_or_default();
+
+    Self {
+      hub_address,
+      token_file,
+      agent,
+      shell,
+      http,
+    }
+  }
+}
 
 // The key a hub's token file holds its control token under: the hub's own file format.
 const TOKEN_KEY: &str = "JAKE_CONTROL_TOKEN";
@@ -342,6 +363,7 @@ impl Road for HubRoad {
       token_file: self.token_file.clone(),
       agent: self.agent.clone(),
       shell: self.shell.clone(),
+      http: self.http.clone(),
     });
 
     tokio::spawn(async move {
@@ -371,7 +393,8 @@ impl HubRoad {
       Ok(token) => token,
       Err(why) => return Ended::Failed(why),
     };
-    let asked = HTTP
+    let asked = self
+      .http
       .post(format!("{}/exec?agent={}", self.hub_address, encoded(&self.agent)))
       .bearer_auth(&token)
       .json(&json!({ "shell": "linux", "command": script, "env": {} }))
@@ -434,7 +457,8 @@ impl HubRoad {
   }
 
   async fn cancel(&self, token: &str, id: &str) {
-    let _ = HTTP
+    let _ = self
+      .http
       .post(format!("{}/cancel", self.hub_address))
       .bearer_auth(token)
       .json(&json!({ "id": id }))
@@ -446,7 +470,8 @@ impl HubRoad {
   /// has arrived.
   async fn upload(&self, path: &str, upload: Upload) -> Result<(), String> {
     let token = self.token()?;
-    let answer = HTTP
+    let answer = self
+      .http
       .post(format!(
         "{}/upload?path={}&agent={}",
         self.hub_address,
