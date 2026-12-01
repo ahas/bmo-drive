@@ -14,6 +14,7 @@ service_port = 13110
 port_name = "drive.server"
 checkout = "~/repos/ahas/bmo/services/drive"
 holder = "drive"
+extension = "bmo-extension.toml"
 base_libraries = ["bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"]
 shared_versions = "bmo-chat"
 korean_ledger = "korean-ledger.json"
