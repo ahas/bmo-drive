@@ -1,5 +1,5 @@
-//! A node's own road (`docs/files.md`, 「A node's drives」): a batch ssh login with the arguments the node
-//! service hands out, or a jake hub's exec aimed at the node's agent. A script runs over it with its
+//! A node's own road (`docs/files.md`, 「A node's drives」): a batch ssh login with the arguments the
+//! node's connection lays out, or a hub's exec aimed at the node's agent. A script runs over it with its
 //! output handed on as it comes and its ending told apart; whoever stops listening stops the script. A
 //! key or a token is read for the one request that needs it and is part of no answer.
 
@@ -65,7 +65,7 @@ fn upload_failed(why: String) -> Refused {
   Refused::upstream(format!("the upload could not be put onto the node: {why}"))
 }
 
-/// An ssh node's road: a batch login with the arguments the node service hands out for it.
+/// An ssh node's road: a batch login with the arguments its connection lays out for it.
 pub struct SshRoad {
   /// The login's arguments, ahead of the command it runs: its options, the key, the port where it is
   /// not 22, and `user@host` last (`docs/api.md`, 「The node service」).
@@ -252,11 +252,13 @@ async fn run_ssh(args: Vec<String>, input: Option<Upload>, output: mpsc::Sender<
   }
 }
 
-/// A jake node's road: its hub's exec aimed at its own agent.
-pub struct JakeRoad {
-  pub hub_url: String,
-  /// The hub's token file, read for each request.
+/// A hub node's road: its hub's exec aimed at its own agent.
+pub struct HubRoad {
+  /// The hub's control address.
+  pub hub_address: String,
+  /// The file the hub's control token is kept in, read for each request.
   pub token_file: String,
+  /// The name the hub knows the node's agent by.
   pub agent: String,
   pub shell: Arc<dyn Shell>,
 }
@@ -283,7 +285,7 @@ fn expand_home(path: &str) -> PathBuf {
   }
 }
 
-impl JakeRoad {
+impl HubRoad {
   /// The control token out of the hub's token file, or what stood in the way of reading it.
   fn token(&self) -> Result<String, String> {
     let unread = || format!("the token file {} cannot be read", self.token_file);
@@ -327,7 +329,7 @@ fn said(body: &Value, field: &str, otherwise: &str) -> String {
   body.get(field).and_then(Value::as_str).unwrap_or(otherwise).to_owned()
 }
 
-impl Road for JakeRoad {
+impl Road for HubRoad {
   fn shell(&self) -> &dyn Shell {
     &*self.shell
   }
@@ -336,7 +338,7 @@ impl Road for JakeRoad {
     let (output, waiting) = mpsc::channel(WAITING_CHUNKS);
     let (ending, ended) = oneshot::channel();
     let road = Arc::new(Self {
-      hub_url: self.hub_url.clone(),
+      hub_address: self.hub_address.clone(),
       token_file: self.token_file.clone(),
       agent: self.agent.clone(),
       shell: self.shell.clone(),
@@ -363,14 +365,14 @@ impl Road for JakeRoad {
   }
 }
 
-impl JakeRoad {
+impl HubRoad {
   async fn exec(&self, script: String, output: mpsc::Sender<Bytes>) -> Ended {
     let token = match self.token() {
       Ok(token) => token,
       Err(why) => return Ended::Failed(why),
     };
     let asked = HTTP
-      .post(format!("{}/exec?agent={}", self.hub_url, encoded(&self.agent)))
+      .post(format!("{}/exec?agent={}", self.hub_address, encoded(&self.agent)))
       .bearer_auth(&token)
       .json(&json!({ "shell": "linux", "command": script, "env": {} }))
       .send()
@@ -433,7 +435,7 @@ impl JakeRoad {
 
   async fn cancel(&self, token: &str, id: &str) {
     let _ = HTTP
-      .post(format!("{}/cancel", self.hub_url))
+      .post(format!("{}/cancel", self.hub_address))
       .bearer_auth(token)
       .json(&json!({ "id": id }))
       .send()
@@ -445,7 +447,12 @@ impl JakeRoad {
   async fn upload(&self, path: &str, upload: Upload) -> Result<(), String> {
     let token = self.token()?;
     let answer = HTTP
-      .post(format!("{}/upload?path={}&agent={}", self.hub_url, encoded(path), encoded(&self.agent)))
+      .post(format!(
+        "{}/upload?path={}&agent={}",
+        self.hub_address,
+        encoded(path),
+        encoded(&self.agent)
+      ))
       .bearer_auth(&token)
       .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
       .header(reqwest::header::CONTENT_LENGTH, upload.length)

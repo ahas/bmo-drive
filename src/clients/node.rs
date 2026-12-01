@@ -1,11 +1,9 @@
-//! The node service (`docs/api.md`, 「The node service」): the node list, a node's connection and its batch
-//! SSH login, as the node service's own boundary document states them. Bodies are camelCase JSON both ways;
-//! the service's refusal is an answer of 200 with `answered` false and a `refusal` carrying its `code` and
-//! `message`, and a request it could not answer at all is non-2xx with `code` and `error`.
+//! The node service (`docs/api.md`, 「The node service」): the node list and a node's connection, as the
+//! node service's own boundary document states them. Answers are camelCase JSON: a list is a page of
+//! `items` and a `more` mark, and a refusal is a non-2xx status with a body of `code` and `error`.
 
-use reqwest::Method;
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// The node service at the address the settings name, with its token.
@@ -16,39 +14,39 @@ pub struct Node {
   token: String,
 }
 
-/// One node of the list, as the node view carries it; only what this service reads.
+/// One node of the list, as the node service answers it; only what this service reads.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeView {
   pub name: String,
   pub label: String,
-  /// `ssh` or `jake`.
-  pub kind: String,
   /// Whether it is an ssh node whose host names this machine.
   #[serde(default)]
   pub this_machine: bool,
 }
 
-/// A node's connection, by its kind.
+/// A node's connection, by its kind: `ssh` or `hub`. What the other kind answers is null and unread here.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Target {
   #[serde(rename_all = "camelCase")]
   Ssh {
-    host: String,
-    port: u16,
-    user: String,
+    /// The batch login laid out for `ssh` ahead of the command: each option after `-o`, the key after
+    /// `-i` with its home already expanded, the port after `-p`, and `user@host` last.
     #[serde(default)]
-    key_path: Option<String>,
+    ssh_args: Vec<String>,
     /// `posix` or `powershell`; none is `posix`.
     #[serde(default)]
     shell: Option<String>,
   },
   #[serde(rename_all = "camelCase")]
-  Jake {
-    hub_url: String,
-    token_file: String,
-    agent: String,
+  Hub {
+    /// The hub's control address.
+    hub_address: String,
+    /// The file the hub's control token is kept in, read for the one request that needs it.
+    hub_token_file: String,
+    /// The name the hub knows the node's agent by.
+    agent_name: String,
   },
 }
 
@@ -63,35 +61,11 @@ pub enum NodeError {
   Refused { code: String, message: String },
 }
 
-impl NodeError {
-  /// The node service's own code, where it refused.
-  pub fn code(&self) -> Option<&str> {
-    match self {
-      Self::Refused { code, .. } => Some(code),
-      Self::Unreachable(_) => None,
-    }
-  }
-}
-
+/// One page of the node list.
 #[derive(Deserialize)]
-struct Nodes {
-  nodes: Vec<NodeView>,
-}
-
-#[derive(Deserialize)]
-struct Login {
-  ssh: Option<Vec<String>>,
-}
-
-#[derive(Serialize)]
-struct LoginAsked<'a> {
-  node: &'a str,
-}
-
-#[derive(Deserialize)]
-struct Refusal {
-  code: String,
-  message: String,
+struct NodePage {
+  items: Vec<NodeView>,
+  more: bool,
 }
 
 impl Node {
@@ -103,40 +77,51 @@ impl Node {
     }
   }
 
-  /// The node list, in its order: `GET /nodes/view`.
+  /// The whole node list, in its order: `GET /nodes`, read page after page until nothing stands past the
+  /// last node. Where the service answers the list in one page, that is the one page asked for.
   pub async fn nodes(&self) -> Result<Vec<NodeView>, NodeError> {
-    Ok(self.call::<Nodes>(Method::GET, "/nodes/view", None).await?.nodes)
+    let mut listed: Vec<NodeView> = Vec::new();
+    let mut page = self.page(None).await?;
+
+    loop {
+      let past = page.more;
+      let last = page.items.last().map(|node| node.name.clone());
+
+      listed.extend(page.items);
+
+      // A page marking more past itself while naming nothing to ask with ends the reading: no next page
+      // could be asked for.
+      match (past, last) {
+        (true, Some(last)) => page = self.page(Some(&last)).await?,
+        _ => return Ok(listed),
+      }
+    }
   }
 
   /// One node's connection: `GET /nodes/{name}/target`.
   pub async fn target(&self, name: &str) -> Result<Target, NodeError> {
-    let path = format!("/nodes/{}/target", encoded(name));
-
-    self.call(Method::GET, &path, None).await
+    self.answered(self.asked(&format!("/nodes/{}/target", encoded(name)))).await
   }
 
-  /// The arguments that open a batch SSH login to a node, ahead of the command, or none where the node has
-  /// no SSH route: `POST /nodes/login`.
-  pub async fn login(&self, name: &str) -> Result<Option<Vec<String>>, NodeError> {
-    let body = serde_json::to_value(LoginAsked { node: name }).unwrap_or(Value::Null);
+  /// The page of the node list after the node `after` names, or its first page.
+  async fn page(&self, after: Option<&str>) -> Result<NodePage, NodeError> {
+    let mut asked = self.asked("/nodes");
 
-    Ok(self.call::<Login>(Method::POST, "/nodes/login", Some(body)).await?.ssh)
-  }
-
-  async fn call<T: DeserializeOwned>(
-    &self,
-    method: Method,
-    path: &str,
-    body: Option<Value>,
-  ) -> Result<T, NodeError> {
-    let unreachable = |why: String| NodeError::Unreachable(why);
-    let mut request = self.http.request(method, format!("{}{path}", self.address)).bearer_auth(&self.token);
-
-    if let Some(body) = body {
-      request = request.json(&body);
+    if let Some(after) = after {
+      asked = asked.query(&[("after", after)]);
     }
 
-    let answer = request.send().await.map_err(|why| unreachable(why.to_string()))?;
+    self.answered(asked).await
+  }
+
+  fn asked(&self, path: &str) -> reqwest::RequestBuilder {
+    self.http.get(format!("{}{path}", self.address)).bearer_auth(&self.token)
+  }
+
+  /// What the node service answered a request with: its body, or why there was none to read.
+  async fn answered<T: DeserializeOwned>(&self, asked: reqwest::RequestBuilder) -> Result<T, NodeError> {
+    let unreachable = |why: String| NodeError::Unreachable(why);
+    let answer = asked.send().await.map_err(|why| unreachable(why.to_string()))?;
     let status = answer.status();
     let read: Value = answer.json().await.map_err(|why| unreachable(why.to_string()))?;
 
@@ -144,16 +129,9 @@ impl Node {
       let code = read.get("code").and_then(Value::as_str).unwrap_or("failed");
       let error = read.get("error").and_then(Value::as_str).unwrap_or_default();
 
-      return Err(unreachable(format!("{} {code}: {error}", status.as_u16())));
-    }
-
-    if read.get("answered").and_then(Value::as_bool) == Some(false) {
-      let refusal: Refusal = serde_json::from_value(read.get("refusal").cloned().unwrap_or(Value::Null))
-        .map_err(|why| unreachable(why.to_string()))?;
-
       return Err(NodeError::Refused {
-        code: refusal.code,
-        message: refusal.message,
+        code: code.to_owned(),
+        message: error.to_owned(),
       });
     }
 

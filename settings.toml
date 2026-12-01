@@ -86,7 +86,7 @@ system = [
 ]
 # Folders whose own entries are never changed, though what stands deeper in those entries may be.
 top = ["/"]
-# Under the login's home: the deployment's data and deploy trees, a jake agent's folder, the user's service
+# Under the login's home: the deployment's data and deploy trees, a hub agent's folder, the user's service
 # units, the ssh and AWS keys, and a coding harness's own folder.
 home = [".local/share/bmo", ".local/share/jake", ".config/systemd", ".ssh", ".aws", ".claude"]
 # Every entry of a folder under the home whose name begins with a word, such as a repository's checkouts:

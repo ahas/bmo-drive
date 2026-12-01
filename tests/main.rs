@@ -6,6 +6,7 @@ mod console;
 mod import;
 mod links;
 mod members;
+mod nodes;
 mod owners;
 mod screen;
 mod source;

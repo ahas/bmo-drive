@@ -29,7 +29,7 @@ aws-types = "1.6.0"
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console plugin contract.
 bmo-console-face = { path = "../../base/chat/console-face" }
-# A jake hub's output chunks, a name handed to a Windows node's script, and a file's bytes in a tool answer.
+# A hub's output chunks, a name handed to a Windows node's script, and a file's bytes in a tool answer.
 base64 = "0.22.1"
 # The shared service skeleton: the serving loop and its graceful stop, and the coded answer shape.
 bmo-app-service = { path = "../../base/app-sdk/crates/service" }
@@ -38,7 +38,7 @@ chrono = { version = "0.4.45", default-features = false, features = ["std", "clo
 clap = { version = "4.6.7", features = ["derive", "env"] }
 # The settings: the built-in defaults, the deployment's files and the environment, layered in that order.
 config = { version = "0.15", default-features = false, features = ["toml"] }
-# A jake hub's token file, written as dotenv lines.
+# A hub's token file, written as dotenv lines.
 dotenvy = "0.15.7"
 futures-util = { version = "0.3.34", features = ["io"] }
 # An upload's bytes handed to the S3 client as a body.
@@ -66,7 +66,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 # A word of a POSIX node's script, quoted as the shell reads it back whole.
 shlex = "2.0.1"
-# A jake hub's answer, a stream of server-sent events.
+# A hub's answer, a stream of server-sent events.
 sse-stream = "0.2.6"
 # The share links' and the events' store, one SQLite file.
 sqlx = { version = "0.8.6", default-features = false, features = ["sqlite", "runtime-tokio", "macros", "migrate"] }

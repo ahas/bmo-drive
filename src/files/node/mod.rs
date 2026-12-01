@@ -22,7 +22,7 @@ use crate::http::Standing;
 use crate::wire;
 use posix::Posix;
 use powershell::PowerShell;
-use road::{Ended, JakeRoad, Road, Running, SshRoad};
+use road::{Ended, HubRoad, Road, Running, SshRoad};
 use shell::{Op, Rooted, Shell, read_listing, refusal_of};
 
 // How long one reading of a node serves the requests after it: each reading is a login over the
@@ -184,8 +184,8 @@ pub async fn machine(standing: &Standing, name: &str, fresh: bool) -> Result<Arc
   Ok(read)
 }
 
-/// The node's own road, out of the connection and the login the node service gives for it: a fault where
-/// it gives none that serves, a refusal where it did not answer.
+/// The node's own road, out of the connection the node service gives for it: a fault where it gives none
+/// that serves, a refusal where it did not answer.
 async fn road(standing: &Standing, name: &str) -> Result<Result<Arc<dyn Road>, Fault>, Refused> {
   let incomplete = |why: String| {
     Refused::upstream(format!("the node service holds no usable connection for {name}: {why}"))
@@ -203,13 +203,10 @@ async fn road(standing: &Standing, name: &str) -> Result<Result<Arc<dyn Road>, F
   };
 
   Ok(Ok(match target {
-    Target::Ssh { shell, .. } => {
-      let login = match standing.node.login(name).await {
-        Ok(Some(login)) => login,
-        Ok(None) => return Ok(Err(incomplete("it has no SSH login".to_owned()))),
-        Err(why @ NodeError::Refused { .. }) => return Ok(Err(incomplete(why.to_string()))),
-        Err(why) => return Err(nodes_unread(&why)),
-      };
+    Target::Ssh { ssh_args, shell } => {
+      if ssh_args.is_empty() {
+        return Ok(Err(incomplete("it has no SSH login".to_owned())));
+      }
       let shell: Arc<dyn Shell> = if shell.as_deref() == Some("powershell") {
         Arc::new(PowerShell {
           policy: protect.windows.clone(),
@@ -218,16 +215,19 @@ async fn road(standing: &Standing, name: &str) -> Result<Result<Arc<dyn Road>, F
         posix()
       };
 
-      Arc::new(SshRoad { login, shell })
+      Arc::new(SshRoad {
+        login: ssh_args,
+        shell,
+      })
     }
-    Target::Jake {
-      hub_url,
-      token_file,
-      agent,
-    } => Arc::new(JakeRoad {
-      hub_url,
-      token_file,
-      agent,
+    Target::Hub {
+      hub_address,
+      hub_token_file,
+      agent_name,
+    } => Arc::new(HubRoad {
+      hub_address,
+      token_file: hub_token_file,
+      agent: agent_name,
       shell: posix(),
     }),
   }))

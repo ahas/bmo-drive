@@ -509,22 +509,29 @@ Each to the node service's address with its token as a bearer, as bmo-node's `do
 
 | Call | Route | Why |
 |---|---|---|
-| the node list | `GET /nodes/view` | each node's `name` and `label`, to know a node asked for, name its machine and answer `GET /nodes` |
-| a node's connection | `GET /nodes/{name}/target` | an ssh node's `host`, `port`, `user`, `keyPath?` and `shell?`, or a jake node's `hubUrl`, `tokenFile` and `agent` |
-| a node's login | `POST /nodes/login` with `node` | the arguments that open a batch SSH login to the node, ahead of the command; null where the node has no SSH route |
+| the node list | `GET /nodes` with `after?` and `limit?` | one page of the list as `items` and a `more` mark, read page after page until nothing stands past the last item: each node's `name` and `label`, and whether the list marks it as this machine, to know a node asked for, name its machine and answer `GET /nodes` |
+| a node's connection | `GET /nodes/{name}/target` | an ssh node's `sshArgs` and `shell?`, or a hub node's `hubAddress`, `hubTokenFile` and `agentName` |
 
-- **An SFTP put** onto a Windows node takes the login's options as the login route hands them, up to the
-  port and the address, which it gives in SFTP's own form. bmo-node serves no SFTP form of the login; the
-  login route's documented order is what this rests on.
+- **The node list's own page** is read whole: the next page is asked with the last node's name as `after`,
+  so a list the node service hands over in parts still stands before this service as one list.
+- **The batch SSH login is the connection's `sshArgs`,** laid out for `ssh` ahead of the command: each
+  OpenSSH option after `-o`, the key after `-i` with its home already expanded, the port after `-p` where it
+  is not 22, and `user@host` last. A node whose connection carries none has no road, and its drives are
+  unreadable.
+- **An SFTP put** onto a Windows node takes those options as `sshArgs` hands them, up to the port and the
+  address, which it gives in SFTP's own form. bmo-node serves no SFTP form of the login; the documented
+  order of `sshArgs` is what this rests on.
+- **A refusal is a non-2xx answer of `code` and `error`.** Where the list is refused the whole reading
+  fails; where one node's connection is refused that node alone is unreadable, and the rest stand.
 - **A node service that does not answer** leaves this machine's places as they are, and a node asked for
   is refused 502 `upstream-failed`.
 
 ### What it reaches beside the units
 
-- **A jake hub,** an outside program a jake agent attaches to, at the `hubUrl` the node's connection
-  names, with the token read from its `tokenFile` for each request: `POST /exec?agent=<agent>` to run a
-  script, `POST /cancel` to stop one, and `POST /upload?path=&agent=` to put an upload's bytes onto the
-  node.
+- **A hub,** the outside program a hub node's agent attaches to, at the `hubAddress` the node's connection
+  names, with its control token read from the `hubTokenFile` for each request: `POST /exec?agent=<agent>`
+  to run a POSIX script, `POST /cancel` to stop one, and `POST /upload?path=&agent=` to put an upload's
+  bytes onto the node.
 - **OpenSSH and SFTP** on this machine, for an ssh node.
 - **Garage** over S3, with the AWS profile of the settings.
 - **`lsblk`, the mount table and each volume's free space** on this machine.

@@ -91,9 +91,9 @@ flowchart TD
 ### A node's drives
 
 - **A node is reached by the connection the node service gives for it,** and by no other: an ssh node by a
-  batch SSH login with the arguments the node service hands out, a jake node through its hub's exec aimed
-  at its own agent. Each reading, listing and file is one script run over that road, in the language the
-  road's shell speaks.
+  batch SSH login with the arguments that connection lays out, a hub node by its hub's exec, which takes a
+  POSIX script aimed at the node's own agent. Each reading, listing and file is one script run over that
+  road, in the language the road's shell speaks.
 - **Its drives follow the rules for that kind of machine:**
   - **a Linux node:** `lsblk` and the mount table, by the same rules as this machine's drives;
   - **a WSL node:** the Windows disks with their lettered volumes, each volume walked where WSL mounts that
@@ -104,7 +104,7 @@ flowchart TD
 - **No credential leaves the service.** An ssh key is named by the login's arguments and a hub's token is
   read from its token file for the one request that needs it; neither goes into any answer.
 - **A failed login says why in one line:** the last line OpenSSH wrote, or that ssh was ended by a signal.
-- **A jake hub ends any one exec at five minutes,** a bound of the hub's own: a file read from a jake node
+- **A hub ends any one exec at five minutes,** a bound of the hub's own: a file read from a hub node
   breaks off there. The service sets no bound of its own on a node's road; a reading, a listing or a file
   ends when the node's script ends, the road breaks, or the caller goes away.
 
@@ -282,7 +282,7 @@ flowchart TD
   final name and put in place only once it has arrived whole, at the length it was sent with, so a broken
   upload leaves nothing half written.
   - On a Linux or WSL node over an ssh login it streams into the script's standard input.
-  - On a jake node the hub carries it whole to a scratch file on the node first, since an exec has no
+  - On a hub node the hub carries it whole to a scratch file on the node first, since an exec has no
     standard input; the script puts it in place and takes the scratch file away.
   - On a Windows node, whose PowerShell stops reading its standard input after its first few tens of
     kilobytes, it is written to a scratch file on this machine, put into the login's home by SFTP, and
@@ -303,7 +303,7 @@ flowchart TD
 - **The lists are this service's settings,** each kept by the kind of machine it is for (`docs/api.md`,
   「Settings」):
   - **a machine read by a POSIX shell:** the operating system's own folders; the entries standing directly
-    in `/`; folders under the login's home, by default the deployment's data and deploy trees, a jake
+    in `/`; folders under the login's home, by default the deployment's data and deploy trees, a hub
     agent's own folder, the user's service units, the ssh and AWS keys and a coding harness's own folder;
     and every entry of a named folder under the home whose name begins with a given word, such as the
     checkouts of a repository;
@@ -372,7 +372,7 @@ flowchart TD
   - A file is streamed as a download through the file reading (「Reading a file」), its byte range passed
     on, so a broken download resumes where it stopped and a large file is never held whole.
   - A folder is its zip (「Reading a file」), named after the folder, with no range to resume by.
-  - A file on a jake node breaks off where its hub ends the exec (「A node's drives」); a large one is
+  - A file on a hub node breaks off where its hub ends the exec (「A node's drives」); a large one is
     finished by resuming.
 - **Nothing it answers is kept by a cache,** since a link runs out.
 
