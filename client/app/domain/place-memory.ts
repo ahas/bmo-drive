@@ -73,7 +73,7 @@ export function forgetPlace(store: PlaceStore | null, viewer: string): void {
 function reaches(places: FilePlaces, place: string): boolean {
   if (isSharedPlace(place)) return places.shared.some((one) => one.place === place);
 
-  return places.administrator || place === places.space?.place;
+  return places.machines.length > 0 || place === places.space?.place;
 }
 
 /**

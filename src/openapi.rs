@@ -20,10 +20,10 @@ use crate::wire::{
 /// Where the schemas the routes refer to stand in the document.
 const SCHEMAS: &str = "/components/schemas";
 
-const DESCRIPTION: &str = "Files across places: a machine's drives, an S3-compatible store and the volumes \
-  of other machines, the administrator's alone, and each owner's own drive with its quota, read, written, \
-  moved, shared by link and shared with members to read. The paths carry no prefix; whatever serves the \
-  service to a browser mounts it under its own.";
+const DESCRIPTION: &str = "Files across places: each machine's drives and S3-compatible store, reached by \
+  the people whose node records name them, and each owner's own drive with its quota, read, written, moved, \
+  shared by link and shared with members to read. The paths carry no prefix; whatever serves the service to \
+  a browser mounts it under its own.";
 
 /// What a route takes as its body.
 enum Body {

@@ -16,6 +16,13 @@ path = "drive.db"
 address = "http://127.0.0.1:3310"
 token = ""
 
+[agency]
+# The agency service's control address, read for whose each node is, and the file holding the control token
+# it is asked with. A deployment names both; where the address is empty no record is read and every machine
+# stands as the administrator's alone (docs/api.md, 「Owners」).
+address = ""
+token_file = ""
+
 [garage]
 # Garage's own configuration file, read for its data directory.
 config = "/etc/garage.toml"

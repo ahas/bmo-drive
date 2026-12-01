@@ -168,7 +168,7 @@ pub struct PlacePage {
   pub more: bool,
 }
 
-/// A node of the node list, as the administrator reads it.
+/// A node of the node list, as the owner who reaches it reads it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ListedNode {

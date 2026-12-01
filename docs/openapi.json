@@ -383,7 +383,7 @@
         "type": "object"
       },
       "ListedNode": {
-        "description": "A node of the node list, as the administrator reads it.",
+        "description": "A node of the node list, as the owner who reaches it reads it.",
         "properties": {
           "label": {
             "description": "What a person reads it as: its label, or its name where the list gives it none.",
@@ -1090,7 +1090,7 @@
     }
   },
   "info": {
-    "description": "Files across places: a machine's drives, an S3-compatible store and the volumes of other machines, the administrator's alone, and each owner's own drive with its quota, read, written, moved, shared by link and shared with members to read. The paths carry no prefix; whatever serves the service to a browser mounts it under its own.",
+    "description": "Files across places: each machine's drives and S3-compatible store, reached by the people whose node records name them, and each owner's own drive with its quota, read, written, moved, shared by link and shared with members to read. The paths carry no prefix; whatever serves the service to a browser mounts it under its own.",
     "title": "bmo-drive",
     "version": "0.0.0"
   },

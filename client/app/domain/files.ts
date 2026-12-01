@@ -381,14 +381,11 @@ export function garageWhere(machine: FileMachine, garage: FileGarage): string {
 }
 
 /**
- * The first place to open where the address names none: the owner's drive where the machines are not the
- * owner's; else this machine's root volume, else its first, else the drive.
+ * The first place to open where the address names none: this machine's root volume where the owner reaches
+ * this machine, else its first volume, else its Garage, else the owner's drive.
  */
 export function firstPlace(places: FilePlaces): string | null {
   const space = places.space?.error === null ? places.space.place : null;
-
-  if (!places.administrator) return space;
-
   const here = places.machines.find((one) => one.local);
   const volumes = (here?.disks ?? []).flatMap((drive) => drive.volumes);
 

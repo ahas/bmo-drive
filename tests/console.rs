@@ -235,8 +235,9 @@ async fn every_other_route_takes_either_token_held_to_the_key_and_the_role() {
     .expect("a refusal in the error shape");
   assert_eq!(body["code"], "forbidden");
 
-  // The machine branch stays the administrator's key's alone, whatever role a member's key comes with.
-  assert_eq!(status("/nodes", Some(CONSOLE_TOKEN), Some("1"), Some("administrator")).await, 403);
+  // The node list is no key's alone: every key the role opens may ask it, and what it answers is the node
+  // service's, which stands nowhere in this harness. Who reaches which node is the reach read's (「reach」).
+  assert_eq!(status("/nodes", Some(CONSOLE_TOKEN), Some("1"), Some("administrator")).await, 502);
   assert_eq!(status("/nodes", Some(CONSOLE_TOKEN), Some(ADMINISTRATOR), Some("member")).await, 502);
 }
 

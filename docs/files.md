@@ -9,8 +9,8 @@
   renaming, copying, moving and deleting (「Changing files」). The locations the deployment and the machines
   stand on are never changed (「Protected locations」).
 - **It is for whoever holds the token, acting for an owner.** The token opens every route, and each request
-  names the owner it acts for (「Owners and the two branches」): the machines are the administrator's alone,
-  and the BMO drive is every owner's own space. Two roads lead out to anyone else: a share link, which hands
+  names the owner it acts for (「Owners and the two branches」): each machine is reached by the people
+  whose node records name it, and the BMO drive is every owner's own space. Two roads lead out to anyone else: a share link, which hands
   one file or folder to whoever holds it as a download and nothing else (「Share links」), and sharing with
   members, which lets each owner key it names read one file or folder, and nothing beside it (「Sharing with
   members」).
@@ -35,23 +35,29 @@ flowchart TD
   an administrator alike.
 - **The files split in two branches:**
   - **the machines:** this machine's volumes, its Garage and the nodes' volumes (「The machines」, 「The
-    places」). They are the administrator's alone, the owner whose key the settings name as the
-    administrator's. To every other key none of them is listed, and a machine place, this machine or a
-    node asked for is refused as the administrator's alone, naming the administrator and the owner's own
-    drive as the next step.
+    places」). Each machine is reached by the accounts agency's node records name on it, one rule for every
+    account: a person's own PC is that person's, as every machine is its own people's. To a key no record
+    names on a machine none of its places is listed, and the machine asked for is refused as its own
+    people's, naming whose it is and the owner's own drive as the next step. The platform's shared nodes,
+    the ones no record names, are reached besides by the administrator, the owner whose key the settings
+    name as the administrator's, and that key reaches no other person's own machine. Where the settings
+    name no agency to read the records from, or agency answers no such read at all, every machine stands as
+    the administrator's alone.
   - **the BMO drive:** one personal space for every owner key, the administrator's among them (「The BMO
     drive」). Each owner sees only their own.
-- **A caller learns which branches are its from the service,** never from a name: the service answers
-  whether the machines are the asking owner's, beside its drive's usage and quota, so a screen draws the
-  machines for the administrator alone without knowing who that is.
+- **A caller learns which places are its from the service,** never from a name: the listing answers the
+  drive beside the machines the asking owner reaches, and the node list answers only those nodes, so a
+  screen draws the machines for whoever reaches them without knowing who that is.
 
 ## The machines
 
-- **Every drive of every machine can be walked by the administrator:** this machine, and each node of the
-  node list. The
-  service keeps no list of machines of its own: it reads the node list from the node service whenever the
-  administrator asks for the nodes or for one of them, answers the nodes as that list names them, and
-  knows a node it is asked for by its name there.
+- **Every drive of every machine is walked by its own people:** this machine, and each node of the node
+  list, each by the accounts its records name, and the platform's shared nodes by the administrator
+  besides. The service keeps no list of machines of its own and no ownership of its own: it reads the node
+  list from the node service and each owner's reach from agency whenever a machine is asked for, answers
+  the nodes as the list names them within that reach, and knows a node it is asked for by its name there.
+  One owner's reach is read again within a quarter-minute at most, so one folder walking many pages asks
+  once.
 - **This machine is named by its host name, a node by its label.**
 - **This machine is read whenever it is asked for;** a node's drives are read only when that node is asked
   for, since each reading is a login over the network and a node that does not answer would otherwise hold
@@ -150,8 +156,9 @@ flowchart TD
 - **Nothing in an owner's space is protected from its owner.** The protected locations (「Protected
   locations」) guard the machine branch, which is how the root, standing among the deployment's data, is
   changed through the drive alone.
-- **Copying and moving between the drive and a machine place** are the administrator's alone, since only
-  the administrator reaches both; such a copy streams as any copy between two places does.
+- **Copying and moving between the drive and a machine place** stand wherever the owner reaches both,
+  which is how a person moves files to and from their own machine; such a copy streams as any copy between
+  two places does.
 - **How the storage is backed up is the settings' statement,** answered beside the location, so the
   console shows the owner where the drive stands and how it is kept; the service itself copies nothing.
 
@@ -337,8 +344,9 @@ flowchart TD
 - **A row of the share table,** naming the entry by its place and its path, the owner key it was made
   for, whether it is a file or a folder, who made it where the maker names someone, when, and when it stops
   opening. A link is a row rather than a signature: it is listed, read back and taken away before its time.
-- **Links work in both branches.** A link of a machine place is the administrator's; a link of `drive`
-  opens the space of the owner it was made for, whoever later holds it.
+- **Links work in both branches.** A link of a machine place belongs to the owner that made it, the owner
+  who reaches that place; a link of `drive` opens the space of the owner it was made for, whoever later
+  holds it.
 - **A row that names no owner is the administrator's,** and the service writes the administrator's key into
   it as it starts: the old archive's links arrive with none.
 - **The token is the whole of the link:** wide, random and URL-safe, so no place or path can be read out of

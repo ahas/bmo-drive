@@ -1,6 +1,7 @@
-//! The file viewer (`docs/files.md`): this machine's drives, its Garage and the nodes' volumes, the
-//! administrator's alone, and each owner's own BMO drive, each a place a caller walks and changes as a file
-//! explorer does, and the routes that read them (`docs/api.md`, 「Places」 and 「Entries」).
+//! The file viewer (`docs/files.md`): this machine's drives, its Garage and the nodes' volumes, reached by
+//! the people whose records name each machine, and each owner's own BMO drive, each a place a caller walks
+//! and changes as a file explorer does, and the routes that read them (`docs/api.md`, 「Places」 and
+//! 「Entries」).
 
 mod change;
 mod drives;
@@ -9,6 +10,7 @@ mod guard;
 pub mod members;
 mod node;
 mod order;
+mod reach;
 pub mod shares;
 mod source;
 mod space;
@@ -551,25 +553,34 @@ impl Places for Machine {
   }
 }
 
-/// Nothing where `owner` reaches the place `id`: its own space always, the machine branch as the
-/// administrator alone; to anyone else a machine place is refused.
-fn reaches(id: &str, owner: &Owner) -> Result<(), Refused> {
-  if id == SPACE { Ok(()) } else { owner.administrator_only("a machine place") }
+/// Nothing where `reach` reaches the place `id`: the owner's own space always, a node's volumes where the
+/// owner reaches that node, and this machine's places where the owner reaches this machine.
+fn reaches(id: &str, reach: &reach::Reach) -> Result<(), Refused> {
+  if id == SPACE {
+    return Ok(());
+  }
+
+  match node::node_of(id) {
+    Some(name) => reach.node(name),
+    None => reach.here(),
+  }
 }
 
 /// The places a place name reaches for `owner`: its own space, or the reading of the machine the place
-/// stands on, the machine branch being the administrator's alone.
+/// stands on, which the owner must reach. The space asks no reach read at all.
 async fn places_of(
   id: &str,
   owner: &Owner,
   standing: &Standing,
   fresh: bool,
 ) -> Result<Arc<dyn Places>, Refused> {
-  reaches(id, owner)?;
-
   if id == SPACE {
     return Ok(Arc::new(Space::of(owner, standing).await?));
   }
+
+  let reach = reach::of(owner, standing).await?;
+
+  reaches(id, &reach)?;
 
   match node::node_of(id) {
     Some(name) => Ok(node::machine(standing, name, fresh).await?),
@@ -603,17 +614,22 @@ impl Route for PlacesList {
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let owner = call.owner()?;
+    let standing = call.standing();
     let query: PlacesQuery = call.query()?;
     let all = match named_node(query.node_name) {
       Some(name) => {
-        owner.administrator_only("a node's places")?;
-        node::machine(call.standing(), &name, false).await?.places()?
+        reach::of(&owner, standing).await?.node(&name)?;
+        node::machine(standing, &name, false).await?.places()?
       }
       None => {
-        let mut all = vec![space_place(&owner, call.standing()).await?];
+        let mut all = vec![space_place(&owner, standing).await?];
 
-        if owner.administrator {
-          all.extend(Machine::current(true, call.standing()).await?.places().await);
+        // Where the reach cannot be read the listing answers the drive alone; a machine asked for by name is
+        // refused with what could not be read.
+        let reached = reach::of(&owner, standing).await.ok();
+
+        if reached.is_some_and(|reach| reach.here().is_ok()) {
+          all.extend(Machine::current(true, standing).await?.places().await);
         }
 
         all
@@ -635,17 +651,23 @@ impl Route for MachineRead {
   const PATH: &'static str = "/machine";
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    call.owner()?.administrator_only("the machine")?;
+    let owner = call.owner()?;
+    let reach = reach::of(&owner, call.standing()).await?;
 
     let query: MachineQuery = call.query()?;
     let machine = match named_node(query.node_name) {
       Some(name) => {
+        reach.node(&name)?;
         let machine = node::machine(call.standing(), &name, true).await?.machine()?;
 
         forget_place_prefix(&format!("node:{name}:"));
         machine
       }
-      None => Machine::current(true, call.standing()).await?.machine(),
+      None => {
+        reach.here()?;
+
+        Machine::current(true, call.standing()).await?.machine()
+      }
     };
 
     Ok(answer(StatusCode::OK, machine))
@@ -654,7 +676,7 @@ impl Route for MachineRead {
 
 crate::route!(MachineRead);
 
-/// The node list as the node service answers it now, the administrator's alone.
+/// The node list as the node service answers it now, kept to the nodes the asking owner reaches.
 pub struct NodesList;
 
 impl Route for NodesList {
@@ -662,12 +684,14 @@ impl Route for NodesList {
   const PATH: &'static str = "/nodes";
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    call.owner()?.administrator_only("the node list")?;
+    let owner = call.owner()?;
+    let reach = reach::of(&owner, call.standing()).await?;
 
     let query: NodesQuery = call.query()?;
     let all = node::listed(call.standing())
       .await?
       .into_iter()
+      .filter(|node| reach.holds(&node.name))
       .map(|node| ListedNode {
         name: node.name,
         label: node.label,
@@ -784,7 +808,11 @@ impl Route for EntriesList {
     let kept_as = kept_name(&id, &owner);
 
     // A kept reading is handed out only to an owner who reaches the place at all.
-    reaches(&id, &owner)?;
+    if id != SPACE {
+      let reach = reach::of(&owner, call.standing()).await?;
+
+      reaches(&id, &reach)?;
+    }
 
     let fresh = query.fresh == Some(true);
     let entries = match kept(&kept_as, &path).filter(|_| !fresh) {

@@ -507,7 +507,7 @@ export interface components {
             reason: string | null;
             version: string;
         };
-        /** @description A node of the node list, as the administrator reads it. */
+        /** @description A node of the node list, as the owner who reaches it reads it. */
         ListedNode: {
             /** @description What a person reads it as: its label, or its name where the list gives it none. */
             label: string;

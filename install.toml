@@ -39,6 +39,10 @@ token = "{{token.drive.service}}"
 [store]
 path = "{{data_root}}/drive/drive.db"
 
+[agency]
+address = "http://127.0.0.1:{{port.agency.control}}"
+token_file = "{{data_root}}/env/drive-agency.token"
+
 [share]
 address = "{{input.web.public-address}}files/share"
 
@@ -51,6 +55,13 @@ token = "{{token.drive.console}}"
 [storage]
 kind = "local"
 root = "{{data_root}}/drive/spaces"
+"""
+
+# The deployed settings the release links beside its own.
+[[settings]]
+file = "env/drive-agency.token"
+text = """
+{{token.agency.control}}
 """
 
 [[line]]

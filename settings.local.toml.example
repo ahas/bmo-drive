@@ -12,6 +12,10 @@ path = "/srv/bmo-drive/drive.db"
 address = "http://127.0.0.1:3310"
 token = "node-token"
 
+[agency]
+address = "http://127.0.0.1:3220"
+token_file = "/srv/bmo-data/env/drive-agency.token"
+
 [garage]
 config = "/etc/garage.toml"
 profile = "garage"

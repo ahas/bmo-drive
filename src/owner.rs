@@ -1,7 +1,7 @@
 //! The owner a request acts for (`docs/api.md`, 「Owners」): the opaque key the caller hands in `Owner-Key`,
 //! taken as given and compared exactly, beside the role the reader holds in `Owner-Role`, which must allow
-//! the console bundle's role; and whether the key is the administrator's, whose alone the machine branch,
-//! the storage and the quotas are.
+//! the console bundle's role; and whether the key is the administrator's, whose the storage and the quotas
+//! are, and whose the platform's shared nodes are besides the nodes its own records name (`files::reach`).
 
 use crate::console;
 use crate::http::Refused;

@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+use crate::clients::agency::Agency;
 use crate::clients::node::Node;
 use crate::console;
 use crate::events::Events;
@@ -237,6 +238,8 @@ pub struct Standing {
   pub store: Store,
   /// The node service, at the address the settings name.
   pub node: Node,
+  /// Agency's control port, read for the nodes each owner reaches.
+  pub agency: Agency,
   /// The service's event stream.
   pub events: Events,
   /// The console face, built from the declaration, the bundle's folder and the console credential, or why none
@@ -247,6 +250,7 @@ pub struct Standing {
 impl Standing {
   pub fn new(settings: Settings, store: Store) -> Self {
     let node = Node::new(&settings.node.address, &settings.node.token);
+    let agency = Agency::new(&settings.agency.address, settings.agency.token_file.clone());
     let events = Events::new(store.clone());
     let face = console::face_of(&settings);
 
@@ -254,6 +258,7 @@ impl Standing {
       settings: Arc::new(settings),
       store,
       node,
+      agency,
       events,
       face,
     }

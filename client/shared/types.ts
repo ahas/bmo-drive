@@ -57,12 +57,11 @@ export interface FileSpace {
 }
 
 export interface FilePlaces {
-  // Whether the machines are the signed-in owner's, as the service answers it; none are read where not.
-  administrator: boolean;
   // The signed-in owner's key, as the service answers it: what the screen remembers in the browser is kept
   // under it, so each viewer has their own.
   viewer: string;
   space: FileSpace | null;
+  // The machines the signed-in owner reaches, this machine among them where the owner reaches it.
   machines: FileMachine[];
   // What other owners share with the signed-in owner, the newest first.
   shared: FileSharedItem[];

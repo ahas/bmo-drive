@@ -25,6 +25,7 @@ pub struct Settings {
   pub server: Server,
   pub store: Store,
   pub node: Node,
+  pub agency: Agency,
   pub garage: Garage,
   pub share: Share,
   pub owners: Owners,
@@ -57,6 +58,14 @@ pub struct Node {
   pub token: String,
 }
 
+/// The agency service, read for whose each node is (`docs/api.md`, 「Owners」).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Agency {
+  pub address: String,
+  /// The file holding the control token, read again for each reach read.
+  pub token_file: PathBuf,
+}
+
 /// This machine's Garage.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Garage {
@@ -78,7 +87,8 @@ pub struct Share {
 /// The owners requests act for (`docs/api.md`, 「Owners」).
 #[derive(Clone, Debug, Deserialize)]
 pub struct Owners {
-  /// The administrator's owner key, whose alone the machine branch is; none where empty.
+  /// The administrator's owner key, whose the storage and the quotas are, and whose besides its own nodes the
+  /// platform's shared ones are; none where empty.
   pub administrator: String,
 }
 

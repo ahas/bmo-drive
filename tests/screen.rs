@@ -51,8 +51,14 @@ const refusing = {
 };
 
 const shares = [{ id: 4, place: "shared:4", owner: "3", name: "plans", kind: "folder" }];
-const member = { administrator: false, viewer: "7", space: { place: "drive" }, machines: [], shared: shares };
-const administrator = { administrator: true, viewer: "1", space: { place: "drive" }, machines: [], shared: [] };
+const member = { viewer: "7", space: { place: "drive" }, machines: [], shared: shares };
+// The machines stand where the owner reaches them: this owner holds this machine.
+const administrator = {
+  viewer: "1",
+  space: { place: "drive" },
+  machines: [{ key: "local", name: "host", local: true, disks: [], garage: null, error: null, errorCode: null }],
+  shared: []
+};
 const inShare = { place: "shared:4", path: "2025" };
 const store = new Store();
 const deep = { place: "drive", path: "photos/2024" };
@@ -97,7 +103,7 @@ const shared = [
   { id: 4, place: files.sharedPlace(4), owner: "3", name: "plans", kind: "folder" },
   { id: 2, place: files.sharedPlace(2), owner: "9", name: "report.pdf", kind: "file" }
 ];
-const places = { administrator: true, viewer: "1", space, machines: [{ key: "local", name: "host", local: true, disks: [], garage: null, error: null, errorCode: null }], shared };
+const places = { viewer: "1", space, machines: [{ key: "local", name: "host", local: true, disks: [], garage: null, error: null, errorCode: null }], shared };
 const known = new Map([["shared:4\n", { state: "read", names: ["2025"], more: 0 }]]);
 const row = (item) => ({ value: item.value, label: item.label, note: item.note ?? null, readOnly: item.readOnly ?? false, opens: item.folder ?? null, children: item.children?.map(row) ?? null });
 

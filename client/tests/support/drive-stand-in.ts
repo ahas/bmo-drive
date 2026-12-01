@@ -77,6 +77,8 @@ function answer(state: StandIn, method: string, path: string, query: URLSearchPa
 
   if (method === "GET" && path === "/owner") return { status: 200, body: OWNER };
   if (method === "GET" && path === "/places") return { status: 200, body: { items: [PLACE], more: false } };
+  // The screen reads the node list beside the places: this owner reaches no node.
+  if (method === "GET" && path === "/nodes") return { status: 200, body: { items: [], more: false } };
   if (method === "GET" && path === "/shared") return { status: 200, body: { items: [], more: false } };
 
   if (method === "POST" && path === `/places/${DRIVE}/copies`) {

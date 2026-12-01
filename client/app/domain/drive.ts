@@ -82,32 +82,31 @@ function sharedOf(share: Wire["Shared"]): FileSharedItem {
 }
 
 /**
- * The signed-in owner's drive and what is shared with the owner, then, where the service answers that the
- * machines are the owner's, this machine read now with its drives and Garage and each node of the node list
- * with its drives unread.
+ * The signed-in owner's drive and what is shared with the owner, then the machines the owner reaches: this
+ * machine, read now with its drives and Garage, where the places answer holds its volumes or its store, and
+ * each node the owner holds, its drives unread until the owner opens one.
  */
 export async function readPlaces(): Promise<FilePlaces> {
-  const [owner, places, received] = await Promise.all([
+  const [owner, places, received, nodes] = await Promise.all([
     $fetch<Wire["Owner"]>(drivePath("/owner")),
     $fetch<Wire["PlacePage"]>(drivePath("/places")),
     // What is shared with the owner is read with the places, and fails them where it fails: read as empty, it would
     // take every open share for one its owner ended.
-    $fetch<Wire["SharedPage"]>(drivePath("/shared"), { query: { limit: "1000" } })
+    $fetch<Wire["SharedPage"]>(drivePath("/shared"), { query: { limit: "1000" } }),
+    // A node list that cannot be read leaves the screen with the machine the places answer already holds.
+    $fetch<Wire["NodePage"]>(drivePath("/nodes")).catch((): Wire["NodePage"] => ({ items: [], more: false }))
   ]);
   const space = spaceOf(owner, places.items);
   const shared = received.items.map(sharedOf);
-
-  if (!owner.administrator) return { administrator: false, viewer: owner.ownerKey, space, machines: [], shared };
-
-  const [machine, nodes] = await Promise.all([
-    $fetch<Wire["Machine"]>(drivePath("/machine")),
-    // A node list that cannot be read leaves this machine alone in the list.
-    $fetch<Wire["NodePage"]>(drivePath("/nodes")).catch((): Wire["NodePage"] => ({ items: [], more: false }))
-  ]);
-  const local: FileMachine = { key: "local", name: machine.name, local: true, disks: drivesOf(machine), garage: garageOf(places.items), error: null, errorCode: null };
+  // The service lists this machine's volumes and its store only for an owner who reaches this machine.
+  const here = places.items.some((one) => one.kind === "volume" || one.kind === "store");
+  const machine = here ? await $fetch<Wire["Machine"]>(drivePath("/machine")) : null;
+  const local: FileMachine[] = machine === null
+    ? []
+    : [{ key: "local", name: machine.name, local: true, disks: drivesOf(machine), garage: garageOf(places.items), error: null, errorCode: null }];
   const others = nodes.items.map((node): FileMachine => ({ key: nodeMachineKey(node.name), name: node.label, local: false, disks: null, garage: null, error: null, errorCode: null }));
 
-  return { administrator: true, viewer: owner.ownerKey, space, machines: [local, ...others], shared };
+  return { viewer: owner.ownerKey, space, machines: [...local, ...others], shared };
 }
 
 /** The owner's drive with its usage and quota read again, after a change in it. */
