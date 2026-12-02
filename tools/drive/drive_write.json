@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "drive_write input",
+  "description": "`drive_write`: one file's bytes, read from this machine and written into a place.",
+  "type": "object",
+  "properties": {
+    "conflict": {
+      "description": "How a name already taken there is settled: `refuse`, `replace`, `rename` (both kept) or `skip`. A\nfile's bytes replace what stands there where none is asked.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Conflict"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "entryPath": {
+      "description": "Where it stands after the write, from the place's top, its names joined by `/`.",
+      "type": "string"
+    },
+    "placeName": {
+      "description": "The place the file goes into, as `drive_places` names it.",
+      "type": "string"
+    },
+    "readFrom": {
+      "description": "The file read from this machine, from its root. A file of this machine is read for the platform\nadministrator's account alone, and refused for every other person before the path is looked at.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "placeName",
+    "entryPath",
+    "readFrom"
+  ],
+  "$defs": {
+    "Conflict": {
+      "description": "How a name already taken where an entry lands is settled.",
+      "oneOf": [
+        {
+          "description": "Nothing is changed, and the colliding names are said.",
+          "type": "string",
+          "const": "refuse"
+        },
+        {
+          "description": "The entry standing there gives way.",
+          "type": "string",
+          "const": "replace"
+        },
+        {
+          "description": "The arriving entry takes the first free name with a number added.",
+          "type": "string",
+          "const": "rename"
+        },
+        {
+          "description": "The colliding entries are left out.",
+          "type": "string",
+          "const": "skip"
+        }
+      ]
+    }
+  }
+}

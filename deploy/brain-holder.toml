@@ -7,5 +7,5 @@ held_by = "drive"
 [[memory]]
 key = "drive.when"
 type = "tip"
-recall_condition = "a person's own files: the places they reach, what stands in a folder, or one file to read"
-text = "Reach the person's own files with the drive entries: list what they reach with bmo/drive_places, walk a folder with bmo/drive_entries, and read one file with bmo/drive_read, which answers the text of a small text file and writes any other file down to a path on the machine the call runs on; never name a person, an account or an owner key, since the entries read for the person whose own words the turn answers."
+recall_condition = "a person's own files: the places they reach, what stands in a folder, one file to read or write, or an entry to move, copy, delete or share"
+text = "Reach the person's own files with the drive entries: list what they reach with bmo/drive_places, walk a folder with bmo/drive_entries, read one file with bmo/drive_read, write one with bmo/drive_write, make a folder with bmo/drive_folder, move one with bmo/drive_move and copy with bmo/drive_copy; bmo/drive_delete ends an entry for good and bmo/drive_share hands one out under a link, so call those two only for what that person asked in their own words; never name a person, an account or an owner key, since the entries work for the person whose own words the turn answers."

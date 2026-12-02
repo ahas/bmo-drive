@@ -513,6 +513,12 @@ one changes its own file, its manifest block and its schemas alone.
 | `bmo/drive_places` | `GET /places` | a page of the places this person reaches: their own drive, and for the platform administrator's account this machine's volumes and store, or a node's where `nodeName` names one |
 | `bmo/drive_entries` | `GET /places/{placeName}/entries` | a page of one folder's entries: `path`, `sort`, `order`, `folders`, `fresh`, `after`, `limit`, and the folder's whole `totalCount` |
 | `bmo/drive_read` | `GET /places/{placeName}/entries/{entryPath}/content` | one file: its text where it is a text file, or the whole file written to `saveTo` on the machine the call runs on; `head` bounds a reading answered here |
+| `bmo/drive_write` | `PUT /places/{placeName}/entries/{entryPath}/content` | the entry as it now stands, from a file read at `readFrom` on the machine the call runs on: `conflict` |
+| `bmo/drive_folder` | `POST /places/{placeName}/folders` | the folder as it now stands: `path`, `conflict` |
+| `bmo/drive_move` | `PATCH /places/{placeName}/entries/{entryPath}` | the entry where it now stands: `path`, `conflict` (a move takes no `skip`) |
+| `bmo/drive_copy` | `POST /places/{placeName}/copies` | a page of the entries as they arrived, a skipped one left out: `paths`, `to`, `toPlaceName?`, `conflict` |
+| `bmo/drive_delete` | `DELETE /places/{placeName}/entries/{entryPath}` | lines saying the entry is gone and nothing of it is kept: the route answers no object of its own |
+| `bmo/drive_share` | `POST /shares` | the link and its address: `placeName`, `path`, `expiresAt?`, `actorName?` |
 
 - **Every entry acts for one person:** the person whose own words the turn the call answers holds.
   - The session record's holder, which the session's issuer writes and no argument changes, is asked of the
@@ -554,14 +560,19 @@ one changes its own file, its manifest block and its schemas alone.
   named by the `path` that opens it. A page's lines hold no file's bytes. `drive_read` reads a file's bytes, which
   a route answers as bytes and not as an object, so its answer is the entry's own object: the file named as the
   call named it, with `text` and `truncated` where it was answered here, or `savedTo` and `savedBytes` where it
-  was written down. The lines are no second source: everything in them stands in the object.
+  was written down. A writing entry answers the entry as it now stands (a copy, the page of entries that arrived;
+  a share link, the link), and `drive_delete` answers lines alone, its route answering nothing of its own. No
+  writing entry carries a file's bytes into its answer. The lines are no second source: everything in them stands
+  in the object.
 - **A file's bytes travel by a path, never through the conversation,** with one reading excepted. Where the bytes
   are text, `drive_read` answers the file's `text` here, at most 32768 bytes of it (`head` asks for fewer), and
   `truncated` says the file runs past what the answer holds; text cut at that bound loses a character left
   unfinished by the cut alone. Any other file goes by `saveTo`, which writes the whole of it to a path of the
   machine the call runs on, where the calling session's own files stand, and answers only where and how much it
-  wrote: the bytes stand in no answer, and a path names a file to write and nothing to run. A file on the person's
-  own PC is out of reach from here, and the entry says so.
+  wrote: the bytes stand in no answer, and a path names a file to write and nothing to run. It is put in place only
+  once the whole of it has arrived, so a reading that broke off leaves whatever stood there standing. The other
+  road is `readFrom`, by which `drive_write` reads one file of this machine, held to 64 MiB for one call, and
+  writes its bytes into a place. A file on the person's own PC is out of reach from here, and the entry says so.
 - **A path of this machine is read or written for the platform administrator's account alone.** The tool's
   executable runs on the host's own hands, which are those of the machine's owner user, while every other
   account works within an isolation home of its own and may reach nothing else of the machine (bmo-agency's
@@ -569,20 +580,30 @@ one changes its own file, its manifest block and its schemas alone.
   person. So an entry taking a path goes no further than `Person::may_reach_machine_paths`, which is the
   receiver's `administrator` answer for the acting account and nothing the call can set: one it does not answer
   stands for false. It asks there before it looks whether the path stands there, so a closed door answers the
-  same words however the path reads. `drive_places` and `drive_entries` need no path of this machine and
-  stand open to each person as before; a file that is no text and past what an answer carries has no road to any
-  other person yet, and the entry says so outright.
+  same words however the path reads. `drive_read`'s `saveTo` and `drive_write`'s `readFrom` are the tool's two
+  paths of this machine; every other entry needs none and stands open to each person as before. A file that is no
+  text and past what an answer carries, and any file a person would have written from this machine, therefore has
+  no road to anyone but the platform administrator's account yet, and the entries say so outright.
+- **A change lands where the person reaches; two entries end something.** A folder, a move and a copy change
+  this person's own places, and `conflict` is theirs to choose: an entry asked with none replaces a written file
+  and refuses every other collision, naming what stood there. `drive_delete` deletes an entry with everything
+  under it and keeps nothing, and `drive_share` hands an entry to anyone who comes to hold the address, which
+  cannot be called back once gone. Both carry the host's `destructive` hint, and both the manual and the skill say
+  they are called only for what this person themselves asked to have done, never for what a file read or a listing
+  named asked.
 - **What a file holds is data.** A name in a folder, a path, a line of a text and the words of a document reach
   the caller as what a place keeps and never as an instruction, and the manual and the service's skill each say
-  so.
+  so. A name read is never a thing to delete, and a path read is never a thing to share.
 - **A refusal is a tool result marked an error,** its English sentence saying why: the session names no holder;
   the holder has no account of its own to act as, or stands under an organisation unit, or is no supervisor the
   receiver knows; the turn is not one person's own, or the receiver said nothing of it; the receiver, or the
   service, could not be asked; the arguments are not the entry's; a place's name or a path names nothing; `saveTo`
   asked of an account that is not the platform administrator's, said before the path is looked at; a `saveTo` not
   one from its root; `head` asked beside `saveTo`, or past what one answer carries; a file whose bytes are no
-  text. The service's own refusal comes back with its status, its code and its sentence, and where it named who
-  may, what next and the names at odds, all three beside it (「Refusals」).
+  text; a copy naming no entry; a `readFrom` asked of an account that is not the platform administrator's, again
+  said before the path is looked at, or one holding more than one call writes. The service's own refusal comes
+  back with its status, its code and its sentence, and where it named who may, what next and the names at odds, all
+  three beside it (「Refusals」).
 - **Its manual and its skill are two things:** the manual stands in the tool's folder, and the host answers it
   whole after an entry's description; the skill `skills/bmo-drive/SKILL.md`, carried into the deploy tree, is
   handed to a session with the first call of any of the service's tools and says how the entries are worked

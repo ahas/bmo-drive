@@ -10,6 +10,8 @@
 
 pub mod person;
 pub mod reading;
+pub mod showing;
+pub mod writing;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
@@ -35,6 +37,17 @@ pub const TOOL: &str = "drive";
 pub const PROTOCOL: u32 = 1;
 /// The record's variable naming the data root.
 pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
+/// The start of the one sentence an entry answering for an account that is not the platform administrator's
+/// gives before it looks at a path of the machine it runs on (`docs/api.md`, 「The hosted tool」). Each entry
+/// that takes such a path adds what it would have done with it, so the closed door says its own advice and the
+/// same reason.
+pub const MACHINE_PATHS: &str = "files of this machine are not reached for this account yet";
+
+/// That sentence as a caller reads it, with the advice of the entry that asked: what it would have done with
+/// the path, and what it can do instead.
+pub fn denied(advice: &str) -> String {
+  format!("{MACHINE_PATHS}, {advice}")
+}
 
 /// One session's record, as much of it as the tool reads: who holds it, and where the deployment's settings
 /// stand. The holder is written by the issuer of the session and no argument names another.
@@ -224,6 +237,20 @@ pub fn entry_faults() -> Vec<String> {
     .filter(|name| !seen.insert(name.clone()))
     .map(|name| format!("{name}: registered twice"))
     .collect()
+}
+
+/// A path of this machine as a call named it, refused in the one sentence where it is not one from its root:
+/// such a path is a file of the machine, never one of the person (`person`).
+pub fn machine_path(named: &str) -> Result<&Path, String> {
+  let path = Path::new(named);
+
+  if path.is_absolute() {
+    return Ok(path);
+  }
+
+  Err(format!(
+    "the path {named} must name a file from its root on the machine this call runs on"
+  ))
 }
 
 /// A tool result a caller reads as a refusal.

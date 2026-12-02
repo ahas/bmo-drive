@@ -7,8 +7,10 @@ volumes walked as places by the administrator, each owner's own BMO drive with i
 read and changed, the share links that hand one file or folder to someone with no token, and the member
 shares that let members of the reader's company read one. Beside the service the binary carries its command, `bmo-drive file share`,
 its client and its harness plugin, the MCP server `bmo-drive mcp` with the `bmo-drive-mcp` skill. Its hosted tool
-`drive` gives a person's supervisor that person's own files: the places they reach, a folder's entries, and one
-file answered as its text or written down on the machine the call runs on. Every entry acts for the person whose
+`drive` gives a person's supervisor that person's own files: the places they reach, a folder's entries, one file
+answered as its text or written down on the machine the call runs on, a folder made, a file written from a path of
+this machine, entries moved and copied, an entry deleted for good and one handed out under a link. The last two
+are called only on what that person asked in their own words. Every entry acts for the person whose
 own words the turn it answers holds, and no entry takes a person, an account or an owner key as an argument, so a
 turn that is not one person's own is refused before anything is read; a path of this machine is open to the
 platform administrator's account alone. Every other unit is reached through its API, as `docs/api.md` lists.
@@ -40,8 +42,11 @@ The hosted tool's entries stand in
 people of a scratch store answered apart and never from one another's key, a turn holding several people's words
 refused with no call sent at all, a supervisor standing for no account of its own refused three ways over the
 receiver's own codes, an argument naming an owner refused and reaching nothing, a path of this machine read or
-written for the platform administrator's account alone, and the manifest, the schemas, the manual and the entries
-the executable answers held to one another. `docs/inventory.md` lists the tests the old behaviour was held to.
+written for the platform administrator's account alone; the writing entries carry only the fields their routes
+name and answer how the thing now stands, a deletion answers lines and keeps nothing, a link says whom it opens
+the entry to, a name already taken is settled only as the person chose, and a download that broke off leaves the
+file that stood there standing. The manifest, the schemas, the manual and the entries the executable answers are
+held to one another. `docs/inventory.md` lists the tests the old behaviour was held to.
 
 ## Layout
 

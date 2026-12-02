@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Share",
+  "description": "One live share link. It carries its token, which is the whole of the link.",
+  "type": "object",
+  "properties": {
+    "actorName": {
+      "description": "Who made it, where its maker named someone.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "createdAt": {
+      "description": "When it was made, in epoch milliseconds.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "expiresAt": {
+      "description": "When it stops opening, in epoch milliseconds, or null for no end.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64"
+    },
+    "kind": {
+      "$ref": "#/$defs/ShareKind"
+    },
+    "name": {
+      "description": "The name its entry is handed out under.",
+      "type": "string"
+    },
+    "path": {
+      "type": "string"
+    },
+    "placeName": {
+      "type": "string"
+    },
+    "token": {
+      "type": "string"
+    },
+    "url": {
+      "description": "The address its page stands at.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "token",
+    "placeName",
+    "path",
+    "name",
+    "kind",
+    "url",
+    "createdAt"
+  ],
+  "$defs": {
+    "ShareKind": {
+      "description": "What a share link hands out.",
+      "type": "string",
+      "enum": [
+        "file",
+        "folder"
+      ]
+    }
+  }
+}

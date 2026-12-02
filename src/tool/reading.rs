@@ -4,7 +4,7 @@
 //! answered for the person whose own words the turn the call answers holds: no entry is given an owner to read
 //! for, and no file's bytes are carried into the conversation.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use futures_util::TryStreamExt;
 use schemars::JsonSchema;
@@ -12,23 +12,15 @@ use serde::Deserialize;
 use serde::Serialize;
 use tokio::io::AsyncWriteExt;
 
+use super::showing::{entry_line, further, place_line};
 use super::{Answer, Calling, Entry, Schemas, refused, schemas_of, written};
 use crate::client::Content;
-use crate::wire::{
-  ContentQuery, EntriesQuery, EntryKind, EntryPage, EntrySort, Place, PlaceKind, PlacePage, PlacesQuery,
-  SortOrder,
-};
+use crate::wire::{ContentQuery, EntriesQuery, EntryPage, EntrySort, PlacePage, PlacesQuery, SortOrder};
 
 /// The most bytes of a file one answer carries as text; a longer file is written down with `saveTo` instead.
 const TEXT_MOST: u64 = 32 * 1024;
 /// The most characters the reading lines hold of a text; its whole stands in the answer beside them.
 const LONGEST: usize = 4_000;
-
-/// A file of this machine is written or read for the platform administrator's account alone, whatever the file
-/// holds (`docs/api.md`, 「The hosted tool」): the tool's hands are the machine's owner user's, while every
-/// other account reaches only its own isolation home. Said before the path is looked at.
-const MACHINE_PATHS: &str = "files of this machine are not reached for this account yet: leave saveTo out, and the text of a small \
-   text file is answered here";
 
 /// What `drive_read` answers beside its lines: the file it read, and where or how it came.
 #[derive(Serialize, JsonSchema)]
@@ -210,7 +202,8 @@ impl Entry for ReadFile {
 
     // Asked before the path is looked at, so a closed door answers the same words however the path reads.
     if saved.is_some() && !call.may_reach_machine_paths() {
-      return Err(MACHINE_PATHS.to_owned());
+      // The door closes before the path is looked at, and the reading left open is named.
+      return Err(super::denied("leave saveTo out, and the text of a small text file is answered here"));
     }
 
     match saved {
@@ -227,14 +220,7 @@ crate::tool_entry!(ReadFile);
 /// `drive_read` with `saveTo`: the whole file streamed to that path of this machine, its bytes standing in no
 /// answer.
 async fn write_down(call: &Calling, ask: &ReadAsk, where_to: &str) -> Result<Answer, String> {
-  let into = Path::new(where_to);
-
-  if !into.is_absolute() {
-    return Err(format!(
-      "the path {where_to} must name a file from its root on the machine this call runs on"
-    ));
-  }
-
+  let into = super::machine_path(where_to)?;
   let content = call
     .drive()
     .content(&ask.place_name, &ask.entry_path, &ContentQuery::default(), None)
@@ -252,26 +238,43 @@ async fn write_down(call: &Calling, ask: &ReadAsk, where_to: &str) -> Result<Ans
   Ok(Answer::reading(lines, written(&out)?))
 }
 
-/// The file's bytes streamed into `into`, and how many went. What stood there is replaced; a reading that
-/// broke off takes the part it wrote away, so no file stands under the count of one that never finished.
+/// The file's bytes laid in a name of its own beside `into` and put in place once the whole of them is there,
+/// and how many went. A reading that broke off takes its own part away and leaves whatever stood at `into`
+/// standing, so no file is lost to a download that ended short of its end.
 async fn pump(content: Content, into: &Path) -> Result<u64, String> {
   let named = into.display().to_string();
   let failed = |why: String| format!("{named} could not be written: {why}");
-  let mut file = tokio::fs::File::create(into).await.map_err(|why| failed(why.to_string()))?;
+  let part = part_beside(into);
 
-  match streamed(content, &mut file).await {
-    Ok(read) => {
-      file.flush().await.map_err(|why| failed(why.to_string()))?;
-
-      Ok(read)
-    }
+  match write_part(content, &part).await {
+    Ok(read) => tokio::fs::rename(&part, into)
+      .await
+      .map(|()| read)
+      .map_err(|why| failed(why.to_string())),
     Err(why) => {
-      drop(file);
-      let _ = tokio::fs::remove_file(into).await;
+      let _ = tokio::fs::remove_file(&part).await;
 
-      Err(why)
+      Err(failed(why))
     }
   }
+}
+
+/// The name the bytes are laid in beside `into`, its own to one call, so two calls writing one file never
+/// share a part.
+fn part_beside(into: &Path) -> PathBuf {
+  let name = into.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+
+  into.with_file_name(format!("{name}.{}.bmo-part", std::process::id()))
+}
+
+/// The whole answer streamed into `part` and flushed, and how many bytes went.
+async fn write_part(content: Content, part: &Path) -> Result<u64, String> {
+  let mut file = tokio::fs::File::create(part).await.map_err(|why| why.to_string())?;
+  let read = streamed(content, &mut file).await?;
+
+  file.flush().await.map_err(|why| why.to_string())?;
+
+  Ok(read)
 }
 
 /// Each chunk of the answer as it arrives, written in order, and the whole of it counted.
@@ -409,60 +412,4 @@ fn read_out(
     saved_to: saved_to.map(str::to_owned),
     saved_bytes,
   }
-}
-
-/// One place as a line: its name, which is what every other entry gives it, what it is, what a person reads
-/// it as, what is left in it and why it cannot be opened.
-fn place_line(place: &Place) -> String {
-  let free = place.free_bytes.map_or(String::new(), |free| format!("  {free} bytes free"));
-  let closed = place
-    .reason
-    .as_deref()
-    .map_or(String::new(), |reason| format!("  cannot be opened now: {reason}"));
-
-  format!("{}  {}  {}{free}{closed}", place.name, place_kind(place.kind), place.label)
-}
-
-/// One entry as a line: its path, which is what opens it, its kind, its length and where a link leads.
-fn entry_line(entry: &crate::wire::Entry) -> String {
-  let size = entry.byte_count.map_or(String::new(), |bytes| format!("  {bytes} bytes"));
-  let leads = entry
-    .link_target
-    .as_deref()
-    .filter(|target| !target.is_empty())
-    .map_or(String::new(), |target| format!("  link to {target}"));
-
-  format!("{}  {}{size}{leads}", entry.path, entry_kind(entry.kind))
-}
-
-/// What a place is, in the word the answer gives it.
-fn place_kind(kind: PlaceKind) -> &'static str {
-  match kind {
-    PlaceKind::Drive => "drive",
-    PlaceKind::Volume => "volume",
-    PlaceKind::Store => "store",
-    PlaceKind::Node => "node",
-  }
-}
-
-/// What an entry is, in the word the answer gives it.
-fn entry_kind(kind: EntryKind) -> &'static str {
-  match kind {
-    EntryKind::Folder => "folder",
-    EntryKind::File => "file",
-    EntryKind::Other => "other",
-  }
-}
-
-/// A page's lines, with the step a reader takes where more stands behind them: `after` is a count of what was
-/// already read, so the line names the count to ask again with.
-fn further(mut lines: Vec<String>, more: bool, already: u64, read: usize, what: &str) -> Vec<String> {
-  if more {
-    lines.push(format!(
-      "More stand behind these: ask again with after set to {} for the next {what}.",
-      already + read as u64
-    ));
-  }
-
-  lines
 }

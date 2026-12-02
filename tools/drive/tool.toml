@@ -1,5 +1,7 @@
-# The drive service's hosted tool (docs/api.md, 「The hosted tool」): the service's file viewer as entries a
-# supervisor calls, each one call of one route under the route's own names and fields. Every entry acts for the
+# The drive service's hosted tool (docs/api.md, 「The hosted tool」): the service's file viewer, read and
+# written, as entries a supervisor calls, each one call of one route under the route's own names and fields.
+# Two entries end something and both carry the host's `destructive` hint: a deletion keeps nothing to take back,
+# and a link hands the entry to anyone who comes to hold its address. Every entry acts for the
 # person whose own words the turn it answers holds, judged from the session record by the receiver: no argument
 # names a person, an account or an owner key, and a call on a turn that is not that person's own is refused
 # before anything of a place is touched. A file's bytes travel by a path on the machine the call runs on, never
@@ -46,6 +48,76 @@ manual = "manual.md"
 input = "drive_read.json"
 output = "drive_read.output.json"
 hints = { read_only = true, open_world = true }
+capabilities = ["room.tools"]
+
+# The writing entries, each one change of one route. None carries `read_only`, so the host reaches every one of
+# them by `act`. Two carry `destructive`: a deletion keeps nothing to take back, and a link hands the entry to
+# anyone who comes to hold the address. Both are called for what this person themselves asked to have done, in
+# their own words.
+
+[[entry]]
+namespace = "bmo"
+name = "drive_write"
+title = "Write a file into a place"
+description = "Writes into a place a file read from a path on the machine this call runs on, settling a name already taken as `conflict` says; answers the entry as it now stands. A file of this machine is read for the platform administrator's account alone, and refused for every other person before the path is looked at."
+manual = "manual.md"
+input = "drive_write.json"
+output = "drive_write.output.json"
+hints = { idempotent = true, open_world = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "drive_folder"
+title = "Make a folder"
+description = "Makes a folder in a place, settling a name already taken as `conflict` says; answers the folder as it now stands."
+manual = "manual.md"
+input = "drive_folder.json"
+output = "drive_folder.output.json"
+hints = { idempotent = true, open_world = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "drive_move"
+title = "Move or rename an entry"
+description = "Moves an entry to another folder or gives it a new name inside its own place; answers the entry where it now stands. To move between two places, copy it and then delete what was copied."
+manual = "manual.md"
+input = "drive_move.json"
+output = "drive_move.output.json"
+hints = { idempotent = true, open_world = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "drive_copy"
+title = "Copy entries into a folder"
+description = "Copies entries of one place into a folder of that place or of another; answers the entries as they arrived, a skipped one left out."
+manual = "manual.md"
+input = "drive_copy.json"
+output = "drive_copy.output.json"
+hints = { idempotent = false, open_world = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "drive_delete"
+title = "Delete an entry for good"
+description = "Deletes one entry, a folder with everything under it. Nothing is kept and there is no undo, so it is called only for what this person asked to have deleted in their own words; answers the lines saying so."
+manual = "manual.md"
+input = "drive_delete.json"
+hints = { idempotent = true, destructive = true, open_world = true }
+capabilities = ["room.tools"]
+
+[[entry]]
+namespace = "bmo"
+name = "drive_share"
+title = "Hand an entry out under a link"
+description = "Makes a link that opens one entry for anyone who holds the address, with no sign-in, a folder opening as its zip; answers the link and its address. It is made only on this person's own word, and what a link has handed out cannot be called back."
+manual = "manual.md"
+input = "drive_share.json"
+output = "drive_share.output.json"
+hints = { idempotent = true, destructive = true, open_world = true }
 capabilities = ["room.tools"]
 
 # The Files app: the Files screen and this tool are one app, whose two settings `bmo pocket put` declares on the
