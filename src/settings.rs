@@ -18,6 +18,10 @@ pub const LOCAL_SETTINGS_FILE: &str = "settings.local.toml";
 pub const SETTINGS_FOLDER: &str = "BMO_DRIVE_SETTINGS";
 /// What every environment variable that sets a key begins with.
 pub const ENVIRONMENT_PREFIX: &str = "BMO_DRIVE";
+/// The folder under the data root a deployment keeps its settings in.
+pub const DEPLOYED_FOLDER: &str = "env";
+/// The file in it naming this service's own settings.
+pub const DEPLOYED_FILE: &str = "drive.toml";
 
 /// Everything the service and its command are started with.
 #[derive(Clone, Debug, Deserialize)]
@@ -25,6 +29,7 @@ pub struct Settings {
   pub server: Server,
   pub store: Store,
   pub node: Node,
+  pub receiver: Receiver,
   pub garage: Garage,
   pub share: Share,
   pub owners: Owners,
@@ -53,6 +58,14 @@ pub struct Store {
 /// The node service.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Node {
+  pub address: String,
+  pub token: String,
+}
+
+/// The receiver, which the hosted tool asks for the account a supervisor acts as (`docs/api.md`,
+/// 「The hosted tool」). Nothing else this service does reaches it.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Receiver {
   pub address: String,
   pub token: String,
 }
@@ -188,21 +201,33 @@ impl Settings {
   /// The settings read from `dir`, then from `environment` where it is given and from the process's own
   /// environment where it is not.
   pub fn read(dir: &Path, environment: Option<HashMap<String, String>>) -> Result<Self, SettingsError> {
+    Self::layered(&[dir.join(SETTINGS_FILE), dir.join(LOCAL_SETTINGS_FILE)], environment)
+  }
+
+  /// The settings the hosted tool reads (`docs/api.md`, 「The hosted tool」): the defaults, then the data
+  /// root's `env/drive.toml`, the deployment's own local settings, with the process's environment passed
+  /// over: the host starts a tool with a clean one, and only the session record's variable names the data
+  /// root.
+  pub fn deployed(data_root: &Path) -> Result<Self, SettingsError> {
+    Self::layered(&[data_root.join(DEPLOYED_FOLDER).join(DEPLOYED_FILE)], Some(HashMap::new()))
+  }
+
+  /// The defaults, then each of `files` that stands, in order, then the environment.
+  fn layered(
+    files: &[PathBuf],
+    environment: Option<HashMap<String, String>>,
+  ) -> Result<Self, SettingsError> {
     let environment = Environment::with_prefix(ENVIRONMENT_PREFIX)
       .prefix_separator("_")
       .separator("__")
       .try_parsing(true)
       .source(environment);
+    let layers = files.iter().fold(
+      Config::builder().add_source(File::from_str(DEFAULTS, FileFormat::Toml)),
+      |layers, file| layers.add_source(File::from(file.as_path()).format(FileFormat::Toml).required(false)),
+    );
 
-    Ok(
-      Config::builder()
-        .add_source(File::from_str(DEFAULTS, FileFormat::Toml))
-        .add_source(File::from(dir.join(SETTINGS_FILE)).format(FileFormat::Toml).required(false))
-        .add_source(File::from(dir.join(LOCAL_SETTINGS_FILE)).format(FileFormat::Toml).required(false))
-        .add_source(environment)
-        .build()?
-        .try_deserialize()?,
-    )
+    Ok(layers.add_source(environment).build()?.try_deserialize()?)
   }
 }
 

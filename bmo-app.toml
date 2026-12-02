@@ -24,7 +24,13 @@ personal_data_allowed = ["dev@ahas.io"]
 project = "client"
 install = "bun install --frozen-lockfile"
 reach = true
-publish = true
+
+# The service's own binary is the tool's executable, so the binaries line stays one, and the tool's folder
+# stands at tools/drive beside the name it registers under. Its manifest's `[app]` declares the Files app, so
+# the screen is no longer published from a declaration of its own.
+[tool]
+name = "drive"
+service = "bmo-drive"
 
 [[token]]
 name = "drive.service"
@@ -43,6 +49,10 @@ token = "{{token.drive.service}}"
 
 [store]
 path = "{{data_root}}/drive/drive.db"
+
+[receiver]
+address = "http://127.0.0.1:{{port.receiver.server}}"
+token = "{{token.receiver.service}}"
 
 [share]
 address = "{{input.web.public-address}}files/share"
@@ -72,8 +82,8 @@ value = "{{token.drive.console}}"
 [[memory]]
 key = "drive.when"
 type = "tip"
-recall_condition = "a file to find, read, write or share in a drive"
-text = "Start with drive_places, then walk, read, write or share the place's files with the drive_* tools."
+recall_condition = "a person's own files: the places they reach, what stands in a folder, or one file to read"
+text = "Reach the person's own files with the drive entries: list what they reach with bmo/drive_places, walk a folder with bmo/drive_entries, and read one file with bmo/drive_read, which answers the text of a small text file and writes any other file down to a path on the machine the call runs on; never name a person, an account or an owner key, since the entries read for the person whose own words the turn answers."
 
 # How its tools are used, handed with the first call of any of them.
 [[skill]]
@@ -82,4 +92,4 @@ dir = "skills/bmo-drive"
 
 # The release a person's machine runs, packed as an artifact: what it keeps beside the binaries.
 [artifact]
-keep = ["client/dist", "settings.toml", "skills"]
+keep = ["client/dist", "settings.toml", "plugin"]

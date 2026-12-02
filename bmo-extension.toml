@@ -13,5 +13,6 @@ repository = "https://github.com/ahas/bmo-drive"
 
 [contributes]
 apps = ["drive"]
+tools = ["drive"]
 skills = ["bmo-drive"]
 memory_packs = ["drive.when"]

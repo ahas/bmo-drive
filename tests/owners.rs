@@ -14,7 +14,7 @@ use bmo_drive::wire::{
   ShareRequest, SharesQuery, WriteQuery,
 };
 
-const TOKEN: &str = "drive-token";
+pub(crate) const TOKEN: &str = "drive-token";
 const ADMINISTRATOR: &str = "qa-admin";
 const DEFAULT_QUOTA: u64 = 5 * 1024 * 1024 * 1024;
 
@@ -27,8 +27,9 @@ fn scratch(name: &str) -> PathBuf {
   folder
 }
 
-/// The service, its store and its spaces under `folder`, answering on a loopback port; its address.
-async fn serve(folder: &Path) -> String {
+/// The service, its store and its spaces under `folder`, answering on a loopback port; its address. The
+/// machine branch is `administrator`'s alone.
+pub(crate) async fn served(folder: &Path, administrator: &str) -> String {
   let settings = format!(
     r#"
 [server]
@@ -42,7 +43,7 @@ path = "{store}"
 address = "http://[::1]:9"
 
 [owners]
-administrator = "{ADMINISTRATOR}"
+administrator = "{administrator}"
 
 [storage]
 kind = "local"
@@ -63,6 +64,11 @@ backup = "A test's storage, kept nowhere."
   tokio::spawn(async move { axum::serve(listener, router).await });
 
   address
+}
+
+/// The same, with the machine branch the tests' own administrator key holds.
+async fn serve(folder: &Path) -> String {
+  served(folder, ADMINISTRATOR).await
 }
 
 fn client(address: &str, owner: &str) -> DriveClient {

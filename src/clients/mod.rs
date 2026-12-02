@@ -2,3 +2,4 @@
 //! service makes (`docs/api.md`, 「Calls this service makes」).
 
 pub mod node;
+pub mod receiver;

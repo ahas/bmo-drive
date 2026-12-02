@@ -16,6 +16,12 @@ path = "drive.db"
 address = "http://127.0.0.1:3310"
 token = ""
 
+# The receiver, which the hosted tool asks for the account a supervisor acts for (docs/api.md,
+# 「The hosted tool」). Where either stands empty, no call of the hosted tool reaches a person.
+[receiver]
+address = ""
+token = ""
+
 [garage]
 # Garage's own configuration file, read for its data directory.
 config = "/etc/garage.toml"

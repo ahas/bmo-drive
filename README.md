@@ -6,8 +6,12 @@ The file viewer as one service with its own API: this machine's drives, its Gara
 volumes walked as places by the administrator, each owner's own BMO drive with its quota, what stands there
 read and changed, the share links that hand one file or folder to someone with no token, and the member
 shares that let members of the reader's company read one. Beside the service the binary carries its command, `bmo-drive file share`,
-its client and its harness plugin, the MCP server `bmo-drive mcp` with the `bmo-drive` skill. Every other
-unit is reached through its API, as `docs/api.md` lists.
+its client and its harness plugin, the MCP server `bmo-drive mcp` with the `bmo-drive-mcp` skill. Its hosted tool
+`drive` gives a person's supervisor that person's own files: the places they reach, a folder's entries, and one
+file answered as its text or written down on the machine the call runs on. Every entry acts for the person whose
+own words the turn it answers holds, and no entry takes a person, an account or an owner key as an argument, so a
+turn that is not one person's own is refused before anything is read; a path of this machine is open to the
+platform administrator's account alone. Every other unit is reached through its API, as `docs/api.md` lists.
 
 ## Tests
 
@@ -31,17 +35,26 @@ names at the paste, pastes into the rename field and pastes entries copied on th
 `tests/browser/files-view.test.ts` chooses the view from the toolbar at a wide window and at a phone's width, and
 `tests/words/packs.test.ts` holds the language pack's four locales to the same keys and placeholders. The bundle's check,
 `bun run check` inside `client/` (its frozen install, its typecheck and its browser tests), stands beside them.
-`docs/inventory.md` lists the tests the old behaviour was held to.
+The hosted tool's entries stand in
+`tests/tool.rs`: every entry asking the receiver whose account it acts for before any call of the service, two
+people of a scratch store answered apart and never from one another's key, a turn holding several people's words
+refused with no call sent at all, a supervisor standing for no account of its own refused three ways over the
+receiver's own codes, an argument naming an owner refused and reaching nothing, a path of this machine read or
+written for the platform administrator's account alone, and the manifest, the schemas, the manual and the entries
+the executable answers held to one another. `docs/inventory.md` lists the tests the old behaviour was held to.
 
 ## Layout
 
 | Folder | Holds |
 |---|---|
-| `src/` | The service, its command, its client and its MCP server, one crate split into its own modules |
+| `src/` | The service, its command, its client, its hosted tool and its MCP server, one crate split into its own modules |
+| `examples/` | `tool_schemas`, which writes the hosted tool's schemas into its folder |
 | `migrations/` | The store, its tables made by these statements in order |
-| `skills/` | The `bmo-drive` skill, the harness plugin's half beside the MCP server |
+| `plugin/` | The harness plugin's skill, `skills/bmo-drive-mcp/` |
+| `skills/` | The service's skill, handed to a session with the first call of its hosted tool |
+| `tools/` | The hosted tool, `drive/`: its manifest, the schemas each entry names and the manual they share |
 | `client/` | The console plugin bundle: the Files screen and the file share page, a project of its own, with its build in `client/console/` |
-| `deploy/` | The service's user unit, and the app declaration its deployment publishes |
+| `deploy/` | The service's user unit |
 | `docs/` | The canonical statements of what the service does, and the OpenAPI document |
 | `scripts/` | The application's removal from a machine, generated like the declarations |
 | `tests/` | The behaviour tests standing so far |

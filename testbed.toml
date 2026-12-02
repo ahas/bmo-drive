@@ -14,6 +14,10 @@ languages = ["cargo", "bun"]
 # The console bundle is a project of its own, its manifest and lockfile outside any package workspace.
 paths = ["client"]
 
+# The tool the service places on the tool host.
+[tools]
+dir = "tools"
+
 [check]
 # The sweeps that read the tree before anything runs.
 quick = ["korean", "layout", "dependencies", "cargo-profile", "shared-versions", "personal-data"]
@@ -53,14 +57,26 @@ id = "console-bundle"
 dir = "client"
 command = "bun install --frozen-lockfile && bun run bundle && release=\"$(git rev-parse --show-toplevel)/../deploy-releases/$(git rev-parse HEAD | cut -c1-12)/client\" && mkdir -p \"$release\" && rm -rf \"$release/dist\" && cp -r dist \"$release/\""
 
-# The app the console screen is, published on the delegation chain once the service
-# answers ready, from the declaration the release carries.
+# The tool placed in its folder's .placed/, the folder the tool host reads: the executable
+# the release's bin/ holds, its manifest, its manual and the schemas beside it.
 [[deploy.step]]
-id = "publish-app"
+id = "place-drive-tool"
+phase = "before-flip"
+command = '''
+set -eu
+rm -rf tools/drive/.placed
+mkdir -p tools/drive/.placed
+cp bin/bmo-drive tools/drive/tool.toml tools/drive/manual.md tools/drive/*.json tools/drive/.placed/
+'''
+
+# The placed tool registered with the tool host under this service's name, carrying the
+# capability its entries ask for.
+[[deploy.step]]
+id = "register-drive-tool"
 phase = "after-health"
 command = '''
 set -eu
-bmo pocket app deploy/app.toml
+bmo pocket put tools/drive/.placed --placed --service bmo-drive --allow room.tools
 '''
 
 # This service's standing line in every agent's brain, declared once the service is up (the brain's
@@ -96,4 +112,4 @@ fi
 # The release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md): the binaries
 # and what the release keeps beside them.
 [artifact]
-keep = ["client/dist", "settings.toml", "skills"]
+keep = ["client/dist", "settings.toml", "plugin"]

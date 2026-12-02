@@ -29,7 +29,10 @@ These hold every bmo repository, and every change here (archive document #301, i
 ## Boundaries
 
 - **Every other unit is reached through its API,** never through its code, its tables or its files.
-  The routes this service serves and every call it makes to another unit are listed in `docs/api.md`.
+  The routes this service serves and every call it makes to another unit are listed in `docs/api.md`. Of those
+  calls the hosted tool makes one alone, and only to decide whose account a call acts for: the receiver, asked
+  for the session's own holder (`docs/api.md`, 「The hosted tool」). The service itself calls no unit but the
+  node service.
 - **A client of another service is one module named for that service** under `src/clients/`, holding
   only the calls this repository makes, so it can be swapped for that service's own client.
 - **Dependencies:** crates from the registry pinned in `Cargo.toml`, and among other repositories only

@@ -4,7 +4,7 @@
   of the node list, and in each owner's own BMO drive with its quota; how this service finds it, fences
   it, hands it over and changes it; the share links that hand one entry to someone who holds no token; and
   the sharing that lets members of the reader's company read one entry. The routes, the command, the harness
-  plugin and the settings are `docs/api.md`.
+  plugin, the hosted tool and the settings are `docs/api.md`.
 - **It does what a file explorer does,** on every place alike: reading, and making a folder, uploading,
   renaming, copying, moving and deleting (「Changing files」). The locations the deployment and the machines
   stand on are never changed (「Protected locations」).

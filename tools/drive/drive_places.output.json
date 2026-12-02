@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlacePage",
+  "description": "A page of places.",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Place"
+      }
+    },
+    "more": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "items",
+    "more"
+  ],
+  "$defs": {
+    "Place": {
+      "description": "One root files are walked under.",
+      "type": "object",
+      "properties": {
+        "driveKey": {
+          "description": "The drive it stands on, where it stands on a listed one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "freeBytes": {
+          "description": "The bytes free on a volume of this machine, or left in the drive; null for Garage and a node's volume.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "kind": {
+          "$ref": "#/$defs/PlaceKind"
+        },
+        "label": {
+          "description": "What a person reads it as.",
+          "type": "string"
+        },
+        "mount": {
+          "description": "Where it is mounted, null for Garage.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Its key: `drive`, `volume:<mount>`, `garage` or `node:<nodeName>:<mount>`.",
+          "type": "string"
+        },
+        "nodeName": {
+          "description": "The node it stands on, null for this machine.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why it cannot be opened, an English sentence; null where it opens.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reasonCode": {
+          "description": "The code of that reason, null where it opens.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "label"
+      ]
+    },
+    "PlaceKind": {
+      "description": "What kind of root a place is.",
+      "oneOf": [
+        {
+          "description": "The asking owner's BMO drive.",
+          "type": "string",
+          "const": "drive"
+        },
+        {
+          "description": "A volume of this machine.",
+          "type": "string",
+          "const": "volume"
+        },
+        {
+          "description": "Garage, the object storage this machine runs.",
+          "type": "string",
+          "const": "store"
+        },
+        {
+          "description": "A volume of a node.",
+          "type": "string",
+          "const": "node"
+        }
+      ]
+    }
+  }
+}

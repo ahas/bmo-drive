@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "drive_read input",
+  "description": "`drive_read`: one file, answered as its text or written down on this machine.",
+  "type": "object",
+  "properties": {
+    "entryPath": {
+      "description": "The file's path from the place's top, its names joined by `/`.",
+      "type": "string"
+    },
+    "head": {
+      "description": "The first so many bytes to answer, at most 32768; the whole of a shorter file where none is given. It\nstands beside `saveTo` by no means: with `saveTo` the whole file is written down.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "default": null,
+      "minimum": 0
+    },
+    "placeName": {
+      "description": "The place the file stands in, as `drive_places` names it.",
+      "type": "string"
+    },
+    "saveTo": {
+      "description": "Where to write the file on the machine this call runs on, from its root: the whole file goes there and\nits bytes stand in no answer. A file of this machine is written for the platform administrator's account\nalone, and refused for every other person before the path is looked at.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "placeName",
+    "entryPath"
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReadOut",
+  "description": "What `drive_read` answers beside its lines: the file it read, and where or how it came.",
+  "type": "object",
+  "properties": {
+    "byteCount": {
+      "description": "The whole file's length, where the service said it.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "name": {
+      "description": "The path's last name.",
+      "type": "string"
+    },
+    "path": {
+      "description": "Its path from the place's top.",
+      "type": "string"
+    },
+    "placeName": {
+      "description": "The place the file stands in, as the call named it.",
+      "type": "string"
+    },
+    "savedBytes": {
+      "description": "The bytes written there.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "savedTo": {
+      "description": "Where the file was written on the machine this call runs on, where it was written down.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "text": {
+      "description": "The file's text, where the answer carries it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "truncated": {
+      "description": "Whether the text stops short of the file's end, because the file is longer than one answer carries.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "placeName",
+    "path",
+    "name",
+    "truncated"
+  ]
+}

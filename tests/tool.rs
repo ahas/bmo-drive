@@ -1,0 +1,1386 @@
+//! The hosted tool's entries (`docs/api.md`, 「The hosted tool」), called as the tool host calls it.
+//!
+//! Whose account a call acts for is the standing rule under every one of them: the session record's holder,
+//! asked of the receiver for its own account, for whose words the turn it is answering holds, and for whether
+//! that account is the platform administrator's own. These tests hold every entry to that one road, and to
+//! refusing before any call of the service is made where the turn is not that person's own, where the receiver
+//! says nothing of the turn, and where the holder stands for no account; the one entry taking a path of this
+//! machine is held to answering for the administrator's account alone, with the same words for a path standing
+//! there and one standing nowhere. The stand-in service answers each owner what that owner holds, so an entry is
+//! seen to carry only its own person's key, and the service's own routes over a scratch store hold two people
+//! apart. No file of anyone outside the scratch folders is touched.
+//!
+//! The manifest, the schemas, the manual and the entries the executable answers are held to one another here
+//! too, so an entry registered, declared or written down alone is a failing test.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use axum::Router;
+use axum::extract::{Query, Request, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{any, get};
+use bmo_drive::client::DriveClient;
+use bmo_drive::tool::{answer, entries, entry_faults, full_name, held};
+use bmo_drive::wire::{FolderRequest, WriteQuery};
+use serde_json::{Value, json};
+
+use crate::owners::{TOKEN, served};
+
+const RECEIVER_TOKEN: &str = "receiver-test-token";
+
+/// The two people of these tests, by the account their supervisors act as. The first is the account the
+/// receiver answers as the platform administrator's own, and the scratch service's own administrator.
+const FIRST: &str = "60";
+const SECOND: &str = "61";
+
+/// The entries this stage stands. Every entry of the tool is held to the person rule, whatever it reads.
+const ALL: [&str; 3] = ["drive_places", "drive_entries", "drive_read"];
+
+/// What stands in each person's drive: a text, a longer text, a text whose last character the bound cuts, an
+/// empty file and a file that is no text.
+const PLAN: &str = "the plan for the week";
+const OTHER_PLAN: &str = "another person's plan, not the first's";
+const BOUND: u64 = 32 * 1024;
+/// The bytes of the file that is no text: a picture's header, no UTF-8.
+const NOT_TEXT: &[u8] = b"\x89PNG\xFF\xFE\x00\x01";
+/// Three ASCII bytes and one character written in two, so a bound of four bytes cuts the character in half.
+const CUT: &[u8] = b"aaa\xC3\xA9";
+
+/// What the receiver answers as `administrator` for the account a call acts for: whether that account is the
+/// platform administrator's own, which is the one standing under which a file of this machine may be read or
+/// written.
+#[derive(Clone, Copy)]
+enum Paths {
+  /// The account `FIRST` is the platform administrator's own, so a path of this machine stands open to it.
+  Open,
+  /// An ordinary person's account, working within a home of its own: no path of this machine.
+  Closed,
+  /// The receiver answers no `administrator` field at all, which stands for false.
+  Unstated,
+}
+
+/// What the receiver answers as `personalTurn`, where it answers it at all.
+#[derive(Clone, Copy)]
+enum Turn {
+  /// Every word of the turn is the acting person's own.
+  Own,
+  /// The turn holds another's words beside them.
+  Mixed,
+  /// The receiver says nothing of the turn, which stands for no turn of one person's.
+  Unasked,
+}
+
+/// One call the stand-in service saw.
+#[derive(Debug, Clone)]
+struct Reached {
+  /// Its method, path and query as one line.
+  line: String,
+  /// The owner key and role it carried.
+  owner: String,
+  role: String,
+}
+
+/// What the stand-ins were asked, in the order they were asked.
+#[derive(Debug, Default)]
+struct Asked {
+  /// Each supervisor name the receiver was asked to act as, with the token it was asked with.
+  acting: Vec<(String, String)>,
+  /// Each call the stand-in service saw.
+  service: Vec<Reached>,
+}
+
+type Shared = Arc<Mutex<Asked>>;
+
+fn bearer(headers: &HeaderMap) -> String {
+  headers
+    .get("authorization")
+    .and_then(|value| value.to_str().ok())
+    .and_then(|value| value.strip_prefix("Bearer "))
+    .unwrap_or_default()
+    .to_owned()
+}
+
+fn refused(status: StatusCode, body: Value) -> Response {
+  (status, axum::Json(body)).into_response()
+}
+
+/// The refusal of what the caller may not do, in the shape the service answers it in: its sentence beside
+/// `whoMay` and `next`.
+fn forbidden(what: &str) -> Response {
+  refused(
+    StatusCode::FORBIDDEN,
+    json!({
+      "code": "forbidden",
+      "error": format!("{what} is the drive administrator's alone"),
+      "whoMay": "the drive's administrator, the owner key the setting owners.administrator names",
+      "next": "Ask the drive's administrator, or work in your own BMO drive, the place drive.",
+    }),
+  )
+}
+
+/// The receiver's acting-account route: the account each supervisor acts as, what it says of the turn that
+/// supervisor is answering, and whether that account is the platform administrator's own. The supervisors
+/// standing for no account are refused as the receiver refuses them.
+async fn acting_account(
+  State((asked, turn, paths)): State<(Shared, Turn, Paths)>,
+  headers: HeaderMap,
+  Query(query): Query<Vec<(String, String)>>,
+) -> Response {
+  if bearer(&headers) != RECEIVER_TOKEN {
+    return refused(StatusCode::UNAUTHORIZED, json!({ "code": "unauthorized", "error": "no token" }));
+  }
+  let supervisor = query
+    .iter()
+    .find(|(name, _)| name == "supervisor")
+    .map(|(_, value)| value.clone())
+    .unwrap_or_default();
+
+  asked
+    .lock()
+    .expect("the record opens")
+    .acting
+    .push((supervisor.clone(), bearer(&headers)));
+
+  let account = match supervisor.as_str() {
+    "u60" | "u61" | "u62" => supervisor.trim_start_matches('u').to_owned(),
+    // The platform's own BMO: registered, with no owner account of its own.
+    "bmo" => {
+      return refused(StatusCode::CONFLICT, json!({ "code": "no-owner-account", "error": "no owner" }));
+    }
+    // A supervisor agency files under an organisation unit instead of an account.
+    "unit-12" => {
+      return refused(StatusCode::CONFLICT, json!({ "code": "units-supervisor", "error": "a unit" }));
+    }
+    _ => {
+      return refused(StatusCode::NOT_FOUND, json!({ "code": "unknown-supervisor", "error": "unknown" }));
+    }
+  };
+  let mut answer = json!({ "supervisor": supervisor, "account": account });
+
+  match paths {
+    // Only the first person's account is the platform administrator's own.
+    Paths::Open => answer["administrator"] = json!(account == FIRST),
+    Paths::Closed => answer["administrator"] = json!(false),
+    Paths::Unstated => {}
+  }
+  match turn {
+    Turn::Own => answer["personalTurn"] = json!(true),
+    Turn::Mixed => answer["personalTurn"] = json!(false),
+    Turn::Unasked => {}
+  }
+
+  axum::Json(answer).into_response()
+}
+
+/// The drive service as the entries reach it: whose key a call carried, and what that owner holds. A refusal is
+/// answered in the service's own shape, with `whoMay` and `next` beside a refusal of what the caller may not do.
+async fn places_and_files(State(asked): State<Shared>, request: Request) -> Response {
+  let uri = request.uri().clone();
+  let path = uri.path().to_owned();
+  let method = request.method().to_string();
+  let owner = header(&request, "owner-key");
+  let role = header(&request, "owner-role");
+  let query = uri.query().unwrap_or_default().to_owned();
+  let line =
+    format!("{method} {path}{}", if query.is_empty() { String::new() } else { format!("?{query}") });
+
+  asked.lock().expect("the record opens").service.push(Reached {
+    line,
+    owner: owner.clone(),
+    role,
+  });
+
+  // The administrator's key alone reaches the machine branch, as the routes judge it (docs/api.md, 「Owners」).
+  let administrator = owner == FIRST;
+  let asking = |name: &str| query.contains(&format!("{name}="));
+  let named = format!("{path}?{query}");
+
+  if named.contains("gone") {
+    return refused(StatusCode::NOT_FOUND, json!({ "code": "not-found", "error": "nothing stands there" }));
+  }
+  if named.contains("clash") {
+    return refused(
+      StatusCode::CONFLICT,
+      json!({ "code": "conflict", "error": "the name is taken", "names": ["a.txt", "b.txt"] }),
+    );
+  }
+  if named.contains("folder") && path.ends_with("/content") {
+    return refused(StatusCode::UNPROCESSABLE_ENTITY, json!({ "code": "is-folder", "error": "a folder" }));
+  }
+  if asking("nodeName") && !administrator {
+    return forbidden("a node's places");
+  }
+  if path.starts_with("/places/volume") && !administrator {
+    return forbidden("a machine place");
+  }
+
+  let body = if path.ends_with("/places") {
+    let mut places = vec![place("drive", "drive", "drive", Some(4_000_000))];
+
+    if administrator {
+      places.push(place("volume:/data", "volume", "/data", Some(9_000_000)));
+      places.push(closed_store());
+    }
+
+    let (places, more) = held_to(places, &query);
+
+    json!({ "items": places, "more": more })
+  } else if path.ends_with("/entries") {
+    let (items, more) = held_to(
+      vec![entry("notes", "folder", None), entry("notes/plan.md", "file", Some(PLAN.len() as u64))],
+      &query,
+    );
+
+    json!({ "items": items, "more": more, "totalCount": 7 })
+  } else if path.ends_with("/content") {
+    return content(&owner, &path, &query);
+  } else {
+    json!({ "items": [], "more": false, "totalCount": 0 })
+  };
+
+  axum::Json(body).into_response()
+}
+
+/// A file's bytes as the route answers them: the head asked for in `head` where it is asked, the whole file's
+/// length under `x-file-size`, and the type the name gives it.
+fn content(owner: &str, path: &str, query: &str) -> Response {
+  // The entry's path stands as the one percent-encoded segment the route names, before `/content`.
+  let named = path.trim_end_matches("/content").rsplit('/').next().unwrap_or_default();
+  let bytes: Vec<u8> = if named.contains("long.txt") {
+    vec![b'a'; (BOUND as usize) + 8_000]
+  } else if named.contains("cut.txt") {
+    CUT.to_vec()
+  } else if named.contains("photo.png") {
+    NOT_TEXT.to_vec()
+  } else if named.contains("empty.txt") {
+    Vec::new()
+  } else {
+    (if owner == FIRST { PLAN } else { OTHER_PLAN }).as_bytes().to_vec()
+  };
+  let whole = bytes.len() as u64;
+  let head = query
+    .split('&')
+    .find_map(|pair| pair.strip_prefix("head="))
+    .and_then(|named| named.parse::<u64>().ok())
+    .unwrap_or(whole);
+  let held: Vec<u8> = bytes.into_iter().take(head.min(whole) as usize).collect();
+  let mut headers = HeaderMap::new();
+
+  headers.insert(header::CONTENT_TYPE, "text/plain; charset=utf-8".parse().expect("the type reads"));
+  headers.insert("x-file-size", header_value(&whole.to_string()));
+
+  (StatusCode::OK, headers, held).into_response()
+}
+
+fn header_value(value: &str) -> axum::http::HeaderValue {
+  value.parse().expect("the value reads")
+}
+
+fn header(request: &Request, name: &str) -> String {
+  request
+    .headers()
+    .get(name)
+    .and_then(|value| value.to_str().ok())
+    .unwrap_or_default()
+    .to_owned()
+}
+
+/// One place, as the route answers it: `kind` and the fields a person reads.
+fn place(name: &str, kind: &str, label: &str, free: Option<u64>) -> Value {
+  json!({
+    "name": name, "kind": kind, "label": label, "freeBytes": free,
+    "nodeName": null, "driveKey": null, "mount": null, "reason": null, "reasonCode": null,
+  })
+}
+
+/// A place that cannot be opened now, which a line says outright.
+fn closed_store() -> Value {
+  json!({
+    "name": "garage", "kind": "store", "label": "Garage", "freeBytes": null,
+    "nodeName": null, "driveKey": null, "mount": null,
+    "reason": "Garage's configuration file could not be read", "reasonCode": "garage-config-unreadable",
+  })
+}
+
+/// One entry of a folder, as the route answers it: the folder carries a link, so a line says where it leads.
+fn entry(path: &str, kind: &str, bytes: Option<u64>) -> Value {
+  json!({
+    "placeName": "drive", "path": path, "name": path.rsplit('/').next().unwrap_or_default(),
+    "kind": kind, "byteCount": bytes, "changedAt": 1_795_134_600_000_i64,
+    "linkTarget": (kind == "folder").then_some("../linked"),
+  })
+}
+
+/// A page cut to the `limit` asked for, and whether more stands behind the cut.
+fn held_to<T>(items: Vec<T>, query: &str) -> (Vec<T>, bool) {
+  let most = query
+    .split('&')
+    .find_map(|pair| pair.strip_prefix("limit="))
+    .and_then(|named| named.parse::<usize>().ok());
+
+  match most {
+    Some(most) if items.len() > most => (items.into_iter().take(most).collect(), true),
+    _ => (items, false),
+  }
+}
+
+async fn on_port(router: Router) -> String {
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
+  let address = format!("http://{}", listener.local_addr().expect("the port reads"));
+
+  tokio::spawn(async move { axum::serve(listener, router).await });
+
+  address
+}
+
+fn receiver_of(asked: Shared, turn: Turn, paths: Paths) -> Router {
+  Router::new()
+    .route("/acting-account", get(acting_account))
+    .with_state((asked, turn, paths))
+}
+
+fn service_of(asked: Shared) -> Router {
+  Router::new().route("/{*rest}", any(places_and_files)).with_state(asked)
+}
+
+/// The two stand-ins on ports of their own, beside a data root whose settings name both: the receiver answering
+/// as `turn` says of the turn and as `paths` of what a path of this machine is open to, and a drive service
+/// answering what each owner holds.
+async fn stand_ins_as(name: &str, turn: Turn, paths: Paths) -> (Shared, PathBuf) {
+  let asked = Arc::new(Mutex::new(Asked::default()));
+  let receiver = on_port(receiver_of(Arc::clone(&asked), turn, paths)).await;
+  let drive = on_port(service_of(Arc::clone(&asked))).await;
+
+  (asked, data_root(name, &receiver, &drive))
+}
+
+/// The same, with the acting account an ordinary person's: every case but one that reads or writes a path of
+/// this machine, which the platform administrator's account alone may do.
+async fn stand_ins(name: &str, turn: Turn) -> (Shared, PathBuf) {
+  stand_ins_as(name, turn, Paths::Closed).await
+}
+
+/// A data root whose `env/drive.toml` names the drive service's address and the receiver's, as the deployment's
+/// own file stands them.
+fn data_root(name: &str, receiver: &str, drive: &str) -> PathBuf {
+  let root = scratch(name);
+
+  std::fs::create_dir_all(root.join("env")).expect("the env folder is made");
+  std::fs::write(
+    root.join("env/drive.toml"),
+    format!(
+      "[server]\nlisten = \"{}\"\ntoken = \"{TOKEN}\"\n\
+       [receiver]\naddress = \"{receiver}\"\ntoken = \"{RECEIVER_TOKEN}\"\n",
+      drive.trim_start_matches("http://")
+    ),
+  )
+  .expect("the settings are written");
+
+  root
+}
+
+/// A folder of its own for one test, with a `machine` folder holding one file, for the entry that writes a
+/// drive file down and the one refusing a path it may not reach.
+fn scratch(name: &str) -> PathBuf {
+  let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tool-{}-{name}", std::process::id()));
+  let _ = std::fs::remove_dir_all(&folder);
+  std::fs::create_dir_all(folder.join("machine")).expect("the scratch folder is made");
+  std::fs::write(folder.join("machine").join("standing.bin"), b"what stands here")
+    .expect("the file of the machine is written");
+
+  folder
+}
+
+/// The path `drive_read` is called with, on the machine the call runs on.
+fn machine_path(root: &Path) -> PathBuf {
+  root.join("machine").join("standing.bin")
+}
+
+/// A call as the tool host hands it: the entry, the session's holder, and the deployment the record names.
+fn call(root: &Path, entry: &str, holder: &str, arguments: Value) -> String {
+  json!({
+    "protocol": 1,
+    "kind": "call",
+    "entry": full_name(entry),
+    "arguments": arguments,
+    "session": {
+      "holderName": holder, "namespaces": ["bmo"], "capabilities": ["room.tools"], "grants": [],
+      "variables": { "BMO_DATA_DIR": root.to_string_lossy() }, "createdAt": 1,
+    },
+  })
+  .to_string()
+}
+
+fn refusal_text(result: &Value) -> String {
+  assert_eq!(result["isError"], json!(true), "a refusal: {result}");
+
+  result["content"][0]["text"].as_str().expect("the refusal says why").to_owned()
+}
+
+fn lines(result: &Value) -> String {
+  assert_eq!(result["isError"], json!(false), "an answer: {result}");
+
+  result["content"][0]["text"].as_str().expect("the answer reads").to_owned()
+}
+
+fn held_object(result: &Value) -> Value {
+  assert_eq!(result["isError"], json!(false), "an answer: {result}");
+
+  result["structuredContent"].clone()
+}
+
+fn record(asked: &Shared) -> Asked {
+  let held = asked.lock().expect("the record opens");
+
+  Asked {
+    acting: held.acting.clone(),
+    service: held.service.clone(),
+  }
+}
+
+/// Every entry with the arguments that reach one route, save `drive_read` called for a text.
+fn entry_calls() -> Vec<(&'static str, Value)> {
+  vec![
+    ("drive_places", json!({ "limit": 10 })),
+    (
+      "drive_entries",
+      json!({ "placeName": "drive", "path": "notes", "after": 2, "limit": 5 }),
+    ),
+    ("drive_read", json!({ "placeName": "drive", "entryPath": "notes/plan.md" })),
+  ]
+}
+
+/// Names in order, since the registry answers the entries in no order an author may rely on.
+fn sorted(names: impl IntoIterator<Item = impl Into<String>>) -> Vec<String> {
+  let mut names: Vec<String> = names.into_iter().map(Into::into).collect();
+
+  names.sort();
+  names
+}
+
+// ------------------------------------------------------------------------------- whose account a call acts for
+
+#[tokio::test]
+async fn every_entry_asks_the_receiver_first_and_the_service_as_that_person_alone() {
+  let (asked, root) = stand_ins("road", Turn::Own).await;
+  let calls = entry_calls();
+
+  assert_eq!(
+    sorted(calls.iter().map(|(name, _)| *name)),
+    sorted(ALL),
+    "every entry of this stage is walked here"
+  );
+
+  for (name, arguments) in &calls {
+    let result = answer(&call(&root, name, "u61", arguments.clone())).await;
+
+    assert_eq!(result["isError"], json!(false), "{name}: {result}");
+  }
+
+  let seen = record(&asked);
+
+  assert_eq!(
+    seen.acting,
+    vec![("u61".to_owned(), RECEIVER_TOKEN.to_owned()); calls.len()],
+    "each call asks the receiver, under its own token, whose account it acts for, and only that one"
+  );
+  assert_eq!(
+    seen
+      .service
+      .iter()
+      .map(|call| (call.owner.as_str(), call.role.as_str()))
+      .collect::<Vec<_>>(),
+    vec![(SECOND, "member"); calls.len()],
+    "every call of the service carries the acting account's key and the screen's role"
+  );
+  assert_eq!(
+    seen
+      .service
+      .iter()
+      .map(|call| call.line.split(' ').next().unwrap_or_default())
+      .collect::<Vec<_>>(),
+    vec!["GET"; calls.len()],
+    "a reading entry calls no other method"
+  );
+  assert!(
+    seen.service.iter().zip(calls.iter()).all(|(call, (name, _))| {
+      let route = match *name {
+        "drive_places" => "GET /places",
+        "drive_entries" => "GET /places/drive/entries",
+        _ => "GET /places/drive/entries/notes%2Fplan.md/content",
+      };
+
+      call.line.starts_with(route)
+    }),
+    "each entry calls its own route alone: {:?}",
+    seen.service.iter().map(|call| call.line.clone()).collect::<Vec<_>>()
+  );
+}
+
+#[tokio::test]
+async fn a_turn_whose_words_are_not_all_one_persons_is_refused_before_anything_is_touched() {
+  let (asked, root) = stand_ins("mixed", Turn::Mixed).await;
+
+  for (name, arguments) in entry_calls() {
+    let why = refusal_text(&answer(&call(&root, name, "u60", arguments)).await);
+
+    assert!(
+      why.contains("is answering a turn whose words are not all its own person's"),
+      "{name}: {why}"
+    );
+  }
+
+  let seen = record(&asked);
+
+  assert_eq!(seen.acting.len(), ALL.len(), "each call asked the receiver");
+  assert!(seen.service.is_empty(), "nothing of a place was read: {:?}", seen.service);
+}
+
+#[tokio::test]
+async fn a_receiver_that_says_nothing_of_the_turn_acts_for_no_one() {
+  let (asked, root) = stand_ins("unasked", Turn::Unasked).await;
+
+  for (name, arguments) in entry_calls() {
+    let why = refusal_text(&answer(&call(&root, name, "u60", arguments)).await);
+
+    assert!(why.contains("the receiver said nothing of whose words"), "{name}: {why}");
+  }
+
+  assert!(record(&asked).service.is_empty(), "an unstated turn reads nothing");
+}
+
+#[tokio::test]
+async fn a_supervisor_standing_for_no_account_of_its_own_is_refused() {
+  let (asked, root) = stand_ins("no-account", Turn::Own).await;
+
+  // The three refusals the receiver gives: no such supervisor, one under an organisation unit, and the
+  // platform's own BMO, registered with no owner account.
+  for holder in ["nobody", "unit-12", "bmo"] {
+    let why = refusal_text(&answer(&call(&root, "drive_places", holder, json!({}))).await);
+
+    assert!(why.contains("has no account of its own to act as"), "{holder}: {why}");
+  }
+
+  assert_eq!(record(&asked).acting.len(), 3, "each holder was asked of once");
+  assert!(record(&asked).service.is_empty(), "no account, no call");
+}
+
+#[tokio::test]
+async fn a_session_naming_no_holder_is_refused_without_asking_anyone() {
+  let (asked, root) = stand_ins("no-holder", Turn::Own).await;
+
+  for (name, arguments) in entry_calls() {
+    let why = refusal_text(&answer(&call(&root, name, "", arguments)).await);
+
+    assert!(
+      why.contains("the session names no one holding it"),
+      "{name}: {why} is the sentence for a record naming no holder"
+    );
+  }
+
+  let seen = record(&asked);
+
+  assert!(seen.acting.is_empty(), "a record naming no holder asks nobody");
+  assert!(seen.service.is_empty(), "and reaches nothing");
+}
+
+#[tokio::test]
+async fn an_argument_naming_an_owner_or_a_standing_is_refused_and_reaches_nothing() {
+  let (asked, root) = stand_ins("arguments", Turn::Own).await;
+
+  for (name, arguments) in entry_calls() {
+    for injected in [
+      json!({ "ownerKey": "1" }),
+      json!({ "owner": "1" }),
+      json!({ "administrator": true }),
+      json!({ "account": FIRST }),
+    ] {
+      let mut asked_with = arguments.clone();
+
+      asked_with
+        .as_object_mut()
+        .expect("the arguments are an object")
+        .extend(injected.as_object().expect("the injection is an object").clone());
+
+      let why = refusal_text(&answer(&call(&root, name, "u60", asked_with)).await);
+
+      assert!(why.starts_with("The arguments are not the tool's"), "{name}: {why}");
+    }
+  }
+
+  assert!(record(&asked).service.is_empty(), "a name the entry does not offer reaches nothing");
+}
+
+// ------------------------------------------------------------------------------------------ what an answer holds
+
+#[tokio::test]
+async fn the_places_are_read_as_the_person_holds_them() {
+  let (_asked, root) = stand_ins_as("places", Turn::Own, Paths::Open).await;
+
+  // The platform administrator's own account sees this machine's places beside its drive.
+  let places = held_object(&answer(&call(&root, "drive_places", "u60", json!({}))).await);
+  let named = places["items"]
+    .as_array()
+    .expect("a page of places")
+    .iter()
+    .map(|place| place["name"].as_str().expect("a place names itself").to_owned())
+    .collect::<Vec<_>>();
+
+  assert_eq!(named, ["drive", "volume:/data", "garage"], "the places stand in their one order");
+  assert_eq!(places["items"][2]["reasonCode"], json!("garage-config-unreadable"));
+
+  let read = lines(&answer(&call(&root, "drive_places", "u60", json!({}))).await);
+
+  assert!(read.contains("drive  drive  drive  4000000 bytes free"), "a place as a line: {read}");
+  assert!(read.contains("cannot be opened now: Garage"), "why a place cannot be opened: {read}");
+
+  let paged = lines(&answer(&call(&root, "drive_places", "u60", json!({ "after": 3, "limit": 1 }))).await);
+
+  assert!(
+    paged.contains("ask again with after set to 4 for the next places"),
+    "the cursor a page names is the count to ask again with: {paged}"
+  );
+
+  // An ordinary person reaches their own drive alone, and the machine's places answer them the route's 403.
+  let mine = held_object(&answer(&call(&root, "drive_places", "u61", json!({}))).await);
+
+  assert_eq!(mine["items"].as_array().expect("a page").len(), 1, "one place is theirs");
+  assert_eq!(mine["items"][0]["name"], json!("drive"));
+
+  let why = refusal_text(&answer(&call(&root, "drive_places", "u61", json!({ "nodeName": "pc" }))).await);
+
+  assert!(why.contains("the drive service answered 403 forbidden"), "{why}");
+  assert!(why.contains("Only the drive's administrator"), "who may is said: {why}");
+  assert!(why.contains("Next: Ask the drive's administrator"), "what next is said: {why}");
+}
+
+#[tokio::test]
+async fn a_folder_lists_its_entries_with_the_paths_that_open_them() {
+  let (asked, root) = stand_ins("entries", Turn::Own).await;
+  let result = answer(
+    &call(&root, "drive_entries", "u60", json!({ "placeName": "drive", "path": "notes", "sort": "changedAt", "order": "desc", "folders": true, "fresh": true })),
+  )
+  .await;
+  let read = lines(&result);
+  let page = held_object(&result);
+
+  assert!(read.starts_with("2 of 7 entries of drive notes"), "the head line: {read}");
+  assert!(read.contains("notes  folder  link to ../linked"), "where a link leads: {read}");
+  assert!(
+    read.contains("notes/plan.md  file  21 bytes"),
+    "an entry named by the path that opens it: {read}"
+  );
+  assert_eq!(page["totalCount"], json!(7), "the folder's whole count stands beside the page");
+  assert_eq!(page["items"][1]["path"], json!("notes/plan.md"));
+
+  let asked_with = &record(&asked).service[0].line;
+
+  for naming in ["path=notes", "sort=changedAt", "order=desc", "folders=true", "fresh=true"] {
+    assert!(asked_with.contains(naming), "the route is asked as the call named it: {asked_with}");
+  }
+
+  let paged = lines(
+    &answer(&call(
+      &root,
+      "drive_entries",
+      "u60",
+      json!({ "placeName": "drive", "after": 2, "limit": 1 }),
+    ))
+    .await,
+  );
+
+  assert!(
+    paged.contains("ask again with after set to 3 for the next entries"),
+    "the page's cursor is a count of what was read: {paged}"
+  );
+
+  // The place's top is the path left out, and says so in its own line.
+  let top = lines(&answer(&call(&root, "drive_entries", "u60", json!({ "placeName": "drive" }))).await);
+
+  assert!(top.starts_with("2 of 7 entries of drive (top)"), "the place's top: {top}");
+}
+
+#[tokio::test]
+async fn a_small_text_file_is_answered_as_its_text() {
+  let (_asked, root) = stand_ins("text", Turn::Own).await;
+  let result = answer(&call(
+    &root,
+    "drive_read",
+    "u60",
+    json!({ "placeName": "drive", "entryPath": "notes/plan.md" }),
+  ))
+  .await;
+  let read = lines(&result);
+  let file = held_object(&result);
+
+  assert!(
+    read.contains(&format!("drive:notes/plan.md  {} bytes", PLAN.len())),
+    "the head line: {read}"
+  );
+  assert!(read.ends_with(PLAN), "the text stands in the reading too: {read}");
+  assert_eq!(file["text"], json!(PLAN));
+  assert_eq!(file["truncated"], json!(false));
+  assert_eq!(file["byteCount"], json!(PLAN.len()));
+  assert_eq!(file["name"], json!("plan.md"), "the path's last name");
+  assert_eq!(file["savedTo"], Value::Null, "nothing was written of this machine");
+  assert_eq!(file["savedBytes"], Value::Null);
+
+  // An empty file is text holding nothing, not a failure.
+  let empty = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "empty.txt" }),
+    ))
+    .await,
+  );
+
+  assert_eq!(empty["text"], json!(""), "an empty file answers its empty text");
+  assert_eq!(empty["truncated"], json!(false));
+}
+
+#[tokio::test]
+async fn a_longer_text_is_answered_to_the_bound_and_says_so() {
+  let (_asked, root) = stand_ins("long", Turn::Own).await;
+  let whole = BOUND + 8_000;
+  let result = answer(&call(
+    &root,
+    "drive_read",
+    "u60",
+    json!({ "placeName": "drive", "entryPath": "long.txt" }),
+  ))
+  .await;
+  let read = lines(&result);
+  let file = held_object(&result);
+  let text = file["text"].as_str().expect("the answer holds text");
+
+  assert_eq!(text.chars().count() as u64, BOUND, "one answer carries the bound alone");
+  assert_eq!(file["truncated"], json!(true), "and says the file runs past it");
+  assert_eq!(file["byteCount"], json!(whole), "the whole file's length stands beside it");
+  assert!(
+    read.contains(&format!("{whole} bytes, its first {BOUND} bytes")),
+    "the line says what it holds: {read}"
+  );
+  assert!(
+    read.contains("the text is cut short here; its whole stands in the answer"),
+    "the reading is no second source: {read}"
+  );
+
+  // `head` asks for fewer bytes; more than one answer carries is refused with the bound named.
+  let some = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "long.txt", "head": 12 }),
+    ))
+    .await,
+  );
+
+  assert_eq!(some["text"], json!("aaaaaaaaaaaa"), "the head the call asked for");
+  assert_eq!(some["truncated"], json!(true));
+
+  let why = refusal_text(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "long.txt", "head": whole }),
+    ))
+    .await,
+  );
+
+  assert!(why.contains(&format!("at most {BOUND} bytes")), "{why}");
+  assert!(why.contains("saveTo"), "the road past the bound is named: {why}");
+}
+
+#[tokio::test]
+async fn a_text_cut_at_the_bound_loses_only_the_unfinished_character() {
+  let (_asked, root) = stand_ins("cut", Turn::Own).await;
+  let file = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "cut.txt", "head": 4 }),
+    ))
+    .await,
+  );
+
+  assert_eq!(file["text"], json!("aaa"), "the cut bytes stand whole before it");
+  assert_eq!(file["truncated"], json!(true), "and the file is longer still");
+
+  // Read whole, the same file is text to its end.
+  let whole = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "cut.txt" }),
+    ))
+    .await,
+  );
+
+  assert_eq!(whole["text"], json!("aaaé"), "the character the bound would cut stands here");
+  assert_eq!(whole["truncated"], json!(false));
+}
+
+#[tokio::test]
+async fn a_file_that_is_no_text_names_the_road_it_can_take() {
+  // The platform administrator's own account: the road out is a path of this machine, and the entry names it.
+  let (_asked, open) = stand_ins_as("binary-admin", Turn::Own, Paths::Open).await;
+  let why = refusal_text(
+    &answer(&call(
+      &open,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "photo.png" }),
+    ))
+    .await,
+  );
+
+  assert!(why.contains("is not text"), "{why}");
+  assert!(why.contains(&format!("{} bytes", NOT_TEXT.len())), "its length is said: {why}");
+  assert!(why.contains("name saveTo to write it down on this machine"), "the road is named: {why}");
+
+  // Every other person: that road is closed, and the sentence says so at once rather than sending them to it.
+  let (_asked, closed) = stand_ins("binary-person", Turn::Own).await;
+  let why = refusal_text(
+    &answer(&call(
+      &closed,
+      "drive_read",
+      "u61",
+      json!({ "placeName": "drive", "entryPath": "photo.png" }),
+    ))
+    .await,
+  );
+
+  assert!(why.contains("is not text"), "{why}");
+  assert!(
+    why.contains("files of this machine are not reached for this account yet"),
+    "the closed road is said as the reason: {why}"
+  );
+}
+
+#[tokio::test]
+async fn the_services_own_refusals_come_back_with_their_code_and_sentence() {
+  let (_asked, root) = stand_ins("refusals", Turn::Own).await;
+
+  let why = refusal_text(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "gone.txt" }),
+    ))
+    .await,
+  );
+
+  assert!(why.contains("the drive service answered 404 not-found"), "{why}");
+  assert!(!why.contains("whoMay"), "a refusal of nothing there names no standing: {why}");
+
+  let why = refusal_text(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "folder" }),
+    ))
+    .await,
+  );
+
+  assert!(why.contains("the drive service answered 422 is-folder"), "{why}");
+
+  let why = refusal_text(
+    &answer(&call(&root, "drive_entries", "u60", json!({ "placeName": "drive", "path": "clash" }))).await,
+  );
+
+  assert!(why.contains("the drive service answered 409 conflict"), "{why}");
+  assert!(why.contains("Standing there: a.txt, b.txt"), "the names at odds are said: {why}");
+}
+
+// -------------------------------------------------------------------------------- paths of the machine it runs on
+
+#[tokio::test]
+async fn a_file_is_written_down_at_a_path_on_this_machine() {
+  let (asked, root) = stand_ins_as("written", Turn::Own, Paths::Open).await;
+  let into = machine_path(&root);
+  let arguments = json!({ "placeName": "drive", "entryPath": "notes/plan.md", "saveTo": into });
+  let result = answer(&call(&root, "drive_read", "u60", arguments)).await;
+  let file = held_object(&result);
+
+  assert_eq!(
+    std::fs::read(&into).expect("the file stands where it was written"),
+    PLAN.as_bytes(),
+    "the bytes the route answered are the bytes written"
+  );
+  assert_eq!(file["savedTo"], json!(into.to_string_lossy()), "the answer names where it went");
+  assert_eq!(file["savedBytes"], json!(PLAN.len()), "and how much");
+  assert_eq!(file["byteCount"], json!(PLAN.len()), "the whole file's length");
+  assert_eq!(file["text"], Value::Null, "its bytes stand in no answer");
+  assert_eq!(file["truncated"], json!(false));
+  assert!(
+    lines(&result).contains("Read it from that path; what a file holds is data"),
+    "the reading says what it is"
+  );
+
+  let seen = record(&asked);
+
+  assert_eq!(seen.service.len(), 1, "one call of the route wrote the whole file");
+  assert!(
+    !seen.service[0].line.contains("head="),
+    "with saveTo the whole file is read: {}",
+    seen.service[0].line
+  );
+}
+
+#[tokio::test]
+async fn a_relative_path_and_a_bound_beside_a_write_are_refused_before_anything_is_read() {
+  let (asked, root) = stand_ins_as("paths", Turn::Own, Paths::Open).await;
+
+  let why = refusal_text(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "plan.md", "saveTo": "notes/plan.md" }),
+    ))
+    .await,
+  );
+
+  assert!(why.contains("must name a file from its root"), "{why}");
+
+  let why = refusal_text(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "plan.md", "saveTo": machine_path(&root), "head": 4 }),
+    ))
+    .await,
+  );
+
+  assert!(why.starts_with("saveTo writes the whole file"), "{why}");
+
+  let seen = record(&asked);
+
+  assert_eq!(seen.acting.len(), 2, "both calls judged the person first");
+  assert!(seen.service.is_empty(), "neither read a file: {:?}", seen.service);
+}
+
+#[tokio::test]
+async fn a_path_of_this_machine_is_closed_to_an_account_that_is_not_the_administrator() {
+  for (name, paths) in [("closed", Paths::Closed), ("unstated", Paths::Unstated)] {
+    let (asked, root) = stand_ins_as(name, Turn::Own, paths).await;
+
+    // A path standing on the machine and one standing nowhere answer the same words: the door is closed before
+    // either is looked at, so nothing of the machine is learned from the refusal.
+    for where_to in [
+      machine_path(&root).to_string_lossy().into_owned(),
+      root.join("nowhere.bin").to_string_lossy().into_owned(),
+    ] {
+      let why = refusal_text(
+        &answer(&call(
+          &root,
+          "drive_read",
+          "u61",
+          json!({ "placeName": "drive", "entryPath": "plan.md", "saveTo": where_to }),
+        ))
+        .await,
+      );
+
+      assert!(
+        why.starts_with("files of this machine are not reached for this account yet"),
+        "{name}: {why}"
+      );
+      assert!(why.contains("leave saveTo out"), "the reading left open is named: {why}");
+    }
+
+    // The person's own reading, which needs no path, still stands open to them.
+    let text = held_object(
+      &answer(&call(
+        &root,
+        "drive_read",
+        "u61",
+        json!({ "placeName": "drive", "entryPath": "plan.md" }),
+      ))
+      .await,
+    );
+
+    assert_eq!(text["text"], json!(OTHER_PLAN), "{name}: an ordinary person reads their own file");
+
+    let seen = record(&asked);
+
+    assert_eq!(seen.service.len(), 1, "{name}: the closed calls sent nothing: {:?}", seen.service);
+    assert_eq!(seen.acting.len(), 3, "{name}: each call asked the receiver");
+  }
+}
+
+// --------------------------------------------------------------------- two people, over the service's own routes
+
+/// The scratch service, its store and its spaces, with `FIRST` holding the machine branch: the data root the
+/// tool reads, beside it.
+async fn scratch_service(name: &str) -> (PathBuf, DriveClient, DriveClient) {
+  let folder = scratch(name);
+
+  std::fs::create_dir_all(folder.join("service")).expect("the service's folder is made");
+
+  let address = served(&folder.join("service"), FIRST).await;
+  let root = data_root(
+    &format!("{name}-root"),
+    &on_port(receiver_of(Arc::new(Mutex::new(Asked::default())), Turn::Own, Paths::Open)).await,
+    &address,
+  );
+
+  (root, client_at(&address, FIRST), client_at(&address, SECOND))
+}
+
+fn client_at(address: &str, owner: &str) -> DriveClient {
+  DriveClient::new(address, TOKEN).with_owner(owner)
+}
+
+/// What one owner's drive holds, in its order.
+async fn paths(client: &DriveClient) -> Vec<String> {
+  let page = client
+    .entries("drive", &bmo_drive::wire::EntriesQuery::default())
+    .await
+    .expect("the folder lists");
+
+  page.items.iter().map(|entry| entry.path.clone()).collect()
+}
+
+#[tokio::test]
+async fn two_people_of_one_scratch_service_are_answered_their_own_spaces_alone() {
+  let (root, first, second) = scratch_service("people").await;
+
+  first
+    .write_content("drive", "plan.md", &WriteQuery::default(), PLAN.as_bytes().to_vec())
+    .await
+    .expect("the first writes their own file");
+  first
+    .create_folder(
+      "drive",
+      &FolderRequest {
+        path: "notes".to_owned(),
+        conflict: None,
+      },
+    )
+    .await
+    .expect("the first makes a folder");
+  first
+    .write_content("drive", "notes/only-mine.md", &WriteQuery::default(), b"mine".to_vec())
+    .await
+    .expect("the first writes inside it");
+  second
+    .write_content("drive", "plan.md", &WriteQuery::default(), OTHER_PLAN.as_bytes().to_vec())
+    .await
+    .expect("the second writes a file of the same name");
+
+  assert_eq!(paths(&first).await, ["notes", "plan.md"], "what the first holds");
+  assert_eq!(paths(&second).await, ["plan.md"], "what the second holds");
+
+  // The same path read by each answers that one's own file, and nothing of the other's.
+  let mine = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "plan.md" }),
+    ))
+    .await,
+  );
+
+  assert_eq!(mine["text"], json!(PLAN), "the first reads their own");
+
+  let theirs = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u61",
+      json!({ "placeName": "drive", "entryPath": "plan.md" }),
+    ))
+    .await,
+  );
+
+  assert_eq!(theirs["text"], json!(OTHER_PLAN), "the second reads their own, at the same path");
+
+  let why = refusal_text(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u61",
+      json!({ "placeName": "drive", "entryPath": "notes/only-mine.md" }),
+    ))
+    .await,
+  );
+
+  assert!(
+    why.contains("the drive service answered 404 not-found"),
+    "a name standing in another owner's space is answered as it does not stand: {why}"
+  );
+
+  // A person whose drive holds nothing is answered an empty folder, not a failure.
+  let nothing = answer(&call(&root, "drive_entries", "u62", json!({ "placeName": "drive" }))).await;
+
+  assert!(
+    lines(&nothing).starts_with("0 of 0 entries of drive (top)"),
+    "an empty space is answered empty, not refused: {}",
+    lines(&nothing)
+  );
+  assert_eq!(held_object(&nothing)["items"], json!([]), "and the object says so too");
+
+  // A folder of the machine branch answers an ordinary person the route's own refusal.
+  let why = refusal_text(
+    &answer(&call(&root, "drive_entries", "u61", json!({ "placeName": "volume:/data" }))).await,
+  );
+
+  assert!(why.contains("the drive service answered 403 forbidden"), "{why}");
+
+  // And the platform administrator's own account has this machine's places beside its drive.
+  let places = held_object(&answer(&call(&root, "drive_places", "u60", json!({}))).await);
+  let kinds = places["items"]
+    .as_array()
+    .expect("a page")
+    .iter()
+    .map(|place| place["kind"].as_str().expect("a place names its kind").to_owned())
+    .collect::<Vec<_>>();
+
+  assert_eq!(kinds.first().map(String::as_str), Some("drive"), "their own drive stands first");
+  assert!(
+    kinds.iter().skip(1).all(|kind| kind == "volume" || kind == "store"),
+    "beside this machine's places: {kinds:?}"
+  );
+  assert_eq!(
+    held_object(&answer(&call(&root, "drive_places", "u61", json!({}))).await)["items"]
+      .as_array()
+      .expect("a page")
+      .len(),
+    1,
+    "and an ordinary person holds one place alone"
+  );
+}
+
+#[tokio::test]
+async fn a_real_file_is_written_down_and_a_real_text_is_answered() {
+  let (root, first, _second) = scratch_service("read").await;
+
+  first
+    .write_content("drive", "photo.png", &WriteQuery::default(), NOT_TEXT.to_vec())
+    .await
+    .expect("a file that is no text is written");
+  first
+    .write_content("drive", "plan.md", &WriteQuery::default(), PLAN.as_bytes().to_vec())
+    .await
+    .expect("a text is written");
+
+  let into = machine_path(&root);
+  let file = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "photo.png", "saveTo": into }),
+    ))
+    .await,
+  );
+
+  assert_eq!(
+    std::fs::read(&into).expect("the file stands"),
+    NOT_TEXT,
+    "byte for byte, the bytes the route answered"
+  );
+  assert_eq!(file["savedBytes"], json!(NOT_TEXT.len()));
+  assert_eq!(file["truncated"], json!(false));
+
+  let why = refusal_text(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "photo.png" }),
+    ))
+    .await,
+  );
+
+  assert!(why.contains("is not text"), "{why}");
+
+  // The text of a file that stands in the real space is answered here, whole.
+  let text = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u60",
+      json!({ "placeName": "drive", "entryPath": "plan.md" }),
+    ))
+    .await,
+  );
+
+  assert_eq!(text["text"], json!(PLAN), "the bytes the service keeps, as its text");
+  assert_eq!(text["byteCount"], json!(PLAN.len()));
+  assert_eq!(text["truncated"], json!(false));
+}
+
+// ----------------------------------------------------------------------------------------- the tool as it is set up
+
+#[tokio::test]
+async fn a_call_for_an_entry_this_tool_does_not_answer_says_so() {
+  let (_asked, root) = stand_ins("unknown", Turn::Own).await;
+  let mut handed = json!({ "holderName": "u60" });
+
+  handed["variables"] = json!({ "BMO_DATA_DIR": root.to_string_lossy() });
+
+  let result = answer(
+    &json!({ "protocol": 1, "kind": "call", "entry": "bmo/not_here", "session": handed }).to_string(),
+  )
+  .await;
+
+  assert_eq!(result["isError"], json!(true));
+  assert_eq!(
+    result["content"][0]["text"],
+    json!("ERROR: no entry of this tool is named bmo/not_here"),
+    "a name the tool answers nothing under is the tool's own failure, not the caller's"
+  );
+
+  // A call of another kind, or of another protocol, answers the same way.
+  for wrong in [
+    json!({ "protocol": 2, "kind": "call", "entry": "bmo/drive_places", "session": handed }),
+    json!({ "protocol": 1, "kind": "describe", "entry": "bmo/drive_places", "session": handed }),
+  ] {
+    let result = answer(&wrong.to_string()).await;
+
+    assert!(
+      result["content"][0]["text"]
+        .as_str()
+        .expect("a sentence")
+        .starts_with("ERROR: this tool answers a protocol 1 call"),
+      "{wrong}"
+    );
+  }
+}
+
+#[tokio::test]
+async fn a_call_handed_no_data_root_says_the_tool_is_not_set_up() {
+  let result = answer(
+    &json!({
+      "protocol": 1, "kind": "call", "entry": "bmo/drive_places",
+      "session": { "holderName": "u60", "variables": {} },
+    })
+    .to_string(),
+  )
+  .await;
+
+  assert_eq!(result["isError"], json!(true));
+  assert!(
+    result["content"][0]["text"]
+      .as_str()
+      .expect("a sentence")
+      .contains("names no data root"),
+    "the tool's own failure is named as such: {}",
+    result["content"][0]["text"]
+  );
+}
+
+#[test]
+fn only_the_entries_answered_are_held_by_their_full_names() {
+  for entry in entries() {
+    assert!(held(&full_name(entry.name())).is_some(), "{} answers its own name", entry.name());
+  }
+
+  assert!(held("bmo/not_here").is_none(), "a name the tool answers nothing under");
+  assert!(held("drive_places").is_none(), "a name without its namespace answers nothing");
+}
+
+#[test]
+fn every_entry_the_manifest_declares_is_answered_and_its_schemas_stand_beside_it() {
+  let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools").join(bmo_drive::tool::TOOL);
+  let kept =
+    |file: &str| std::fs::read_to_string(folder.join(file)).unwrap_or_else(|why| panic!("{file}: {why}"));
+  let manifest: toml::Value = toml::from_str(&kept("tool.toml")).expect("the manifest reads");
+  let tool = manifest["tool"].as_table().expect("the manifest names its tool");
+
+  assert_eq!(tool["name"].as_str(), Some(bmo_drive::tool::TOOL), "the tool is named for its folder");
+  assert_eq!(tool["protocol"].as_integer(), Some(1), "the host's call protocol");
+
+  let declared = manifest["entry"].as_array().expect("the manifest declares its entries");
+
+  assert!(entry_faults().is_empty(), "no entry is registered twice");
+  assert_eq!(
+    sorted(
+      declared
+        .iter()
+        .map(|entry| entry["name"].as_str().expect("an entry names itself").to_owned())
+    ),
+    sorted(entries().map(|entry| entry.name().to_owned())),
+    "the manifest declares every entry the executable answers, and no other"
+  );
+
+  for declared in declared {
+    let name = declared["name"].as_str().expect("an entry names itself");
+    let entry = held(&full_name(name)).unwrap_or_else(|| panic!("{name}: declared and answering nothing"));
+
+    assert_eq!(
+      declared["namespace"].as_str(),
+      Some(bmo_drive::tool::NAMESPACE),
+      "{name}: its namespace"
+    );
+    assert!(
+      declared["capabilities"].as_array().is_some_and(|held| held.len() == 1),
+      "{name}: a supervisor's record holds the one capability it asks"
+    );
+    assert!(
+      declared["description"].as_str().is_some_and(|line| !line.is_empty()),
+      "{name} says what it does"
+    );
+
+    let hint = |key: &str| {
+      declared
+        .get("hints")
+        .and_then(toml::Value::as_table)
+        .and_then(|hints| hints.get(key))
+        .and_then(toml::Value::as_bool)
+    };
+
+    assert!(
+      hint("read_only").unwrap_or(false),
+      "{name}: a reading entry marks `read_only`, which is how the host reaches it by `call`"
+    );
+    assert!(!hint("destructive").unwrap_or(false), "{name}: nothing here takes anything away");
+    assert_eq!(
+      hint("open_world"),
+      Some(true),
+      "{name}: a place may stand on a node or in an object store, off this machine"
+    );
+
+    let schemas = entry.schemas();
+    let input = declared["input"].as_str().expect("an entry names its input schema");
+
+    assert_eq!(
+      kept(input),
+      schemas.input,
+      "cargo run --example tool_schemas writes {name}'s input again"
+    );
+    assert!(
+      schemas.input.contains("\"additionalProperties\": false"),
+      "{name}: an argument the entry does not name is refused, so none can name a person"
+    );
+
+    match (declared.get("output").and_then(toml::Value::as_str), schemas.output) {
+      (Some(file), Some(written)) => assert_eq!(kept(file), written, "{name}'s output schema"),
+      (None, None) => {}
+      (Some(file), None) => panic!("{name}: the manifest names {file}, the entry answers no object"),
+      (None, Some(_)) => panic!("{name}: the entry answers an object the manifest does not name"),
+    }
+
+    let manual = declared["manual"].as_str().expect("an entry names its manual");
+
+    assert!(!manual.contains(".."), "{manual}: a manual stands inside the tool's folder");
+    assert!(folder.join(manual).is_file(), "{name}: the manual it names stands beside the manifest");
+    assert!(
+      kept("manual.md").contains(&format!("`{name}`")),
+      "{name}: the manual says what the entry takes and answers"
+    );
+  }
+}
