@@ -272,7 +272,8 @@ impl Entry for DeleteEntry {
     Ok(Answer::reading(
       vec![
         format!("{}:{} is deleted.", ask.place_name, ask.entry_path),
-        "What stood under it went with it, if it was a folder. This deletion has no undo: this service          keeps nothing of it."
+        "What stood under it went with it, if it was a folder. This deletion has no undo: this service keeps \
+         nothing of it."
           .to_owned(),
       ],
       serde_json::Value::Null,

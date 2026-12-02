@@ -90,6 +90,9 @@ text = "Reach the person's own files with the drive entries: list what they reac
 name = "bmo-drive"
 dir = "skills/bmo-drive"
 
-# The release a person's machine runs, packed as an artifact: what it keeps beside the binaries.
+# The release a person's machine runs, packed as an artifact: what it keeps beside the binaries. The
+# service's skill and the harness plugin's skill are two folders, and a person's machine needs both: the
+# first is what a session is handed with the first call of the hosted tool, the second how the deployment's
+# own harness is taken in.
 [artifact]
-keep = ["client/dist", "settings.toml", "plugin"]
+keep = ["client/dist", "settings.toml", "skills", "plugin"]

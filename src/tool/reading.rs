@@ -202,7 +202,6 @@ impl Entry for ReadFile {
 
     // Asked before the path is looked at, so a closed door answers the same words however the path reads.
     if saved.is_some() && !call.may_reach_machine_paths() {
-      // The door closes before the path is looked at, and the reading left open is named.
       return Err(super::denied("leave saveTo out, and the text of a small text file is answered here"));
     }
 
@@ -355,9 +354,10 @@ fn not_text(ask: &ReadAsk, call: &Calling, size: Option<u64>) -> String {
     )
   } else {
     format!(
-      "the file at {} is not text ({length}), so its bytes are not carried into the conversation, and files of \
-       this machine are not reached for this account yet, so the whole of it is out of reach from here",
-      ask.entry_path
+      "the file at {} is not text ({length}), so its bytes are not carried into the conversation, and {}, so \
+       the whole of it is out of reach from here",
+      ask.entry_path,
+      super::MACHINE_PATHS
     )
   }
 }
