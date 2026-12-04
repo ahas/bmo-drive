@@ -3,7 +3,7 @@
 //! the thing or changed it, so a change answers in the shape a reading does. Nothing here holds a rule of its
 //! own: every line says a field of the object standing beside it.
 
-use crate::wire::{Entry, EntryKind, Place, PlaceKind};
+use crate::wire::{Entry, EntryKind, Place, PlaceKind, ShareKind, Shared};
 
 /// One place as a line: its name, which is what every other entry gives it, what it is, what a person reads
 /// it as, what is left in it and why it cannot be opened.
@@ -15,6 +15,22 @@ pub(super) fn place_line(place: &Place) -> String {
     .map_or(String::new(), |reason| format!("  cannot be opened now: {reason}"));
 
   format!("{}  {}  {}{free}{closed}", place.name, place_kind(place.kind), place.label)
+}
+
+/// One entry another owner shares with the asker as a line: the place name every other entry opens it by,
+/// whether it is a file or a folder, its name and whose it is.
+pub(super) fn shared_line(shared: &Shared) -> String {
+  let kind = match shared.kind {
+    ShareKind::File => "shared file",
+    ShareKind::Folder => "shared folder",
+  };
+
+  format!(
+    "{}  {kind}  {}  shared by owner {}",
+    Shared::place_name(shared.id),
+    shared.name,
+    shared.owner_key
+  )
 }
 
 /// One entry as a line: its path, which is what opens it, its kind, its length and where a link leads.

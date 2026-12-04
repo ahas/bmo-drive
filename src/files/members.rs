@@ -367,7 +367,7 @@ impl Route for SharedEntries {
     let folder = places.place(&grant.place)?.beneath(&top).await?;
     let entries = folder.read_folder(&within).await?;
 
-    Ok(answer(StatusCode::OK, listed_page(&entries, &query, &format!("shared:{id}"), &within)))
+    Ok(answer(StatusCode::OK, listed_page(&entries, &query, &Shared::place_name(id), &within)))
   }
 }
 

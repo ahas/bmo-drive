@@ -23,7 +23,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
 use bmo_drive::client::DriveClient;
 use bmo_drive::tool::{answer, entries, entry_faults, full_name, held};
-use bmo_drive::wire::{FolderRequest, WriteQuery};
+use bmo_drive::wire::{FolderRequest, MemberShareRequest, SharePermission, WriteQuery};
 use serde_json::{Value, json};
 
 use crate::owners::{TOKEN, served};
@@ -641,41 +641,33 @@ async fn every_entry_asks_the_receiver_first_and_the_service_as_that_person_alon
     vec![("u60".to_owned(), RECEIVER_TOKEN.to_owned()); calls.len()],
     "each call asks the receiver, under its own token, whose account it acts for, and only that one"
   );
+  // The places' first page also asks what other owners share with the person, as the files screen does.
+  let routes = [
+    "GET /places",
+    "GET /shared",
+    "GET /places/drive/entries",
+    "GET /places/drive/entries/notes%2Fplan.md/content",
+    "PUT /places/drive/entries/notes%2Fplan.md/content",
+    "POST /places/drive/folders",
+    "PATCH /places/drive/entries/notes%2Fplan.md",
+    "POST /places/drive/copies",
+    "DELETE /places/drive/entries/notes%2Fweek.md",
+    "POST /shares",
+  ];
+
   assert_eq!(
     seen
       .service
       .iter()
       .map(|call| (call.owner.as_str(), call.role.as_str()))
       .collect::<Vec<_>>(),
-    vec![(FIRST, "member"); calls.len()],
+    vec![(FIRST, "member"); routes.len()],
     "every call of the service carries the acting account's key and the screen's role"
   );
-  assert_eq!(
-    seen
-      .service
-      .iter()
-      .map(|call| call.line.split(' ').next().unwrap_or_default())
-      .collect::<Vec<_>>(),
-    vec!["GET", "GET", "GET", "PUT", "POST", "PATCH", "POST", "DELETE", "POST"],
-    "each entry calls its own route by its own method"
-  );
   assert!(
-    seen.service.iter().zip(calls.iter()).all(|(call, (name, _))| {
-      let route = match *name {
-        "drive_places" => "GET /places",
-        "drive_entries" => "GET /places/drive/entries",
-        "drive_read" => "GET /places/drive/entries/notes%2Fplan.md/content",
-        "drive_write" => "PUT /places/drive/entries/notes%2Fplan.md/content",
-        "drive_folder" => "POST /places/drive/folders",
-        "drive_move" => "PATCH /places/drive/entries/notes%2Fplan.md",
-        "drive_copy" => "POST /places/drive/copies",
-        "drive_delete" => "DELETE /places/drive/entries/notes%2Fweek.md",
-        _ => "POST /shares",
-      };
-
-      call.line.starts_with(route)
-    }),
-    "each entry calls its own route alone: {:?}",
+    seen.service.len() == routes.len()
+      && seen.service.iter().zip(routes).all(|(call, route)| call.line.starts_with(route)),
+    "each entry calls its own routes alone, by their own methods: {:?}",
     seen.service.iter().map(|call| call.line.clone()).collect::<Vec<_>>()
   );
 }
@@ -1268,6 +1260,105 @@ async fn paths(client: &DriveClient) -> Vec<String> {
     .expect("the folder lists");
 
   page.items.iter().map(|entry| entry.path.clone()).collect()
+}
+
+/// Shares one entry of the first's drive with the second, answering the share's number.
+async fn shared_with_second(first: &DriveClient, path: &str) -> i64 {
+  first
+    .create_member_shares(&MemberShareRequest {
+      place_name: "drive".to_owned(),
+      path: path.to_owned(),
+      users: vec![SECOND.to_owned()],
+      permission: SharePermission::Read,
+    })
+    .await
+    .expect("the first shares an entry with the second")
+    .items[0]
+    .id
+}
+
+#[tokio::test]
+async fn what_another_person_shares_is_listed_and_read_as_the_files_screen_shows_it() {
+  let (root, first, _second) = scratch_service("shared").await;
+
+  first
+    .create_folder(
+      "drive",
+      &FolderRequest {
+        path: "deck".to_owned(),
+        conflict: None,
+      },
+    )
+    .await
+    .expect("the first makes a folder");
+  first
+    .write_content("drive", "deck/slides.pptx", &WriteQuery::default(), PLAN.as_bytes().to_vec())
+    .await
+    .expect("the first writes inside it");
+  first
+    .write_content("drive", "sheet.xlsx", &WriteQuery::default(), OTHER_PLAN.as_bytes().to_vec())
+    .await
+    .expect("the first writes a file");
+
+  let folder = shared_with_second(&first, "deck").await;
+  let file = shared_with_second(&first, "sheet.xlsx").await;
+
+  // The second's places name each shared entry by the place name the other entries open it by.
+  let places = answer(&call(&root, "drive_places", "u61", json!({}))).await;
+  let listed = held_object(&places);
+
+  assert_eq!(
+    listed["shared"]
+      .as_array()
+      .expect("what is shared")
+      .iter()
+      .map(|shared| shared["id"].clone())
+      .collect::<Vec<_>>(),
+    [json!(file), json!(folder)],
+    "both shares stand beside the person's own places, the newest first as the route answers them: {listed}"
+  );
+
+  let read = lines(&places);
+
+  assert!(
+    read.contains(&format!("shared:{folder}  shared folder  deck  shared by owner {FIRST}")),
+    "a shared folder as a line: {read}"
+  );
+  assert!(
+    read.contains(&format!("shared:{file}  shared file  sheet.xlsx")),
+    "a shared file as a line: {read}"
+  );
+
+  // A shared folder lists and reads under its own place name; a shared file reads at the empty path.
+  let entries = lines(
+    &answer(&call(&root, "drive_entries", "u61", json!({ "placeName": format!("shared:{folder}") }))).await,
+  );
+
+  assert!(entries.contains("slides.pptx  file"), "the shared folder's entries: {entries}");
+
+  let inside = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u61",
+      json!({ "placeName": format!("shared:{folder}"), "entryPath": "slides.pptx" }),
+    ))
+    .await,
+  );
+
+  assert_eq!(inside["text"], json!(PLAN), "a file inside the shared folder: {inside}");
+
+  let whole = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u61",
+      json!({ "placeName": format!("shared:{file}"), "entryPath": "" }),
+    ))
+    .await,
+  );
+
+  assert_eq!(whole["text"], json!(OTHER_PLAN), "the shared file itself: {whole}");
 }
 
 #[tokio::test]

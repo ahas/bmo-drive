@@ -460,6 +460,21 @@ pub struct MemberSharesQuery {
   pub limit: Option<u64>,
 }
 
+/// What the place name of an entry shared with its member opens with, the share's `id` after it.
+const SHARED_PLACE: &str = "shared:";
+
+impl Shared {
+  /// The place name its entries are read under, `shared:<id>`.
+  pub fn place_name(id: i64) -> String {
+    format!("{SHARED_PLACE}{id}")
+  }
+
+  /// The share a place name reads, where it is such a name.
+  pub fn of_place_name(place_name: &str) -> Option<i64> {
+    place_name.strip_prefix(SHARED_PLACE)?.parse().ok()
+  }
+}
+
 /// One entry shared with the asking owner, as its member is told of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

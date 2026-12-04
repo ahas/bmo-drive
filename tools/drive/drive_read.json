@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "entryPath": {
-      "description": "The file's path from the place's top, its names joined by `/`.",
+      "description": "The file's path from the place's top, its names joined by `/`; under a shared entry, from the shared\nfolder, and empty for a shared file itself.",
       "type": "string"
     },
     "head": {
@@ -19,7 +19,7 @@
       "minimum": 0
     },
     "placeName": {
-      "description": "The place the file stands in, as `drive_places` names it.",
+      "description": "The place the file stands in, as `drive_places` names it: a place of the person's own, or `shared:<id>`\nfor an entry shared with them.",
       "type": "string"
     },
     "saveTo": {

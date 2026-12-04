@@ -53,7 +53,7 @@
       "default": null
     },
     "path": {
-      "description": "The folder, from the place's top, its names joined by `/`. The place's top where it is left out.",
+      "description": "The folder, from the place's top, its names joined by `/`. The place's top where it is left out; under a\nshared folder, the shared folder itself.",
       "type": [
         "string",
         "null"
@@ -61,7 +61,7 @@
       "default": null
     },
     "placeName": {
-      "description": "The place to read, as `drive_places` names it.",
+      "description": "The place to read, as `drive_places` names it: a place of the person's own, or `shared:<id>` for a folder\nshared with them.",
       "type": "string"
     },
     "sort": {
