@@ -13,7 +13,7 @@ acted on as one.
 
 | Entry | Arguments | Answer |
 |---|---|---|
-| `drive_places` | `nodeName`, `after`, `limit` (1 to 1000, default: 1000) | `{items, more}`, each place: `name` (every other entry gives it as `placeName`), `kind` (`drive`, `volume`, `store`, `node`), `label`, `freeBytes` (null where the place keeps none), `nodeName`, `driveKey`, `mount`, `reason` and `reasonCode` (why it cannot be opened now, else null) |
+| `drive_places` | `nodeName`, `after`, `limit` (1 to 1000, default: 1000) | `{items, more}`, each place: `name` (every other entry gives it as `placeName`), `kind` (`drive`, `volume`, `store`, `node`), `label`, `freeBytes` (null where the place keeps none), `nodeName`, `driveKey`, `mount`, `reason` and `reasonCode` (why it cannot be opened now, else null); and on the first page of a person's own places, `shared`: what other people share with this person, each `id`, `ownerKey`, `name`, `kind` (`file` or `folder`), `permission` and `sharedAt`, opened as the place `shared:<id>` |
 | `drive_entries` | `placeName` (required); `path` (the folder, the place's top where left out), `sort` (`name`, `byteCount`, `changedAt`), `order` (`asc`, `desc`), `folders` (the folders alone), `fresh` (read again rather than from what was kept), `after`, `limit` (1 to 1000, default: 200) | `{items, more, totalCount}`, each entry: `placeName`, `path` (what opens it, from the place's top), `name`, `kind` (`folder`, `file`, `other`), `byteCount` (a file's alone), `changedAt` (epoch milliseconds), `linkTarget` (a link's own target, else null) |
 | `drive_read` | `placeName` and `entryPath` (required); `saveTo` (where to write it on this machine), `head` (the first so many bytes, at most 32768) | the file: `placeName`, `path`, `name`, `byteCount` (its whole length), then `text` and `truncated` where it was answered here, or `savedTo` and `savedBytes` where it was written down |
 | `drive_write` | `placeName`, `entryPath` and `readFrom` (required); `conflict` (`refuse`, `replace`, `rename`, `skip`) | the entry as it now stands: `placeName`, `path`, `name`, `kind`, `byteCount`, `changedAt`, `linkTarget` |
@@ -29,6 +29,9 @@ Notes:
   is the place `drive`. This machine's volumes (`volume:<mount>`), its object store (`garage`) and a node's
   volumes (`node:<nodeName>:<mount>`) are the platform administrator's account alone: to any other person the
   service refuses them, and `whoMay` and `next` say what that person may read instead.
+- **Shared with the person.** What another person shares with this one stands under `shared` and is opened as the
+  place `shared:<id>` with `drive_entries` and `drive_read`, as the Files screen shows it: a shared folder's top
+  is the folder itself, and a shared file is read at the empty `entryPath`. These places are read alone.
 - A path is names joined by `/` from the place's top, never with `.` or `..`. The place's top is the empty path,
   which `drive_entries` takes when `path` is left out; it is never a file to read.
 - A page's cursor is a count of what was already read: where `more` is true, ask again with `after` set to how

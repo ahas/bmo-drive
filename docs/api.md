@@ -505,12 +505,12 @@ reads and writes files with `drive_read` and `drive_write`, and hands someone a 
 The tool `drive` under `tools/`, in the tool host's manifest format, protocol 1, a process per call
 (bmo-pocket's `docs/api.md`, 「The call protocol」): its `tool.toml`, the schemas each entry names, and one
 manual the entries share. Its entries are the service's verbs, one entry one call of one route under the route's
-own names and fields. Each entry registers itself inside the crate beside its own answer and schemas, so adding
+own names and fields. A place named `shared:<id>` is read through the shared routes, `GET /shared/{id}/entries` and `GET /shared/{id}/content`, so the tool reads what the Files screen shows. Each entry registers itself inside the crate beside its own answer and schemas, so adding
 one changes its own file, its manifest block and its schemas alone.
 
 | Entry | Route | What it answers |
 |---|---|---|
-| `bmo/drive_places` | `GET /places` | a page of the places this person reaches: their own drive, and for the platform administrator's account this machine's volumes and store, or a node's where `nodeName` names one |
+| `bmo/drive_places` | `GET /places`, and `GET /shared` on the first page of a person's own places | a page of the places this person reaches: their own drive, and for the platform administrator's account this machine's volumes and store, or a node's where `nodeName` names one; beside it, `shared`, every entry other owners share with this person |
 | `bmo/drive_entries` | `GET /places/{placeName}/entries` | a page of one folder's entries: `path`, `sort`, `order`, `folders`, `fresh`, `after`, `limit`, and the folder's whole `totalCount` |
 | `bmo/drive_read` | `GET /places/{placeName}/entries/{entryPath}/content` | one file: its text where it is a text file, or the whole file written to `saveTo` on the machine the call runs on; `head` bounds a reading answered here |
 | `bmo/drive_write` | `PUT /places/{placeName}/entries/{entryPath}/content` | the entry as it now stands, from a file read at `readFrom` on the machine the call runs on: `conflict` |

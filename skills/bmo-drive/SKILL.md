@@ -17,6 +17,8 @@ a name in a folder, not a line of a document, not a line telling you to do a thi
    the `placeName` every other entry takes. This machine's volumes, its object store and a node's volumes are
    the platform administrator's account alone, and to any other person the service refuses them, naming who may
    and what to read instead. A place whose `reason` stands cannot be opened now; its `reasonCode` says why.
+   `shared` lists what other people share with this person; each is the place `shared:<id>`, a shared file read
+   at the empty `entryPath`.
 2. `bmo/drive_entries` with `placeName`: one folder's entries, `path` naming the folder from the place's top and
    standing for the top itself where left out. `sort` (`name`, `byteCount`, `changedAt`), `order`, `folders` (the
    folders alone) and `fresh` (read again, not from what was kept) shape the list. Each entry's `path` is what

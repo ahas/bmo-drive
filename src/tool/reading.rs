@@ -13,15 +13,32 @@ use serde::Deserialize;
 use serde::Serialize;
 use tokio::io::AsyncWriteExt;
 
-use super::showing::{entry_line, further, place_line};
+use super::showing::{entry_line, further, place_line, shared_line};
 use super::{Answer, Calling, Entry, Schemas, refused, schemas_of, written};
-use crate::client::Content;
-use crate::wire::{ContentQuery, EntriesQuery, EntryPage, EntrySort, PlacePage, PlacesQuery, SortOrder};
+use crate::client::{ClientFailure, Content};
+use crate::wire::{
+  ContentQuery, EntriesQuery, EntryPage, EntrySort, Place, PlacesQuery, Shared, SharedContentQuery,
+  SharedQuery, SortOrder,
+};
 
 /// The most bytes of a file one answer carries as text; a longer file is written down with `saveTo` instead.
 const TEXT_MOST: u64 = 32 * 1024;
 /// The most characters the reading lines hold of a text; its whole stands in the answer beside them.
 const LONGEST: usize = 4_000;
+/// The most shares one asking of what is shared with the person reads; the next asks after the last of them.
+const SHARED_PAGE: u64 = 1000;
+
+/// What `drive_places` answers beside its lines: the places the person reaches, and what other people share
+/// with them, each read as a place of its own under the name its entries carry.
+#[derive(Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+struct PlacesOut {
+  items: Vec<Place>,
+  more: bool,
+  /// What is shared with the person, the newest first, on the first page of their own places alone. Each is
+  /// read as the place `shared:<id>`.
+  shared: Vec<Shared>,
+}
 
 /// What `drive_read` answers beside its lines: the file it read, and where or how it came.
 #[derive(Serialize, JsonSchema)]
@@ -72,9 +89,11 @@ struct PlacesAsk {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 #[schemars(title = "drive_entries input")]
 struct EntriesAsk {
-  /// The place to read, as `drive_places` names it.
+  /// The place to read, as `drive_places` names it: a place of the person's own, or `shared:<id>` for a folder
+  /// shared with them.
   place_name: String,
-  /// The folder, from the place's top, its names joined by `/`. The place's top where it is left out.
+  /// The folder, from the place's top, its names joined by `/`. The place's top where it is left out; under a
+  /// shared folder, the shared folder itself.
   #[serde(default)]
   path: Option<String>,
   /// `name` where none is asked, else `byteCount` or `changedAt`.
@@ -102,9 +121,11 @@ struct EntriesAsk {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 #[schemars(title = "drive_read input")]
 struct ReadAsk {
-  /// The place the file stands in, as `drive_places` names it.
+  /// The place the file stands in, as `drive_places` names it: a place of the person's own, or `shared:<id>`
+  /// for an entry shared with them.
   place_name: String,
-  /// The file's path from the place's top, its names joined by `/`.
+  /// The file's path from the place's top, its names joined by `/`; under a shared entry, from the shared
+  /// folder, and empty for a shared file itself.
   entry_path: String,
   /// Where to write the file on the machine this call runs on, from its root: the whole file goes there and
   /// its bytes stand in no answer. A file of this machine is written for the platform administrator's account
@@ -117,14 +138,15 @@ struct ReadAsk {
   head: Option<u64>,
 }
 
-/// `drive_places`: `GET /places`, the places this person reaches.
+/// `drive_places`: `GET /places`, the places this person reaches, and `GET /shared`, what other people share
+/// with them, which the Files screen shows beside their own.
 struct ListPlaces;
 
 impl Entry for ListPlaces {
   const NAME: &'static str = "drive_places";
 
   fn schemas(&self) -> Schemas {
-    schemas_of::<PlacesAsk, PlacePage>()
+    schemas_of::<PlacesAsk, PlacesOut>()
   }
 
   async fn answer(&self, call: Calling) -> Result<Answer, String> {
@@ -135,17 +157,24 @@ impl Entry for ListPlaces {
       limit: ask.limit,
     };
     let read = ask.after.unwrap_or(0);
+    let first = read == 0 && query.node_name.is_none();
     let page = call.drive().places(&query).await.map_err(refused)?;
-    let lines = page.items.iter().map(place_line).collect();
+    let shared = if first { shared_with(&call).await.map_err(refused)? } else { Vec::new() };
+    let lines = page.items.iter().map(place_line).chain(shared.iter().map(shared_line)).collect();
+    let more = page.more;
+    let count = page.items.len();
+    let out = PlacesOut {
+      items: page.items,
+      more,
+      shared,
+    };
 
-    Ok(Answer::reading(
-      further(lines, page.more, read, page.items.len(), "places"),
-      written(&page)?,
-    ))
+    Ok(Answer::reading(further(lines, more, read, count, "places"), written(&out)?))
   }
 }
 
-/// `drive_entries`: `GET /places/{placeName}/entries`, one folder's entries.
+/// `drive_entries`: `GET /places/{placeName}/entries`, one folder's entries, or `GET /shared/{id}/entries` under
+/// a folder shared with the person.
 struct ListEntries;
 
 impl Entry for ListEntries {
@@ -168,7 +197,11 @@ impl Entry for ListEntries {
     };
     let read = ask.after.unwrap_or(0);
     let folder = ask.path.filter(|path| !path.is_empty()).unwrap_or_else(|| "(top)".to_owned());
-    let page = call.drive().entries(&ask.place_name, &query).await.map_err(refused)?;
+    let page = match Shared::of_place_name(&ask.place_name) {
+      Some(id) => call.drive().shared_entries(id, &query).await,
+      None => call.drive().entries(&ask.place_name, &query).await,
+    }
+    .map_err(refused)?;
     let head =
       format!("{} of {} entries of {} {}", page.items.len(), page.total_count, ask.place_name, folder);
     let lines = std::iter::once(head).chain(page.items.iter().map(entry_line)).collect::<Vec<_>>();
@@ -220,11 +253,7 @@ async fn write_down(call: &Calling, ask: &ReadAsk, where_to: &str) -> Result<Ans
   let ground = call.ground();
   let part = part_beside(into);
   let file = ground.open_write(&part).map_err(|why| not_written(into, &why.to_string()))?;
-  let content = match call
-    .drive()
-    .content(&ask.place_name, &ask.entry_path, &ContentQuery::default(), None)
-    .await
-  {
+  let content = match content_of(call, ask, None).await {
     Ok(content) => content,
     Err(why) => {
       let _ = ground.remove_file(&part);
@@ -323,19 +352,7 @@ async fn read_here(call: &Calling, ask: &ReadAsk) -> Result<Answer, String> {
     Some(head) => head,
     None => TEXT_MOST,
   };
-  let content = call
-    .drive()
-    .content(
-      &ask.place_name,
-      &ask.entry_path,
-      &ContentQuery {
-        download: None,
-        head: Some(head),
-      },
-      None,
-    )
-    .await
-    .map_err(refused)?;
+  let content = content_of(call, ask, Some(head)).await.map_err(refused)?;
   let size = content.file_byte_count;
   let bytes = content.bytes().await.map_err(refused)?;
   let truncated = size.is_some_and(|whole| whole > bytes.len() as u64);
@@ -354,6 +371,45 @@ async fn read_here(call: &Calling, ask: &ReadAsk) -> Result<Answer, String> {
   let out = read_out(ask, size, Some(text), truncated, None, None);
 
   Ok(Answer::reading(lines, written(&out)?))
+}
+
+/// The file a call names, its first `head` bytes where a bound is given: read in the person's own places, or
+/// through the share a `shared:<id>` place names.
+async fn content_of(call: &Calling, ask: &ReadAsk, head: Option<u64>) -> Result<Content, ClientFailure> {
+  let Some(id) = Shared::of_place_name(&ask.place_name) else {
+    let query = ContentQuery {
+      download: None,
+      head,
+    };
+
+    return call.drive().content(&ask.place_name, &ask.entry_path, &query, None).await;
+  };
+  let query = SharedContentQuery {
+    path: Some(ask.entry_path.clone()).filter(|path| !path.is_empty()),
+    download: None,
+    head,
+  };
+
+  call.drive().shared_content(id, &query, None).await
+}
+
+/// Everything shared with the person, the newest first, read a page at a time to its end.
+async fn shared_with(call: &Calling) -> Result<Vec<Shared>, ClientFailure> {
+  let mut shared: Vec<Shared> = Vec::new();
+
+  loop {
+    let query = SharedQuery {
+      after: shared.last().map(|last| last.id),
+      limit: Some(SHARED_PAGE),
+    };
+    let page = call.drive().shared(&query).await?;
+
+    shared.extend(page.items);
+
+    if !page.more {
+      return Ok(shared);
+    }
+  }
 }
 
 /// The sentence saying a file's bytes are no text: the road out is `saveTo`.
