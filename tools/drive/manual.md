@@ -36,10 +36,12 @@ Notes:
 - **A file comes by one of two roads.** The text of a small text file is answered here, up to 32768 bytes, and
   `truncated` says the file runs past what the answer holds. Any other file is written down: `saveTo` names a
   path on the machine this call runs on, the whole file goes there, and its bytes stand in no answer.
-- `saveTo` is open to the platform administrator's account alone. The tool writes with the machine's own hands,
-  so a path there is a file of the machine and never one of the person, and every other account reaches only its
-  own home: for those the call is refused before the path is looked at. Say so and read what you can as text;
-  never look for the file another way. A file on the person's own PC is out of reach from here.
+- `saveTo` and `readFrom` reach the person's own ground on this machine: for the platform administrator's
+  account the whole machine, and for every other account its own home, the work folders of its own agents and
+  what its rooms keep, and nothing else. Name a path in the folder your session works in: a temporary folder
+  your session alone sees may stand elsewhere on this machine, where the tool does not reach it. A path outside
+  is refused in one sentence that says nothing of the file; never look for it another way. A file on the
+  person's own PC is out of reach from here.
 - `head` bounds a reading answered here; it is refused beside `saveTo`, which always writes the whole file.
 - A reading changes nothing: it marks nothing, moves nothing and writes nothing but the file `saveTo` names.
 
@@ -54,9 +56,8 @@ Notes:
   `replace`, `rename` (both kept) or `skip` (the colliding entry left out). Where none is asked, a file's bytes
   replace what stands there and every other change refuses; a move takes no `skip`.
 - A written file comes from `readFrom`, a path on the machine this call runs on, held to 64 MiB (67108864 bytes) for one
-  call, and its bytes stand in no answer. A file of this machine is read for the platform administrator's account
-  alone: for every other person the call is refused before the path is looked at, and the words cannot be had
-  another way. A file on the person's own PC is out of reach from here.
+  call, and its bytes stand in no answer. It is read within the person's own ground, as `saveTo` writes within
+  it. A file on the person's own PC is out of reach from here.
 - A file written down by `saveTo` is put in place only once the whole of it has arrived, so a download that broke
   off leaves what stood there standing.
 - To move an entry between two places, copy it with `toPlaceName` and then `drive_delete` what was copied. A copy
@@ -93,13 +94,11 @@ An answer with `isError: true` is a refusal and its text says why.
 | `the receiver said nothing of whose words <holder> is answering, ...` | The receiver answers nothing of the turn, so this tool acts for no one. Report the sentence; do not retry. |
 | `<holder> has no account of its own to act as: ...` | That supervisor stands for no person's account. Say so; do not retry. |
 | `The arguments are not the tool's: ...` | Pass only what the entry names, and name what it requires. |
-| `files of this machine are not reached for this account yet, ...` | (`drive_read`, `drive_write`) This person's account may not have a file of this machine read or written. Say so, read the text of a small text file, and never look for another way onto the machine. |
+| `<path> could not be ...: the path is not one of the caller's own` | (`drive_read`, `drive_write`) The path stands outside this person's own ground. Name a path in the folder your session works in; never look for another way onto the machine. |
 | `the path <path> must name a file from its root on the machine this call runs on` | (`drive_read`) Give the whole path, from `/`. |
 | `saveTo writes the whole file, so head has nothing to bound: ...` | (`drive_read`) Name one of the two. |
 | `one answer carries at most 32768 bytes of a file as text; ...` | (`drive_read`) Leave `head` out for the whole of a shorter file, or name `saveTo`. |
 | `the file at <path> is not text (...): ... name saveTo to write it down on this machine` | (`drive_read`) The bytes are binary. Write them down, and read the file from that path. |
-| `the file at <path> is not text (...), and files of this machine are not reached for this account yet, ...` | (`drive_read`) A binary file has no road to this person yet. Say so; do not retry. |
-| `files of this machine are not reached for this account yet, so nothing of this machine can be written into a place for this person yet` | (`drive_write`) This person's account may not have a file of this machine read. Say so, and write no file's words another way. |
 | `the path <path> must name a file from its root on the machine this call runs on` | (`drive_write`) Give the whole path, from `/`. |
 | `there is no file to write at <path>: ...` | (`drive_write`) Nothing stands there. Name the file again, or leave the write out. |
 | `<path> is not a file that can be written` | (`drive_write`) Name one file, not a folder. |

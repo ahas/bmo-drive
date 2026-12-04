@@ -523,8 +523,9 @@ one changes its own file, its manifest block and its schemas alone.
 - **Every entry acts for one person:** the person whose own words the turn the call answers holds.
   - The session record's holder, which the session's issuer writes and no argument changes, is asked of the
     receiver: `GET /acting-account?supervisor=`. The receiver answers the account agency registers as that
-    supervisor's owner, never another's, and whether every word of the turn that supervisor is answering is that
-    person's own.
+    supervisor's owner, never another's, whether every word of the turn that supervisor is answering is that
+    person's own, whether that account is the platform administrator's, and for every other account the folders
+    of its own ground.
   - The acting account's id written as a decimal number is the owner key the call carries to the service's
     routes, holding the role `member` (「Owners」), and the service reaches that key's places alone: the machine
     branch, the node list, the storage and the quotas answer any other key 403 `forbidden`, and another owner's
@@ -573,17 +574,19 @@ one changes its own file, its manifest block and its schemas alone.
   once the whole of it has arrived, so a reading that broke off leaves whatever stood there standing. The other
   road is `readFrom`, by which `drive_write` reads one file of this machine, held to 64 MiB for one call, and
   writes its bytes into a place. A file on the person's own PC is out of reach from here, and the entry says so.
-- **A path of this machine is read or written for the platform administrator's account alone.** The tool's
-  executable runs on the host's own hands, which are those of the machine's owner user, while every other
-  account works within an isolation home of its own and may reach nothing else of the machine (bmo-agency's
-  `docs/account-isolation.md`); a path named in a call is therefore a file of the machine, never one of the
-  person. So an entry taking a path goes no further than `Person::may_reach_machine_paths`, which is the
-  receiver's `administrator` answer for the acting account and nothing the call can set: one it does not answer
-  stands for false. It asks there before it looks whether the path stands there, so a closed door answers the
-  same words however the path reads. `drive_read`'s `saveTo` and `drive_write`'s `readFrom` are the tool's two
-  paths of this machine; every other entry needs none and stands open to each person as before. A file that is no
-  text and past what an answer carries, and any file a person would have written from this machine, therefore has
-  no road to anyone but the platform administrator's account yet, and the entries say so outright.
+- **A path of this machine is opened within the acting account's own ground.** The tool's executable runs on the
+  host's own hands, which are those of the machine's owner user, while every account but the platform
+  administrator's works within an isolation home of its own (bmo-agency's `docs/account-isolation.md`, 「A hosted
+  entry's path」). `drive_read`'s `saveTo` and `drive_write`'s `readFrom` are the tool's two paths of this machine,
+  and each is opened by the base library's one opening (bmo-app-transport's `docs/transport.md`, 「What a caller
+  may open on this machine」), handed the ground the receiver answered for the acting account and nothing the call
+  can set: the whole machine for the platform administrator's account, and for every other account the folders
+  of its own ground the receiver names — its isolation home, the work folders of its own agents and what its rooms
+  keep — one it names none of reaching nothing. The path is opened beneath the folder it stands under, nothing
+  outward is followed, and a path outside is refused in the one sentence that tells nothing of the file, whether
+  it stands or not. A file `saveTo` writes is made beneath the ground the same way: its part laid beside the path,
+  moved into its place once whole and taken away where the reading broke off, each beneath the ground alone.
+  Every other entry needs no path and stands open to each person as before.
 - **A change lands where the person reaches; two entries end something.** A folder, a move and a copy change
   this person's own places, and `conflict` is theirs to choose: an entry asked with none replaces a written file
   and refuses every other collision, naming what stood there. `drive_delete` deletes an entry with everything
@@ -597,11 +600,10 @@ one changes its own file, its manifest block and its schemas alone.
 - **A refusal is a tool result marked an error,** its English sentence saying why: the session names no holder;
   the holder has no account of its own to act as, or stands under an organisation unit, or is no supervisor the
   receiver knows; the turn is not one person's own, or the receiver said nothing of it; the receiver, or the
-  service, could not be asked; the arguments are not the entry's; a place's name or a path names nothing; `saveTo`
-  asked of an account that is not the platform administrator's, said before the path is looked at; a `saveTo` not
-  one from its root; `head` asked beside `saveTo`, or past what one answer carries; a file whose bytes are no
-  text; a copy naming no entry; a `readFrom` asked of an account that is not the platform administrator's, again
-  said before the path is looked at, or one holding more than one call writes. The service's own refusal comes
+  service, could not be asked; the arguments are not the entry's; a place's name or a path names nothing; a
+  `saveTo` or a `readFrom` not one from its root, or outside the acting account's own ground, in the one sentence
+  that tells nothing of the file; `head` asked beside `saveTo`, or past what one answer carries; a file whose bytes
+  are no text; a copy naming no entry; a `readFrom` holding more than one call writes. The service's own refusal comes
   back with its status, its code and its sentence, and where it named who may, what next and the names at odds, all
   three beside it (「Refusals」).
 - **Its manual and its skill are two things:** the manual stands in the tool's folder, and the host answers it
@@ -613,7 +615,7 @@ one changes its own file, its manifest block and its schemas alone.
 | Reached | How |
 |---|---|
 | this service | its routes, at `http://` and the settings' `server.listen`, under the settings' `server.token`, with `Owner-Key` the acting account's id and `Owner-Role` `member` |
-| the receiver | `GET /acting-account?supervisor=`, with the session's own holder, for the account that supervisor acts as and whose words the turn it is answering holds |
+| the receiver | `GET /acting-account?supervisor=`, with the session's own holder, for the account that supervisor acts as, whose words the turn it is answering holds, and the ground a path it names is opened within |
 
 ## The client
 

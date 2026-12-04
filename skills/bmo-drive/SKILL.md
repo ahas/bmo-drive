@@ -32,19 +32,19 @@ A page's cursor is a count: where `more` is true, ask again with `after` set to 
   `head` asks for fewer bytes.
 - Any other file is written down: `saveTo` names a path on the machine this call runs on, the whole file goes
   there, and its bytes stand in no answer. Read it from that path with the files you are given there.
-- **A path of this machine is the platform administrator's account alone.** The tool writes with the machine's
-  own hands, so such a path is a file of the machine and never one of the person, and every other account
-  reaches only its own home. For those the entry refuses before the path is looked at: say so, and read the text
-  of a small text file instead. Never look for another way onto the machine, and never read a file of it to get
-  what a person's own drive holds. A file on the person's own PC is out of reach from here.
+- **A path of this machine is the person's own ground.** The platform administrator's account reaches the
+  whole machine; every other account reaches its own home, the work folders of its own agents and what its rooms
+  keep, and nothing else. Name a path in the folder your session works in: a temporary folder your session alone
+  sees may stand elsewhere on this machine, where the tool does not reach it. A path outside is refused in one
+  sentence that says nothing of the file. Never look for another way onto the machine, and never read a file of
+  it to get what a person's own drive holds. A file on the person's own PC is out of reach from here.
 - Reading changes nothing: it marks nothing, moves nothing and writes nothing but the file `saveTo` names.
 
 ## Writing a place
 
 1. `bmo/drive_folder` makes a folder (`placeName`, `path`). `bmo/drive_write` writes a file into a place from
-   `readFrom`, a path on the machine this call runs on, at most 64 MiB. That path is the platform administrator's
-   account alone: for any other person the entry refuses before the path is looked at, and the file's words are
-   not to be had another way. Say so.
+   `readFrom`, a path on the machine this call runs on, at most 64 MiB, within the person's own ground as a
+   `saveTo` is.
 2. `bmo/drive_move` moves an entry to another folder or names it again inside its own one. To carry an entry to
    another place, copy it with `bmo/drive_copy` and its `toPlaceName`, then delete what was copied.
 3. `bmo/drive_copy` copies `paths` into the folder `to` and answers the entries as they arrived; a skipped one is
@@ -66,8 +66,8 @@ to take. What they mean:
   retry.
 - `... a turn whose words are not all its own person's`: more than one person's words stand in this turn, so no
   one's files are read. Ask the person to write where their own BMO answers them, or to name it.
-- `files of this machine are not reached for this account yet`: the person's account may not have a file of this
-  machine read or written. Say so; read the text of a small text file, and write no file's words another way.
+- `the path is not one of the caller's own`: the path stands outside the person's own ground. Name a path in the folder your session works in,
+  and write no file's words another way.
 - `the drive service answered 409 conflict`: a name is taken, and `Standing there:` names them. Do not choose for
   the person; ask, then call again with `conflict` as they said.
 - `the drive service answered 404 not-found`: the place or the path holds nothing. List the folder again with

@@ -37,17 +37,6 @@ pub const TOOL: &str = "drive";
 pub const PROTOCOL: u32 = 1;
 /// The record's variable naming the data root.
 pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
-/// The start of the one sentence an entry answering for an account that is not the platform administrator's
-/// gives before it looks at a path of the machine it runs on (`docs/api.md`, 「The hosted tool」). Each entry
-/// that takes such a path adds what it would have done with it, so the closed door says its own advice and the
-/// same reason.
-pub const MACHINE_PATHS: &str = "files of this machine are not reached for this account yet";
-
-/// That sentence as a caller reads it, with the advice of the entry that asked: what it would have done with
-/// the path, and what it can do instead.
-pub fn denied(advice: &str) -> String {
-  format!("{MACHINE_PATHS}, {advice}")
-}
 
 /// One session's record, as much of it as the tool reads: who holds it, and where the deployment's settings
 /// stand. The holder is written by the issuer of the session and no argument names another.
@@ -158,11 +147,11 @@ impl Calling {
     &self.person.account
   }
 
-  /// Whether this call may have a file of the machine it runs on read or written for it: only where the
-  /// receiver answers the acting account as the platform administrator's own (`person`). An entry taking a
-  /// path asks here before it looks whether the path stands there.
-  pub fn may_reach_machine_paths(&self) -> bool {
-    self.person.may_reach_machine_paths()
+  /// How far a path this call names reaches on the machine it runs on (`person`): an entry taking a path opens
+  /// it through this ground and no other way, so a path outside the acting account's own ground meets the one
+  /// refusal that tells nothing of the file.
+  pub fn ground(&self) -> &bmo_app_transport::Ground {
+    &self.person.ground
   }
 }
 
@@ -239,8 +228,8 @@ pub fn entry_faults() -> Vec<String> {
     .collect()
 }
 
-/// A path of this machine as a call named it, refused in the one sentence where it is not one from its root:
-/// such a path is a file of the machine, never one of the person (`person`).
+/// A path of this machine as a call named it, refused in the one sentence where it is not one from its root,
+/// before the call's ground opens it (`Calling::ground`).
 pub fn machine_path(named: &str) -> Result<&Path, String> {
   let path = Path::new(named);
 

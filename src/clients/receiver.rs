@@ -2,6 +2,8 @@
 //! registers as that supervisor's owner and never another's, and whose words the turn it is answering holds
 //! (the receiver's `docs/api.md`, 「Supervisors」). Nothing else in this repository reaches the receiver.
 
+use std::path::PathBuf;
+
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -40,6 +42,9 @@ pub struct Acting {
   /// Whether the web unit answers that account as the platform administrator's own. A receiver saying
   /// nothing stands for false: no standing is held until it is said.
   pub administrator: bool,
+  /// The folders of that account's own ground, which a path a call names is opened within: answered for every
+  /// account but the platform administrator's, and none where the receiver names none.
+  pub folders: Vec<PathBuf>,
 }
 
 /// The receiver's account for one supervisor, as it answers `GET /acting-account`; only what this reads.
@@ -49,6 +54,7 @@ struct Told {
   account: Value,
   personal_turn: Option<bool>,
   administrator: Option<bool>,
+  folders: Option<Vec<PathBuf>>,
 }
 
 /// The receiver at the address the settings name, with its token.
@@ -123,6 +129,7 @@ impl Receiver {
       account,
       personal_turn: told.personal_turn,
       administrator: told.administrator.unwrap_or(false),
+      folders: told.folders.unwrap_or_default(),
     })
   }
 }

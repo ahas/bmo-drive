@@ -11,6 +11,9 @@
 
 use std::path::Path;
 
+use bmo_app_transport::Ground;
+use tokio::io::AsyncReadExt;
+
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -140,13 +143,8 @@ impl Entry for WriteFile {
   async fn answer(&self, call: Calling) -> Result<Answer, String> {
     let ask: WriteAsk = call.ask()?;
 
-    // Asked before the path is looked at, so a closed door answers the same words however the path reads.
-    if !call.may_reach_machine_paths() {
-      return Err(super::denied("nothing of this machine can be written into a place for this person yet"));
-    }
-
     let from = super::machine_path(&ask.read_from)?;
-    let bytes = read_for_write(from).await?;
+    let bytes = read_for_write(call.ground(), from).await?;
     let query = WriteQuery {
       conflict: ask.conflict,
     };
@@ -338,13 +336,16 @@ fn standing(verb: &str, entry: &crate::wire::Entry, extra: Option<String>) -> Re
   Ok(Answer::reading(lines, written(entry)?))
 }
 
-/// The bytes of one file of this machine, or the sentence saying why they could not be had: the file is read
-/// whole to go to the route in one body, and it stands in no answer.
-async fn read_for_write(from: &Path) -> Result<Vec<u8>, String> {
+/// The bytes of one file of this machine, opened within the call's ground, or the sentence saying why they could
+/// not be had: the file is read whole to go to the route in one body, and it stands in no answer. A path outside
+/// the ground meets the ground's one refusal, which says nothing of whether a file stands there.
+async fn read_for_write(ground: &Ground, from: &Path) -> Result<Vec<u8>, String> {
   let named = from.display().to_string();
-  let metadata = tokio::fs::metadata(from)
-    .await
-    .map_err(|why| format!("there is no file to write at {named}: {why}"))?;
+  let opened = ground.open_read(from).map_err(|why| match why.kind() {
+    std::io::ErrorKind::NotFound => format!("there is no file to write at {named}: {why}"),
+    _ => format!("{named} could not be read: {why}"),
+  })?;
+  let metadata = opened.metadata().map_err(|why| format!("the file {named} could not be read: {why}"))?;
 
   if !metadata.is_file() {
     return Err(format!("{named} is not a file that can be written"));
@@ -357,9 +358,14 @@ async fn read_for_write(from: &Path) -> Result<Vec<u8>, String> {
     ));
   }
 
-  tokio::fs::read(from)
+  let mut bytes = Vec::with_capacity(usize::try_from(metadata.len()).unwrap_or_default());
+
+  tokio::fs::File::from_std(opened)
+    .read_to_end(&mut bytes)
     .await
-    .map_err(|why| format!("the file {named} could not be read: {why}"))
+    .map_err(|why| format!("the file {named} could not be read: {why}"))?;
+
+  Ok(bytes)
 }
 
 /// What a shared entry is, in the word the answer gives it.

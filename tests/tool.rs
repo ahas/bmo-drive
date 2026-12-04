@@ -1,12 +1,12 @@
 //! The hosted tool's entries (`docs/api.md`, 「The hosted tool」), called as the tool host calls it.
 //!
 //! Whose account a call acts for is the standing rule under every one of them: the session record's holder,
-//! asked of the receiver for its own account, for whose words the turn it is answering holds, and for whether
-//! that account is the platform administrator's own. These tests hold every entry to that one road, and to
-//! refusing before any call of the service is made where the turn is not that person's own, where the receiver
-//! says nothing of the turn, and where the holder stands for no account; the one entry taking a path of this
-//! machine is held to answering for the administrator's account alone, with the same words for a path standing
-//! there and one standing nowhere. The stand-in service answers each owner what that owner holds, so an entry is
+//! asked of the receiver for its own account, for whose words the turn it is answering holds, for whether that
+//! account is the platform administrator's own, and for the folders of its own ground. These tests hold every
+//! entry to that one road, and to refusing before any call of the service is made where the turn is not that
+//! person's own, where the receiver says nothing of the turn, and where the holder stands for no account; the two
+//! roads taking a path of this machine are held to the acting account's own ground, with the same words for a
+//! path outside it standing there and one standing nowhere. The stand-in service answers each owner what that owner holds, so an entry is
 //! seen to carry only its own person's key, and the service's own routes over a scratch store hold two people
 //! apart. No file of anyone outside the scratch folders is touched.
 //!
@@ -67,19 +67,25 @@ const OTHER_PLAN: &str = "another person's plan, not the first's";
 const BOUND: u64 = 32 * 1024;
 /// The bytes of the file that is no text: a picture's header, no UTF-8.
 const NOT_TEXT: &[u8] = b"\x89PNG\xFF\xFE\x00\x01";
+/// The words of a file standing in the second person's own ground.
+const OWN: &str = "the second person's own words";
+/// The ground's one sentence for a path outside the acting account's own ground.
+const OUTSIDE: &str = "the path is not one of the caller's own";
 /// Three ASCII bytes and one character written in two, so a bound of four bytes cuts the character in half.
 const CUT: &[u8] = b"aaa\xC3\xA9";
 
-/// What the receiver answers as `administrator` for the account a call acts for: whether that account is the
-/// platform administrator's own, which is the one standing under which a file of this machine may be read or
-/// written.
+/// What the receiver answers as `administrator` and `folders` for the account a call acts for: whether that
+/// account is the platform administrator's own, which reaches the whole machine, and otherwise the folders of its
+/// own ground, which a path of this machine is opened within.
 #[derive(Clone, Copy)]
 enum Paths {
-  /// The account `FIRST` is the platform administrator's own, so a path of this machine stands open to it.
+  /// The account `FIRST` is the platform administrator's own, so every path of this machine stands open to it;
+  /// every other account is answered its own ground.
   Open,
-  /// An ordinary person's account, working within a home of its own: no path of this machine.
+  /// An ordinary person's account, working within a home of its own: its own ground alone.
   Closed,
-  /// The receiver answers no `administrator` field at all, which stands for false.
+  /// The receiver answers no `administrator` field and no folders at all, which stands for an ordinary account
+  /// reaching nothing of the machine.
   Unstated,
 }
 
@@ -148,7 +154,7 @@ fn forbidden(what: &str) -> Response {
 /// supervisor is answering, and whether that account is the platform administrator's own. The supervisors
 /// standing for no account are refused as the receiver refuses them.
 async fn acting_account(
-  State((asked, turn, paths)): State<(Shared, Turn, Paths)>,
+  State((asked, turn, paths, grounds)): State<(Shared, Turn, Paths, PathBuf)>,
   headers: HeaderMap,
   Query(query): Query<Vec<(String, String)>>,
 ) -> Response {
@@ -183,10 +189,16 @@ async fn acting_account(
   };
   let mut answer = json!({ "supervisor": supervisor, "account": account });
 
+  // Only the first person's account is the platform administrator's own; every other account is answered the
+  // one folder of its own ground, as the receiver answers it.
+  let own = json!([grounds.join(&account)]);
+
   match paths {
-    // Only the first person's account is the platform administrator's own.
-    Paths::Open => answer["administrator"] = json!(account == FIRST),
-    Paths::Closed => answer["administrator"] = json!(false),
+    Paths::Open if account == FIRST => answer["administrator"] = json!(true),
+    Paths::Open | Paths::Closed => {
+      answer["administrator"] = json!(false);
+      answer["folders"] = own;
+    }
     Paths::Unstated => {}
   }
   match turn {
@@ -433,10 +445,10 @@ async fn on_port(router: Router) -> String {
   address
 }
 
-fn receiver_of(asked: Shared, turn: Turn, paths: Paths) -> Router {
+fn receiver_of(asked: Shared, turn: Turn, paths: Paths, grounds: PathBuf) -> Router {
   Router::new()
     .route("/acting-account", get(acting_account))
-    .with_state((asked, turn, paths))
+    .with_state((asked, turn, paths, grounds))
 }
 
 fn service_of(asked: Shared) -> Router {
@@ -448,14 +460,14 @@ fn service_of(asked: Shared) -> Router {
 /// answering what each owner holds.
 async fn stand_ins_as(name: &str, turn: Turn, paths: Paths) -> (Shared, PathBuf) {
   let asked = Arc::new(Mutex::new(Asked::default()));
-  let receiver = on_port(receiver_of(Arc::clone(&asked), turn, paths)).await;
+  let receiver =
+    on_port(receiver_of(Arc::clone(&asked), turn, paths, grounds_of(&scratch_path(name)))).await;
   let drive = on_port(service_of(Arc::clone(&asked))).await;
 
   (asked, data_root(name, &receiver, &drive))
 }
 
-/// The same, with the acting account an ordinary person's: every case but one that reads or writes a path of
-/// this machine, which the platform administrator's account alone may do.
+/// The same, with the acting account an ordinary person's, reaching its own ground alone.
 async fn stand_ins(name: &str, turn: Turn) -> (Shared, PathBuf) {
   stand_ins_as(name, turn, Paths::Closed).await
 }
@@ -482,13 +494,30 @@ fn data_root(name: &str, receiver: &str, drive: &str) -> PathBuf {
 /// A folder of its own for one test, with a `machine` folder holding one file, for the entry that writes a
 /// drive file down and the one refusing a path it may not reach.
 fn scratch(name: &str) -> PathBuf {
-  let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tool-{}-{name}", std::process::id()));
+  let folder = scratch_path(name);
   let _ = std::fs::remove_dir_all(&folder);
   std::fs::create_dir_all(folder.join("machine")).expect("the scratch folder is made");
   std::fs::write(folder.join("machine").join("standing.bin"), b"what stands here")
     .expect("the file of the machine is written");
+  std::fs::create_dir_all(grounds_of(&folder).join(SECOND)).expect("the second person's ground is made");
+  std::fs::write(own_file(&folder), OWN).expect("a file of the second person's ground is written");
 
   folder
+}
+
+/// Where a test's scratch folder stands, made or not.
+fn scratch_path(name: &str) -> PathBuf {
+  Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tool-{}-{name}", std::process::id()))
+}
+
+/// The folder each person's own ground stands under in a scratch folder, one folder named by the account.
+fn grounds_of(scratch: &Path) -> PathBuf {
+  scratch.join("grounds")
+}
+
+/// A file of the second person's own ground.
+fn own_file(scratch: &Path) -> PathBuf {
+  grounds_of(scratch).join(SECOND).join("own.md")
 }
 
 /// The path `drive_read` is called with, on the machine the call runs on.
@@ -978,7 +1007,7 @@ async fn a_file_that_is_no_text_names_the_road_it_can_take() {
   assert!(why.contains(&format!("{} bytes", NOT_TEXT.len())), "its length is said: {why}");
   assert!(why.contains("name saveTo to write it down on this machine"), "the road is named: {why}");
 
-  // Every other person: that road is closed, and the sentence says so at once rather than sending them to it.
+  // Every other person takes the same road, into their own ground.
   let (_asked, closed) = stand_ins("binary-person", Turn::Own).await;
   let why = refusal_text(
     &answer(&call(
@@ -991,10 +1020,7 @@ async fn a_file_that_is_no_text_names_the_road_it_can_take() {
   );
 
   assert!(why.contains("is not text"), "{why}");
-  assert!(
-    why.contains("files of this machine are not reached for this account yet"),
-    "the closed road is said as the reason: {why}"
-  );
+  assert!(why.contains("name saveTo to write it down on this machine"), "the road is named: {why}");
 }
 
 #[tokio::test]
@@ -1104,16 +1130,13 @@ async fn a_relative_path_and_a_bound_beside_a_write_are_refused_before_anything_
 }
 
 #[tokio::test]
-async fn a_path_of_this_machine_is_closed_to_an_account_that_is_not_the_administrator() {
+async fn a_path_outside_the_account_s_own_ground_is_refused_saying_nothing_of_the_file() {
   for (name, paths) in [("closed", Paths::Closed), ("unstated", Paths::Unstated)] {
     let (asked, root) = stand_ins_as(name, Turn::Own, paths).await;
 
-    // A path standing on the machine and one standing nowhere answer the same words: the door is closed before
-    // either is looked at, so nothing of the machine is learned from the refusal.
-    for where_to in [
-      machine_path(&root).to_string_lossy().into_owned(),
-      root.join("nowhere.bin").to_string_lossy().into_owned(),
-    ] {
+    // A path standing on the machine and one standing nowhere answer the same words, before the service is
+    // asked, so nothing of the machine is learned from the refusal.
+    for where_to in [machine_path(&root), root.join("nowhere.bin")] {
       let why = refusal_text(
         &answer(&call(
           &root,
@@ -1124,12 +1147,14 @@ async fn a_path_of_this_machine_is_closed_to_an_account_that_is_not_the_administ
         .await,
       );
 
-      assert!(
-        why.starts_with("files of this machine are not reached for this account yet"),
-        "{name}: {why}"
-      );
-      assert!(why.contains("leave saveTo out"), "the reading left open is named: {why}");
+      assert_eq!(why, format!("{} could not be written: {OUTSIDE}", where_to.display()), "{name}");
     }
+
+    assert_eq!(
+      std::fs::read(machine_path(&root)).expect("the file of the machine stands"),
+      b"what stands here",
+      "{name}: nothing outside the ground is written"
+    );
 
     // The person's own reading, which needs no path, still stands open to them.
     let text = held_object(
@@ -1146,9 +1171,64 @@ async fn a_path_of_this_machine_is_closed_to_an_account_that_is_not_the_administ
 
     let seen = record(&asked);
 
-    assert_eq!(seen.service.len(), 1, "{name}: the closed calls sent nothing: {:?}", seen.service);
+    assert_eq!(seen.service.len(), 1, "{name}: the refused calls sent nothing: {:?}", seen.service);
     assert_eq!(seen.acting.len(), 3, "{name}: each call asked the receiver");
   }
+}
+
+#[tokio::test]
+async fn an_ordinary_person_writes_a_file_down_within_their_own_ground_and_no_link_leads_out() {
+  let (asked, root) = stand_ins("own-ground", Turn::Own).await;
+  let ground = grounds_of(&root).join(SECOND);
+  let into = ground.join("plan.md");
+  let file = held_object(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u61",
+      json!({ "placeName": "drive", "entryPath": "plan.md", "saveTo": into }),
+    ))
+    .await,
+  );
+
+  assert_eq!(
+    std::fs::read(&into).expect("the file stands in the person's own ground"),
+    OTHER_PLAN.as_bytes()
+  );
+  assert_eq!(file["savedTo"], json!(into.to_string_lossy()), "the answer names where it went");
+  assert!(
+    std::fs::read_dir(&ground).expect("the ground reads").all(|entry| !entry
+      .expect("an entry reads")
+      .file_name()
+      .to_string_lossy()
+      .ends_with(".bmo-part")),
+    "no part is left behind"
+  );
+
+  // A link laid in the ground toward a folder outside it leads nowhere: nothing is written where it points.
+  std::os::unix::fs::symlink(root.join("machine"), ground.join("away")).expect("a link out is laid");
+
+  let through = ground.join("away").join("standing.bin");
+  let why = refusal_text(
+    &answer(&call(
+      &root,
+      "drive_read",
+      "u61",
+      json!({ "placeName": "drive", "entryPath": "plan.md", "saveTo": through }),
+    ))
+    .await,
+  );
+
+  assert_eq!(why, format!("{} could not be written: {OUTSIDE}", through.display()));
+  assert_eq!(
+    std::fs::read(machine_path(&root)).expect("the file of the machine stands"),
+    b"what stands here",
+    "what the link points at is untouched"
+  );
+
+  let seen = record(&asked);
+
+  assert_eq!(seen.service.len(), 1, "the refused call sent nothing: {:?}", seen.service);
 }
 
 // --------------------------------------------------------------------- two people, over the service's own routes
@@ -1163,7 +1243,13 @@ async fn scratch_service(name: &str) -> (PathBuf, DriveClient, DriveClient) {
   let address = served(&folder.join("service"), FIRST).await;
   let root = data_root(
     &format!("{name}-root"),
-    &on_port(receiver_of(Arc::new(Mutex::new(Asked::default())), Turn::Own, Paths::Open)).await,
+    &on_port(receiver_of(
+      Arc::new(Mutex::new(Asked::default())),
+      Turn::Own,
+      Paths::Open,
+      grounds_of(&folder),
+    ))
+    .await,
     &address,
   );
 
@@ -1619,10 +1705,11 @@ async fn a_write_refuses_a_relative_path_a_folder_and_a_file_past_one_call() {
 }
 
 #[tokio::test]
-async fn a_file_of_this_machine_is_closed_to_a_write_from_an_account_that_is_not_the_administrator() {
+async fn a_write_reads_its_file_within_the_account_s_own_ground_alone() {
   for (name, paths) in [("write-closed", Paths::Closed), ("write-unstated", Paths::Unstated)] {
     let (asked, root) = stand_ins_as(name, Turn::Own, paths).await;
 
+    // A file standing on the machine and one standing nowhere answer the same words, and nothing is sent.
     for read_from in [machine_path(&root), root.join("nowhere.bin")] {
       let why = refusal_text(
         &answer(&call(
@@ -1634,18 +1721,34 @@ async fn a_file_of_this_machine_is_closed_to_a_write_from_an_account_that_is_not
         .await,
       );
 
-      assert!(
-        why.starts_with("files of this machine are not reached for this account yet"),
-        "{name}: {why}"
-      );
-      assert!(why.contains("written into a place"), "what it would have done is said: {why}");
+      assert_eq!(why, format!("{} could not be read: {OUTSIDE}", read_from.display()), "{name}");
     }
 
     let seen = record(&asked);
 
     assert_eq!(seen.acting.len(), 2, "{name}: each call asked the receiver");
-    assert!(seen.service.is_empty(), "{name}: a closed door sent nothing: {:?}", seen.service);
+    assert!(seen.service.is_empty(), "{name}: a refused path sent nothing: {:?}", seen.service);
   }
+
+  // A file of the person's own ground goes into their place, carried as their own.
+  let (asked, root) = stand_ins("write-own", Turn::Own).await;
+  let file = held_object(
+    &answer(&call(
+      &root,
+      "drive_write",
+      "u61",
+      json!({ "placeName": "drive", "entryPath": "own.md", "readFrom": own_file(&root) }),
+    ))
+    .await,
+  );
+
+  assert!(file["path"].as_str().expect("an entry names its path").contains("own.md"), "{file}");
+
+  let seen = record(&asked);
+
+  assert_eq!(seen.service.len(), 1, "one call of the route wrote the file");
+  assert_eq!(seen.service[0].body, OWN.as_bytes(), "the bytes of the person's own file");
+  assert_eq!(seen.service[0].owner, SECOND, "carried as that person's own");
 }
 
 #[tokio::test]
@@ -1790,7 +1893,8 @@ async fn one_person_makes_writes_moves_copies_shares_and_deletes_their_own_files
 
   assert_eq!(gone.code(), Some("not-found"), "nothing of it is kept");
 
-  // Another person's write from this machine is refused outright, and their own space stays empty.
+  // Another person's write from a file outside their own ground is refused outright, and their own space stays
+  // empty.
   let why = refusal_text(
     &answer(&call(
       &root,
@@ -1801,10 +1905,7 @@ async fn one_person_makes_writes_moves_copies_shares_and_deletes_their_own_files
     .await,
   );
 
-  assert!(
-    why.starts_with("files of this machine are not reached for this account yet"),
-    "the same door for the same reason: {why}"
-  );
+  assert!(why.ends_with(OUTSIDE), "the ground's one refusal: {why}");
   assert!(paths(&second).await.is_empty(), "and nothing of theirs was written");
 }
 
