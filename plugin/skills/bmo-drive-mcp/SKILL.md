@@ -5,8 +5,8 @@ description: How the bmo-drive MCP tools walk, read, write, copy, move, delete a
 
 # bmo-drive-mcp
 
-The drive service walks files across places: each owner's own BMO drive, and for the administrator alone
-this machine's volumes, its S3-compatible store (Garage) and the volumes of the nodes it knows. The
+The drive service walks files across places: each owner's own BMO drive, and on the machines the owner
+key reaches, this machine's volumes, its S3-compatible store (Garage) and the volumes of the nodes it knows. The
 `bmo-drive` MCP server has one tool for each step below; it acts for the one owner key it was started with,
 so it is the deployment's own door. The door a person's supervisor is shown is the hosted tool, whose entries
 decide the person afresh on every call.

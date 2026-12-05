@@ -27,8 +27,9 @@ Notes:
 
 - **Places first.** Every entry but `drive_places` takes a `placeName`, so start there. A person's own BMO drive
   is the place `drive`. This machine's volumes (`volume:<mount>`), its object store (`garage`) and a node's
-  volumes (`node:<nodeName>:<mount>`) are the platform administrator's account alone: to any other person the
-  service refuses them, and `whoMay` and `next` say what that person may read instead.
+  volumes (`node:<nodeName>:<mount>`) are open to the person whose machine it is: their own PC to them, the
+  platform's shared machines to the administrator's account. Any other machine is refused, and `whoMay` and `next`
+  say whose it is and what that person may read instead.
 - **Shared with the person.** What another person shares with this one stands under `shared` and is opened as the
   place `shared:<id>` with `drive_entries` and `drive_read`, as the Files screen shows it: a shared folder's top
   is the folder itself, and a shared file is read at the empty `entryPath`. These places are read alone.

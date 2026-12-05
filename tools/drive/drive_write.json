@@ -25,7 +25,7 @@
       "type": "string"
     },
     "readFrom": {
-      "description": "The file read from this machine, from its root. A file of this machine is read for the platform\nadministrator's account alone, and refused for every other person before the path is looked at.",
+      "description": "The file read from this machine, from its root. A file of this machine is read within the acting\naccount's own ground, and a path outside it is refused before the file is opened.",
       "type": "string"
     }
   },

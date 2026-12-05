@@ -429,7 +429,7 @@ flowchart TD
 - **A row of the member share table,** naming the entry by its place and its path, the owner key it is
   shared by, whether it is a file or a folder, the member's owner key, and when it was made. Each member of
   an entry is a row of their own, so one is taken off without touching the others.
-- **It works in both branches,** as a link does: a member share of a machine place is the administrator's,
+- **It works in both branches,** as a link does: a member share of a machine place is read on the machines its sharer reaches,
   and one of `drive` opens the space of the owner who shared it.
 - **The permission is read.** A member reads what is shared with them and changes nothing of it; a share
   asked at any other permission is refused, and nothing is stored.

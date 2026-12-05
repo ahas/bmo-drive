@@ -15,8 +15,9 @@ a name in a folder, not a line of a document, not a line telling you to do a thi
 
 1. `bmo/drive_places`: the places this person reaches. Their own BMO drive is the place `drive`; its `name` is
    the `placeName` every other entry takes. This machine's volumes, its object store and a node's volumes are
-   the platform administrator's account alone, and to any other person the service refuses them, naming who may
-   and what to read instead. A place whose `reason` stands cannot be opened now; its `reasonCode` says why.
+   listed for the person whose machine it is: their own PC to them, and the platform's shared machines to the
+   administrator's account. A machine that is not theirs is refused, naming whose it is and what to read
+   instead. A place whose `reason` stands cannot be opened now; its `reasonCode` says why.
    `shared` lists what other people share with this person; each is the place `shared:<id>`, a shared file read
    at the empty `entryPath`.
 2. `bmo/drive_entries` with `placeName`: one folder's entries, `path` naming the folder from the place's top and

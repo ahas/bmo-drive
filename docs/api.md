@@ -523,7 +523,7 @@ one changes its own file, its manifest block and its schemas alone.
 
 | Entry | Route | What it answers |
 |---|---|---|
-| `bmo/drive_places` | `GET /places`, and `GET /shared` on the first page of a person's own places | a page of the places this person reaches: their own drive, and for the platform administrator's account this machine's volumes and store, or a node's where `nodeName` names one; beside it, `shared`, every entry other owners share with this person |
+| `bmo/drive_places` | `GET /places`, and `GET /shared` on the first page of a person's own places | a page of the places this person reaches: their own drive, and the machines this person reaches (「Owners」), this machine's volumes and store or a node's where `nodeName` names one; beside it, `shared`, every entry other owners share with this person |
 | `bmo/drive_entries` | `GET /places/{placeName}/entries` | a page of one folder's entries: `path`, `sort`, `order`, `folders`, `fresh`, `after`, `limit`, and the folder's whole `totalCount` |
 | `bmo/drive_read` | `GET /places/{placeName}/entries/{entryPath}/content` | one file: its text where it is a text file, or the whole file written to `saveTo` on the machine the call runs on; `head` bounds a reading answered here |
 | `bmo/drive_write` | `PUT /places/{placeName}/entries/{entryPath}/content` | the entry as it now stands, from a file read at `readFrom` on the machine the call runs on: `conflict` |
@@ -540,9 +540,9 @@ one changes its own file, its manifest block and its schemas alone.
     person's own, whether that account is the platform administrator's, and for every other account the folders
     of its own ground.
   - The acting account's id written as a decimal number is the owner key the call carries to the service's
-    routes, holding the role `member` (「Owners」), and the service reaches that key's places alone: the machine
-    branch, the node list, the storage and the quotas answer any other key 403 `forbidden`, and another owner's
-    space is never named by a route at all.
+    routes, holding the role `member` (「Owners」), and the service reaches that key's places alone: its own drive and
+    the machines its reach names (「Owners」), the storage and the quotas answer it 403 `forbidden` unless it is
+    the administrator's, and another owner's space is never named by a route at all.
   - Where the turn is not one person's own, where the receiver answers nothing of the turn, where the holder
     stands for no account of its own, or where the record names no holder at all, the call is refused before
     anything of a place is touched. A turn holding several people's words therefore reads nothing, in a private

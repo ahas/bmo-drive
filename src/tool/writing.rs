@@ -36,8 +36,8 @@ struct WriteAsk {
   place_name: String,
   /// Where it stands after the write, from the place's top, its names joined by `/`.
   entry_path: String,
-  /// The file read from this machine, from its root. A file of this machine is read for the platform
-  /// administrator's account alone, and refused for every other person before the path is looked at.
+  /// The file read from this machine, from its root. A file of this machine is read within the acting
+  /// account's own ground, and a path outside it is refused before the file is opened.
   read_from: String,
   /// How a name already taken there is settled: `refuse`, `replace`, `rename` (both kept) or `skip`. A
   /// file's bytes replace what stands there where none is asked.

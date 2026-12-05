@@ -71,9 +71,9 @@ struct ReadOut {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 #[schemars(title = "drive_places input")]
 struct PlacesAsk {
-  /// A node of the node list, whose volumes are listed instead of this machine's places. A node's places and
-  /// this machine's volumes and store stand open to the platform administrator's account alone: to every
-  /// other person they answer the administrator, and this person's own drive is the place `drive`.
+  /// A node of the node list, whose volumes are listed instead of this machine's places. A machine's places
+  /// stand open to the person whose machine it is, the platform's shared machines to the administrator's
+  /// account; any other machine is refused naming whose it is, and this person's own drive is the place `drive`.
   #[serde(default)]
   node_name: Option<String>,
   /// How many places were already read: the places after them.
