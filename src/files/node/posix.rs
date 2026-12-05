@@ -1,4 +1,4 @@
-//! A node reached in a POSIX shell: a Linux node over an ssh login or a jake hub's exec, and a WSL
+//! A node reached in a POSIX shell: a Linux node over an ssh login or a hub's exec, and a WSL
 //! node, whose Windows drives are read through the Windows beneath it. Every path is followed with
 //! `realpath` to where it really stands, name by name, before anything is opened, and every change is
 //! held to the

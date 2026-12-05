@@ -16,6 +16,12 @@ token = "node-token"
 address = "http://127.0.0.1:3220"
 token_file = "/srv/bmo-data/env/drive-agency.token"
 
+# The receiver the hosted tool asks for the account a supervisor acts as. Where either stands empty, no call
+# of the hosted tool reaches a person.
+[receiver]
+address = "http://127.0.0.1:3405"
+token = "receiver-token"
+
 [garage]
 config = "/etc/garage.toml"
 profile = "garage"

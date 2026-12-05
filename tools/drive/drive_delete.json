@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "drive_delete input",
+  "description": "`drive_delete`: one entry deleted, with everything under it.",
+  "type": "object",
+  "properties": {
+    "entryPath": {
+      "description": "The entry to delete, from the place's top. A folder goes with everything under it, and nothing of it is\nkept: the deletion has no undo.",
+      "type": "string"
+    },
+    "placeName": {
+      "description": "The place the entry stands in, as `drive_places` names it.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "placeName",
+    "entryPath"
+  ]
+}

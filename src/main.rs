@@ -36,6 +36,8 @@ enum Word {
     #[arg(long, value_name = "key", env = "BMO_DRIVE_OWNER")]
     owner: Option<String>,
   },
+  /// Answers one call of the hosted tool on standard input and output.
+  Tool,
   /// Prints the OpenAPI document the code generates.
   Openapi,
   /// Prints how a console reaches the service, as one JSON object, for a deployment's console probe.
@@ -74,6 +76,20 @@ enum FileWord {
 #[tokio::main]
 async fn main() -> ExitCode {
   let command = Command::parse();
+
+  // The hosted tool reads the deployment's settings from the data root its call's record names, so it is
+  // answered before the settings the service and the command are started with are read.
+  if let Word::Tool = command.word {
+    let mut input = String::new();
+
+    if let Err(why) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input) {
+      eprintln!("bmo-drive: the call could not be read: {why}");
+      return ExitCode::FAILURE;
+    }
+    println!("{}", bmo_drive::tool::answer(&input).await);
+
+    return ExitCode::SUCCESS;
+  }
 
   match command.word {
     Word::Nouns => {
@@ -133,6 +149,7 @@ async fn main() -> ExitCode {
       bmo_drive::mcp::serve(client).await
     }
     Word::Nouns | Word::Openapi => Ok(()),
+    Word::Tool => unreachable!("the hosted tool is answered before the settings are read"),
     Word::Import { .. } => unreachable!("the import is answered before the settings are read"),
     Word::File {
       word: FileWord::Share(asked),

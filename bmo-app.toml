@@ -14,7 +14,8 @@ service_port = 13110
 port_name = "drive.server"
 checkout = "~/repos/ahas/bmo/services/drive"
 holder = "drive"
-base_libraries = ["bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"]
+extension = "bmo-extension.toml"
+base_libraries = ["bmo-app-transport", "bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"]
 shared_versions = "bmo-chat"
 korean_ledger = "korean-ledger.json"
 personal_data_allowed = ["dev@ahas.io"]
@@ -23,7 +24,13 @@ personal_data_allowed = ["dev@ahas.io"]
 project = "client"
 install = "bun install --frozen-lockfile"
 reach = true
-publish = true
+
+# The service's own binary is the tool's executable, so the binaries line stays one, and the tool's folder
+# stands at tools/drive beside the name it registers under. Its manifest's `[app]` declares the Files app, so
+# the screen is no longer published from a declaration of its own.
+[tool]
+name = "drive"
+service = "bmo-drive"
 
 [[token]]
 name = "drive.service"
@@ -46,6 +53,10 @@ path = "{{data_root}}/drive/drive.db"
 [agency]
 address = "http://127.0.0.1:{{port.agency.control}}"
 token_file = "{{data_root}}/env/drive-agency.token"
+
+[receiver]
+address = "http://127.0.0.1:{{port.receiver.server}}"
+token = "{{token.receiver.service}}"
 
 [share]
 address = "{{input.web.public-address}}files/share"
@@ -80,14 +91,17 @@ value = "{{token.drive.console}}"
 [[memory]]
 key = "drive.when"
 type = "tip"
-recall_condition = "a file to find, read, write or share in a drive"
-text = "Start with drive_places, then walk, read, write or share the place's files with the drive_* tools."
+recall_condition = "a person's own files: the places they reach, what stands in a folder, one file to read or write, or an entry to move, copy, delete or share"
+text = "Reach the person's own files with the drive entries: list what they reach with bmo/drive_places, walk a folder with bmo/drive_entries, read one file with bmo/drive_read, write one with bmo/drive_write, make a folder with bmo/drive_folder, move one with bmo/drive_move and copy with bmo/drive_copy; bmo/drive_delete ends an entry for good and bmo/drive_share hands one out under a link, so call those two only for what that person asked in their own words; never name a person, an account or an owner key, since the entries work for the person whose own words the turn answers."
 
 # How its tools are used, handed with the first call of any of them.
 [[skill]]
 name = "bmo-drive"
 dir = "skills/bmo-drive"
 
-# The release a person's machine runs, packed as an artifact: what it keeps beside the binaries.
+# The release a person's machine runs, packed as an artifact: what it keeps beside the binaries. The
+# service's skill and the harness plugin's skill are two folders, and a person's machine needs both: the
+# first is what a session is handed with the first call of the hosted tool, the second how the deployment's
+# own harness is taken in.
 [artifact]
-keep = ["client/dist", "settings.toml", "skills"]
+keep = ["client/dist", "settings.toml", "skills", "plugin"]

@@ -1,6 +1,6 @@
 //! The drive service: the file viewer over this machine's drives, its Garage and the nodes' volumes, the
-//! share links that hand one entry to someone who holds no token, the service's own client and its harness
-//! plugin (`docs/files.md`, `docs/api.md`).
+//! share links that hand one entry to someone who holds no token, the service's own client, its harness plugin
+//! and its hosted tool (`docs/files.md`, `docs/api.md`).
 
 pub mod client;
 pub mod clients;
@@ -16,6 +16,7 @@ pub mod openapi;
 pub mod owner;
 pub mod settings;
 pub mod store;
+pub mod tool;
 pub mod wire;
 
 use tokio::net::TcpListener;

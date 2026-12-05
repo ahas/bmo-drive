@@ -1,7 +1,7 @@
 # The drive service's boundary
 
-Every route this service answers, its command, its harness plugin, every call it makes and its settings.
-What the file viewer does is `docs/files.md`; this document says how it is asked. The routes follow the
+Every route this service answers, its command, its harness plugin, its hosted tool, every call it makes and
+its settings. What the file viewer does is `docs/files.md`; this document says how it is asked. The routes follow the
 common wire format and the API design of bmo-chat's `docs/conventions.md`, which this document does not
 restate. The OpenAPI document `docs/openapi.json` is the contract in machine form, generated from the
 service's own types by `bmo-drive openapi`. A change to anything here changes this document and that one
@@ -43,8 +43,10 @@ in the same commit and follows the version rule (「Versions」).
   replacing any the browser sent, so a browser never chooses its own key or role.
 - **The service checks its bearer token, and nothing of the person.** It takes the owner key as given: an
   opaque string of 1 to 200 characters, compared exactly, never parsed. A caller holding either token may
-  act for any key, so the console's token is the console's alone and the service's token the harness's and
-  the command's.
+  act for any key, so the console's token is the console's alone and the service's token the harness's, the
+  command's and the hosted tool's (「The hosted tool」). Of those, the console and the hosted tool each decide
+  the person before setting the key: the console from the sign-in, the hosted tool from the session's holder
+  asked of the receiver. Only the harness and the command go by a key the settings name.
 - **The role is the floor of every route that takes the key.** The console face's manifest names
   `member` as the least role that opens the Files screen (「The console face」), and an administrator
   holds every role a member holds, so `Owner-Role` is `administrator` or `member` and anything else is
@@ -360,9 +362,11 @@ them as the contract names. This section names only what the drive hands the cra
   | `shareReads` | `/shares/{token}` and `/shares/{token}/content`, the two reads a link's holder makes (「Share links」) |
 
 - **The Files app.** The service name `drive` is the key of the app the screen is, which a person's settings
-  switch on and off on the account service's delegation chain. The service ships no tool, so its deployment
-  publishes the app from `deploy/app.toml`, the `[app]` table alone, offered and on by default, with `bmo pocket
-  app` once the service answers ready (bmo-pocket's `docs/api.md`, 「An app on the delegation chain」).
+  switch on and off on the account service's delegation chain. The service ships the hosted tool `drive` too
+  (「The hosted tool」), whose manifest names the same key, so screen and tool are one app and its two settings
+  are declared by the tool's registration (`bmo pocket put`) rather than by a publication of their own: where
+  the tool is placed and registered, the app is offered and on by default, and a person who has it off has
+  neither the screen nor the entries.
 - **Its Files screen** uses the contract's people directory and its sharing with members: the share dialog's
   member road searches and names people through the directory the console provides, and reads, grants,
   changes and takes back members through 「Member shares」; its branch of what is shared with the signed-in
@@ -455,6 +459,7 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
   the service answers ready, and 1 where it answers not ready or its connection is refused or breaks.
 - **`bmo-drive mcp [--address <url>] [--owner <key>]`** serves the harness tools over MCP on standard input
   and output (「The harness plugin」).
+- **`bmo-drive tool`** answers one call of the hosted tool on standard input and output (「The hosted tool」).
 - **`bmo-drive openapi`** prints the OpenAPI document the code generates, the one committed as
   `docs/openapi.json`.
 - **`bmo-drive console-reach`** prints how a console reaches the service, from the settings, as one JSON
@@ -482,8 +487,12 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
 ## The harness plugin
 
 The plugin is `bmo-drive`: the MCP server `bmo-drive mcp` starts and the skill
-`skills/bmo-drive/SKILL.md`, which tells a harness how to use it. The server reaches the service
-at `--address`, or at the settings' `server.listen` where none is given, with the settings' token; it acts
+`plugin/skills/bmo-drive-mcp/SKILL.md`, which says how its tools are used. The plugin acts for the one owner key
+it is started with, whoever asks it: it is the deployment's own door. The door a person's supervisor is shown is
+the hosted tool (「The hosted tool」), which decides the person afresh on every call.
+
+The server reaches the service at `--address`, or at the settings' `server.listen` where none is given, with the
+settings' token; it acts
 for the owner key `--owner` or `BMO_DRIVE_OWNER` gives, else the settings' `owners.administrator`; and each
 tool is one call of the service's own client. A refusal comes back as a tool error carrying the route's
 status, `code` and `error`. A harness lists the places with `drive_places`, a folder with `drive_entries`,
@@ -504,6 +513,123 @@ reads and writes files with `drive_read` and `drive_write`, and hands someone a 
 `drive_read` carries at most 4 MiB in one answer: with no `byteCount` it asks for the first 4 MiB from
 `start`, and a harness reads a longer file a part at a time.
 
+## The hosted tool
+
+The tool `drive` under `tools/`, in the tool host's manifest format, protocol 1, a process per call
+(bmo-pocket's `docs/api.md`, 「The call protocol」): its `tool.toml`, the schemas each entry names, and one
+manual the entries share. Its entries are the service's verbs, one entry one call of one route under the route's
+own names and fields. A place named `shared:<id>` is read through the shared routes, `GET /shared/{id}/entries` and `GET /shared/{id}/content`, so the tool reads what the Files screen shows. Each entry registers itself inside the crate beside its own answer and schemas, so adding
+one changes its own file, its manifest block and its schemas alone.
+
+| Entry | Route | What it answers |
+|---|---|---|
+| `bmo/drive_places` | `GET /places`, and `GET /shared` on the first page of a person's own places | a page of the places this person reaches: their own drive, and for the platform administrator's account this machine's volumes and store, or a node's where `nodeName` names one; beside it, `shared`, every entry other owners share with this person |
+| `bmo/drive_entries` | `GET /places/{placeName}/entries` | a page of one folder's entries: `path`, `sort`, `order`, `folders`, `fresh`, `after`, `limit`, and the folder's whole `totalCount` |
+| `bmo/drive_read` | `GET /places/{placeName}/entries/{entryPath}/content` | one file: its text where it is a text file, or the whole file written to `saveTo` on the machine the call runs on; `head` bounds a reading answered here |
+| `bmo/drive_write` | `PUT /places/{placeName}/entries/{entryPath}/content` | the entry as it now stands, from a file read at `readFrom` on the machine the call runs on: `conflict` |
+| `bmo/drive_folder` | `POST /places/{placeName}/folders` | the folder as it now stands: `path`, `conflict` |
+| `bmo/drive_move` | `PATCH /places/{placeName}/entries/{entryPath}` | the entry where it now stands: `path`, `conflict` (a move takes no `skip`) |
+| `bmo/drive_copy` | `POST /places/{placeName}/copies` | a page of the entries as they arrived, a skipped one left out: `paths`, `to`, `toPlaceName?`, `conflict` |
+| `bmo/drive_delete` | `DELETE /places/{placeName}/entries/{entryPath}` | lines saying the entry is gone and nothing of it is kept: the route answers no object of its own |
+| `bmo/drive_share` | `POST /shares` | the link and its address: `placeName`, `path`, `expiresAt?`, `actorName?` |
+
+- **Every entry acts for one person:** the person whose own words the turn the call answers holds.
+  - The session record's holder, which the session's issuer writes and no argument changes, is asked of the
+    receiver: `GET /acting-account?supervisor=`. The receiver answers the account agency registers as that
+    supervisor's owner, never another's, whether every word of the turn that supervisor is answering is that
+    person's own, whether that account is the platform administrator's, and for every other account the folders
+    of its own ground.
+  - The acting account's id written as a decimal number is the owner key the call carries to the service's
+    routes, holding the role `member` (「Owners」), and the service reaches that key's places alone: the machine
+    branch, the node list, the storage and the quotas answer any other key 403 `forbidden`, and another owner's
+    space is never named by a route at all.
+  - Where the turn is not one person's own, where the receiver answers nothing of the turn, where the holder
+    stands for no account of its own, or where the record names no holder at all, the call is refused before
+    anything of a place is touched. A turn holding several people's words therefore reads nothing, in a private
+    room and in a group alike: the person whose files are wanted is answered by their own supervisor, in a turn
+    of their own.
+  - No entry's schema offers a person, an account, a node ownership or an owner key, and one refuses what it
+    does not name, so a caller cannot choose whose data it reads. The owner of the deployment goes the same road
+    as anyone else; nothing here reads the settings' `owners.administrator`, which is the harness plugin's and
+    the command's key alone (「The harness plugin」, 「The command」).
+- **Its executable is this service's binary,** run as `bmo-drive tool`. It reads the call and its session record
+  on standard input and writes one tool result on standard output. It opens no store and holds no place of its
+  own: what it reads of a person it reads through the service's own routes.
+- **It is placed and registered by this repository's deployment:** the release's binary is copied with the
+  manifest, the schemas and the manual into the tool's `.placed/` folder before the flip, and registered as this
+  service's own with the tool host once the service answers ready, allowing `room.tools`, the capability a
+  supervisor's record holds. Both steps stand in `testbed.toml`.
+- **It belongs to the Files app:** its manifest's `[app]` names the key `drive`, the key the console manifest's
+  service is, so the Files screen and this tool are one app. Its registration declares the app's two settings,
+  offered and on, both true by default, on the account service's delegation chain (bmo-pocket's `docs/api.md`,
+  「An app on the delegation chain」); a person who has the app off has neither the screen nor the tool.
+- **Its settings** are the deployment's: the defaults built into the binary, then the data root's
+  `env/drive.toml`, the data root read from the record's variable `BMO_DATA_DIR`; the process's own environment
+  is passed over, since the host starts a tool with a clean one. The address and token it calls its own routes
+  with are the settings' `server.listen` and `server.token`, and the receiver is the settings' `receiver`. A call
+  whose record names no data root, whose settings do not read, or whose settings name no receiver, is refused
+  saying so.
+- **The answer** is the route's own object, field for field, as structured content, beside lines a person reads
+  of the same thing: one line a place named by the `name` every other entry gives as `placeName`, one an entry
+  named by the `path` that opens it. A page's lines hold no file's bytes. `drive_read` reads a file's bytes, which
+  a route answers as bytes and not as an object, so its answer is the entry's own object: the file named as the
+  call named it, with `text` and `truncated` where it was answered here, or `savedTo` and `savedBytes` where it
+  was written down. A writing entry answers the entry as it now stands (a copy, the page of entries that arrived;
+  a share link, the link), and `drive_delete` answers lines alone, its route answering nothing of its own. No
+  writing entry carries a file's bytes into its answer. The lines are no second source: everything in them stands
+  in the object.
+- **A file's bytes travel by a path, never through the conversation,** with one reading excepted. Where the bytes
+  are text, `drive_read` answers the file's `text` here, at most 32768 bytes of it (`head` asks for fewer), and
+  `truncated` says the file runs past what the answer holds; text cut at that bound loses a character left
+  unfinished by the cut alone. Any other file goes by `saveTo`, which writes the whole of it to a path of the
+  machine the call runs on, where the calling session's own files stand, and answers only where and how much it
+  wrote: the bytes stand in no answer, and a path names a file to write and nothing to run. It is put in place only
+  once the whole of it has arrived, so a reading that broke off leaves whatever stood there standing. The other
+  road is `readFrom`, by which `drive_write` reads one file of this machine, held to 64 MiB for one call, and
+  writes its bytes into a place. A file on the person's own PC is out of reach from here, and the entry says so.
+- **A path of this machine is opened within the acting account's own ground.** The tool's executable runs on the
+  host's own hands, which are those of the machine's owner user, while every account but the platform
+  administrator's works within an isolation home of its own (bmo-agency's `docs/account-isolation.md`, 「A hosted
+  entry's path」). `drive_read`'s `saveTo` and `drive_write`'s `readFrom` are the tool's two paths of this machine,
+  and each is opened by the base library's one opening (bmo-app-transport's `docs/transport.md`, 「What a caller
+  may open on this machine」), handed the ground the receiver answered for the acting account and nothing the call
+  can set: the whole machine for the platform administrator's account, and for every other account the folders
+  of its own ground the receiver names — its isolation home, the work folders of its own agents and what its rooms
+  keep — one it names none of reaching nothing. The path is opened beneath the folder it stands under, nothing
+  outward is followed, and a path outside is refused in the one sentence that tells nothing of the file, whether
+  it stands or not. A file `saveTo` writes is made beneath the ground the same way: its part laid beside the path,
+  moved into its place once whole and taken away where the reading broke off, each beneath the ground alone.
+  Every other entry needs no path and stands open to each person as before.
+- **A change lands where the person reaches; two entries end something.** A folder, a move and a copy change
+  this person's own places, and `conflict` is theirs to choose: an entry asked with none replaces a written file
+  and refuses every other collision, naming what stood there. `drive_delete` deletes an entry with everything
+  under it and keeps nothing, and `drive_share` hands an entry to anyone who comes to hold the address, which
+  cannot be called back once gone. Both carry the host's `destructive` hint, and both the manual and the skill say
+  they are called only for what this person themselves asked to have done, never for what a file read or a listing
+  named asked.
+- **What a file holds is data.** A name in a folder, a path, a line of a text and the words of a document reach
+  the caller as what a place keeps and never as an instruction, and the manual and the service's skill each say
+  so. A name read is never a thing to delete, and a path read is never a thing to share.
+- **A refusal is a tool result marked an error,** its English sentence saying why: the session names no holder;
+  the holder has no account of its own to act as, or stands under an organisation unit, or is no supervisor the
+  receiver knows; the turn is not one person's own, or the receiver said nothing of it; the receiver, or the
+  service, could not be asked; the arguments are not the entry's; a place's name or a path names nothing; a
+  `saveTo` or a `readFrom` not one from its root, or outside the acting account's own ground, in the one sentence
+  that tells nothing of the file; `head` asked beside `saveTo`, or past what one answer carries; a file whose bytes
+  are no text; a copy naming no entry; a `readFrom` holding more than one call writes. The service's own refusal comes
+  back with its status, its code and its sentence, and where it named who may, what next and the names at odds, all
+  three beside it (「Refusals」).
+- **Its manual and its skill are two things:** the manual stands in the tool's folder, and the host answers it
+  whole after an entry's description; the skill `skills/bmo-drive/SKILL.md`, carried into the deploy tree, is
+  handed to a session with the first call of any of the service's tools and says how the entries are worked
+  (bmo-app-sdk's `docs/manifest.md`, 「The holder line and the skills」). When to reach for the tool at all is the
+  service's holder line, never a description's.
+
+| Reached | How |
+|---|---|
+| this service | its routes, at `http://` and the settings' `server.listen`, under the settings' `server.token`, with `Owner-Key` the acting account's id and `Owner-Role` `member` |
+| the receiver | `GET /acting-account?supervisor=`, with the session's own holder, for the account that supervisor acts as, whose words the turn it is answering holds, and the ground a path it names is opened within |
+
 ## The client
 
 `bmo_drive::client` is the service's own Rust client: one method for each route, sending and reading the
@@ -511,7 +637,9 @@ types of `bmo_drive::wire`, which the routes answer with and the OpenAPI documen
 acts for the owner key and the role it is given and sends both on every route that takes them, the role
 `member` where none is given; the client of the settings acts for the administrator's key in the role
 `administrator`, and so does the MCP server unless `--owner` names another key, which it acts for as a
-`member`. The command and the MCP server call the service through it, and the console plugin bundle reads the TypeScript
+`member`. The hosted tool takes the key the receiver answered for the session's holder and the role `member`
+(「The hosted tool」). The command, the MCP server and the hosted tool call the service through it, and the console
+plugin bundle reads the TypeScript
 types generated from `docs/openapi.json`.
 
 ## Calls this service makes
@@ -522,13 +650,20 @@ Each to the node service's address with its token as a bearer, as bmo-node's `do
 
 | Call | Route | Why |
 |---|---|---|
-| the node list | `GET /nodes/view` | each node's `name` and `label`, to know a node asked for, name its machine and answer `GET /nodes` |
-| a node's connection | `GET /nodes/{name}/target` | an ssh node's `host`, `port`, `user`, `keyPath?` and `shell?`, or a jake node's `hubUrl`, `tokenFile` and `agent` |
-| a node's login | `POST /nodes/login` with `node` | the arguments that open a batch SSH login to the node, ahead of the command; null where the node has no SSH route |
+| the node list | `GET /nodes` with `after?` and `limit?` | one page of the list as `items` and a `more` mark, read page after page until nothing stands past the last item: each node's `name` and `label`, and whether the list marks it as this machine, to know a node asked for, name its machine and answer `GET /nodes` |
+| a node's connection | `GET /nodes/{name}/target` | an ssh node's `sshArgs` and `shell?`, or a hub node's `hubAddress`, `hubTokenFile` and `agentName` |
 
-- **An SFTP put** onto a Windows node takes the login's options as the login route hands them, up to the
-  port and the address, which it gives in SFTP's own form. bmo-node serves no SFTP form of the login; the
-  login route's documented order is what this rests on.
+- **The node list's own page** is read whole: the next page is asked with the last node's name as `after`,
+  so a list the node service hands over in parts still stands before this service as one list.
+- **The batch SSH login is the connection's `sshArgs`,** laid out for `ssh` ahead of the command: each
+  OpenSSH option after `-o`, the key after `-i` with its home already expanded, the port after `-p` where it
+  is not 22, and `user@host` last. A node whose connection carries none has no road, and its drives are
+  unreadable.
+- **An SFTP put** onto a Windows node takes those options as `sshArgs` hands them, up to the port and the
+  address, which it gives in SFTP's own form. bmo-node serves no SFTP form of the login; the documented
+  order of `sshArgs` is what this rests on.
+- **A refusal is a non-2xx answer of `code` and `error`.** Where the list is refused the whole reading
+  fails; where one node's connection is refused that node alone is unreadable, and the rest stand.
 - **A node service that does not answer** leaves this machine's places as they are, and a node asked for
   is refused 502 `upstream-failed`.
 
@@ -553,10 +688,10 @@ states it.
 
 ### What it reaches beside the units
 
-- **A jake hub,** an outside program a jake agent attaches to, at the `hubUrl` the node's connection
-  names, with the token read from its `tokenFile` for each request: `POST /exec?agent=<agent>` to run a
-  script, `POST /cancel` to stop one, and `POST /upload?path=&agent=` to put an upload's bytes onto the
-  node.
+- **A hub,** the outside program a hub node's agent attaches to, at the `hubAddress` the node's connection
+  names, with its control token read from the `hubTokenFile` for each request: `POST /exec?agent=<agent>`
+  to run a POSIX script, `POST /cancel` to stop one, and `POST /upload?path=&agent=` to put an upload's
+  bytes onto the node.
 - **OpenSSH and SFTP** on this machine, for an ssh node.
 - **Garage** over S3, with the AWS profile of the settings.
 - **`lsblk`, the mount table and each volume's free space** on this machine.
@@ -587,6 +722,7 @@ token lets no caller in with it.
 | `quota` | `default_bytes` | the quota of a space no quota was set for, 5 GiB where none is set |
 | `node` | `address`, `token` | the node service's base address and its token |
 | `agency` | `address`, `token_file` | agency's control address and the file holding its control token, read for whose each node is; an empty address leaves every machine the administrator's alone (「Owners」) |
+| `receiver` | `address`, `token` | the receiver's base address and its token, which the hosted tool asks for the account a supervisor acts as (「The hosted tool」); where either stands empty no call of the hosted tool reaches a person, and nothing else this service does reads them |
 | `garage` | `config` | Garage's configuration file, `/etc/garage.toml` where none is set |
 | `garage` | `profile` | the AWS profile Garage is reached through, `garage` where none is set |
 | `protect.posix` | `system`, `top`, `home` | a POSIX machine's protected folders, folders whose own entries are protected, and folders under the login's home |

@@ -72,14 +72,14 @@ is the receiver's, which carries it in its own repository.
 | Old item | Here |
 |---|---|
 | `control/mod.rs`: `Route`, `Call`, `Refused`, `Standing`, `answer`, the `moved!` registration and `whole` | this repository's own HTTP plumbing: a route registers itself beside its answer, a refusal carries an English message and a code, and the settings stand in for `Standing` |
-| `control/nodes.rs`: `ThisMachine` | not carried: bmo-node's node view says which node is this machine (`thisMachine`) |
+| `control/nodes.rs`: `ThisMachine` | not carried: bmo-node's node list says which node is this machine (`thisMachine`) |
 
 ### Crates of other units: 2
 
 | Old crate | Items used | Here |
 |---|---|---|
 | `node-check` | `rows` (`NodeRow`, `Target`, `Hub`, `SshTarget`), `ssh` (`SshRun`, `login_args`, `read_run`), `hub` (`hub_token`), `Machine`, `NodeState` | not carried: the node's connection and its SSH login are read from bmo-node's routes; a hub's token is read from the token file the node's connection names; the OpenSSH failure is told by the last line it wrote |
-| `bmo-policy` | `file_writes`, `ssh`, `web.public_address` | `file_writes` becomes this repository's settings (below); `ssh` is bmo-node's, read through its login route; `web.public_address` becomes the share address of this repository's settings |
+| `bmo-policy` | `file_writes`, `ssh`, `web.public_address` | `file_writes` becomes this repository's settings (below); `ssh` is bmo-node's, read from the node's connection it answers; `web.public_address` becomes the share address of this repository's settings |
 
 ### Policy files: 3
 
@@ -89,7 +89,7 @@ crate alone, so the file-write rules are this unit's own.
 | Old file | Readers | Here |
 |---|---|---|
 | `policy/bmo-policy/policy/file-writes.toml` with `src/file_writes.rs` | this unit alone | the protected locations of this repository's settings |
-| `policy/bmo-policy/policy/ssh.toml` | bmo-node, which owns it | not carried; read through bmo-node's login route |
+| `policy/bmo-policy/policy/ssh.toml` | bmo-node, which owns it | not carried; the login is read from the node's connection bmo-node answers |
 | `policy/bmo-policy/policy/web.toml` (`public_address`) | many | not carried; the share address is a setting here |
 
 ### The share table: 2 files

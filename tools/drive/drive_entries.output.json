@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EntryPage",
+  "description": "A page of entries, and how many the whole asking holds.",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Entry"
+      }
+    },
+    "more": {
+      "type": "boolean"
+    },
+    "totalCount": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "items",
+    "more",
+    "totalCount"
+  ],
+  "$defs": {
+    "Entry": {
+      "description": "One entry of a place.",
+      "type": "object",
+      "properties": {
+        "byteCount": {
+          "description": "A file's length in bytes; null for anything else.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "changedAt": {
+          "description": "When it last changed, in epoch milliseconds, or null where the place keeps no time.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "kind": {
+          "$ref": "#/$defs/EntryKind"
+        },
+        "linkTarget": {
+          "description": "For a symbolic link or a junction, its target as the link writes it; null for anything else.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The path's last name, empty at a place's top.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Its names from the place's top, joined by `/`.",
+          "type": "string"
+        },
+        "placeName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "placeName",
+        "path",
+        "name",
+        "kind"
+      ]
+    },
+    "EntryKind": {
+      "description": "What an entry is.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "folder",
+            "file"
+          ]
+        },
+        {
+          "description": "A device, a socket, a pipe, or a link that leads nowhere.",
+          "type": "string",
+          "const": "other"
+        }
+      ]
+    }
+  }
+}

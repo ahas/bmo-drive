@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "drive_entries input",
+  "description": "`drive_entries`: one folder's entries, paged by how many were read.",
+  "type": "object",
+  "properties": {
+    "after": {
+      "description": "How many entries of that order were already read: the entries after them.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "default": null,
+      "minimum": 0
+    },
+    "folders": {
+      "description": "The folders alone.",
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": null
+    },
+    "fresh": {
+      "description": "The folder read again rather than from what was kept.",
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": null
+    },
+    "limit": {
+      "description": "1 to 1000; 200 where none is given.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "default": null,
+      "minimum": 0
+    },
+    "order": {
+      "description": "`asc` where none is asked, else `desc`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SortOrder"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "path": {
+      "description": "The folder, from the place's top, its names joined by `/`. The place's top where it is left out; under a\nshared folder, the shared folder itself.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "placeName": {
+      "description": "The place to read, as `drive_places` names it: a place of the person's own, or `shared:<id>` for a folder\nshared with them.",
+      "type": "string"
+    },
+    "sort": {
+      "description": "`name` where none is asked, else `byteCount` or `changedAt`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EntrySort"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "placeName"
+  ],
+  "$defs": {
+    "EntrySort": {
+      "description": "The column a folder is ordered by.",
+      "type": "string",
+      "enum": [
+        "name",
+        "byteCount",
+        "changedAt"
+      ]
+    },
+    "SortOrder": {
+      "description": "Which way an order runs.",
+      "type": "string",
+      "enum": [
+        "asc",
+        "desc"
+      ]
+    }
+  }
+}

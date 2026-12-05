@@ -43,6 +43,10 @@ path = "{{data_root}}/drive/drive.db"
 address = "http://127.0.0.1:{{port.agency.control}}"
 token_file = "{{data_root}}/env/drive-agency.token"
 
+[receiver]
+address = "http://127.0.0.1:{{port.receiver.server}}"
+token = "{{token.receiver.service}}"
+
 [share]
 address = "{{input.web.public-address}}files/share"
 

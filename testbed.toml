@@ -14,6 +14,10 @@ languages = ["cargo", "bun"]
 # The console bundle is a project of its own, its manifest and lockfile outside any package workspace.
 paths = ["client"]
 
+# The tool the service places on the tool host.
+[tools]
+dir = "tools"
+
 [check]
 # The sweeps that read the tree before anything runs.
 quick = ["korean", "layout", "dependencies", "cargo-profile", "shared-versions", "personal-data"]
@@ -22,7 +26,7 @@ personal_data_allowed = ["dev@ahas.io"]
 # The debt of Korean left in a code file; a file it does not name is allowed none.
 korean_ledger = "korean-ledger.json"
 # The base library the service crate takes by a path beside this checkout.
-base_libraries = ["bmo-app-service", "bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"]
+base_libraries = ["bmo-app-service", "bmo-app-transport", "bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"]
 
 # The repository whose root holds the shared versions the manifests and the lock hold to.
 [check.shared_versions]
@@ -53,14 +57,26 @@ id = "console-bundle"
 dir = "client"
 command = "bun install --frozen-lockfile && bun run bundle && release=\"$(git rev-parse --show-toplevel)/../deploy-releases/$(git rev-parse HEAD | cut -c1-12)/client\" && mkdir -p \"$release\" && rm -rf \"$release/dist\" && cp -r dist \"$release/\""
 
-# The app the console screen is, published on the delegation chain once the service
-# answers ready, from the declaration the release carries.
+# The tool placed in its folder's .placed/, the folder the tool host reads: the executable
+# the release's bin/ holds, its manifest, its manual and the schemas beside it.
 [[deploy.step]]
-id = "publish-app"
+id = "place-drive-tool"
+phase = "before-flip"
+command = '''
+set -eu
+rm -rf tools/drive/.placed
+mkdir -p tools/drive/.placed
+cp bin/bmo-drive tools/drive/tool.toml tools/drive/manual.md tools/drive/*.json tools/drive/.placed/
+'''
+
+# The placed tool registered with the tool host under this service's name, carrying the
+# capability its entries ask for.
+[[deploy.step]]
+id = "register-drive-tool"
 phase = "after-health"
 command = '''
 set -eu
-bmo pocket app deploy/app.toml
+bmo pocket put tools/drive/.placed --placed --service bmo-drive --allow room.tools
 '''
 
 # This service's standing line in every agent's brain, declared once the service is up (the brain's
@@ -75,7 +91,25 @@ brain="$HOME/.local/share/bmo-brain/deploy/bin/bmo-brain"
 "$brain" holder declare deploy/brain-holder.toml
 '''
 
+# This service as a built-in extension of the store, declared once the service is up (the tool
+# host's docs/catalogue.md, 「Built-in extensions」), so the store lists it and a person switches it
+# off rather than uninstalling it. A machine with no tool host, and a tool host older than the
+# `extension` noun, pass without declaring, so a deploy brought up before the host never rolls back.
+[[deploy.step]]
+id = "extension-declare"
+phase = "after-health"
+command = '''
+set -eu
+pocket="$HOME/.local/share/bmo-pocket/deploy/bin/bmo-pocket"
+[ -x "$pocket" ] || exit 0
+if ! "$pocket" extension --help >/dev/null 2>&1; then
+  echo "extension-declare: the live tool host carries no 'extension' noun; the built-in is left undeclared until a newer tool host stands and this service deploys again"
+  exit 0
+fi
+"$pocket" extension declare bmo-extension.toml --service bmo-drive
+'''
+
 # The release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md): the binaries
 # and what the release keeps beside them.
 [artifact]
-keep = ["client/dist", "settings.toml", "skills"]
+keep = ["client/dist", "settings.toml", "skills", "plugin"]

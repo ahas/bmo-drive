@@ -35,14 +35,15 @@ fn scratch(name: &str) -> PathBuf {
 /// The node list as the node service answers it: this machine's entry, one person's PC and one shared card.
 async fn stand_nodes() -> String {
   let app = Router::new().route(
-    "/nodes/view",
+    "/nodes",
     get(|| async {
       Json(json!({
-        "nodes": [
-          { "name": "here", "label": "Here", "kind": "ssh", "thisMachine": true },
-          { "name": "pc-7", "label": "PC 7", "kind": "jake", "thisMachine": false },
-          { "name": "cards", "label": "Cards", "kind": "ssh", "thisMachine": false }
-        ]
+        "items": [
+          { "name": "here", "label": "Here", "kind": "ssh", "ownership": "shared", "state": "connected", "thisMachine": true },
+          { "name": "pc-7", "label": "PC 7", "kind": "hub", "ownership": "personal", "state": "connected", "thisMachine": false },
+          { "name": "cards", "label": "Cards", "kind": "ssh", "ownership": "shared", "state": "connected", "thisMachine": false }
+        ],
+        "more": false
       }))
     }),
   );

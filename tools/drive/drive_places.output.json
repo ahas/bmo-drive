@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PlacesOut",
+  "description": "What `drive_places` answers beside its lines: the places the person reaches, and what other people share\nwith them, each read as a place of its own under the name its entries carry.",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Place"
+      }
+    },
+    "more": {
+      "type": "boolean"
+    },
+    "shared": {
+      "description": "What is shared with the person, the newest first, on the first page of their own places alone. Each is\nread as the place `shared:<id>`.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Shared"
+      }
+    }
+  },
+  "required": [
+    "items",
+    "more",
+    "shared"
+  ],
+  "$defs": {
+    "Place": {
+      "description": "One root files are walked under.",
+      "type": "object",
+      "properties": {
+        "driveKey": {
+          "description": "The drive it stands on, where it stands on a listed one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "freeBytes": {
+          "description": "The bytes free on a volume of this machine, or left in the drive; null for Garage and a node's volume.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "kind": {
+          "$ref": "#/$defs/PlaceKind"
+        },
+        "label": {
+          "description": "What a person reads it as.",
+          "type": "string"
+        },
+        "mount": {
+          "description": "Where it is mounted, null for Garage.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Its key: `drive`, `volume:<mount>`, `garage` or `node:<nodeName>:<mount>`.",
+          "type": "string"
+        },
+        "nodeName": {
+          "description": "The node it stands on, null for this machine.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why it cannot be opened, an English sentence; null where it opens.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reasonCode": {
+          "description": "The code of that reason, null where it opens.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "label"
+      ]
+    },
+    "PlaceKind": {
+      "description": "What kind of root a place is.",
+      "oneOf": [
+        {
+          "description": "The asking owner's BMO drive.",
+          "type": "string",
+          "const": "drive"
+        },
+        {
+          "description": "A volume of this machine.",
+          "type": "string",
+          "const": "volume"
+        },
+        {
+          "description": "Garage, the object storage this machine runs.",
+          "type": "string",
+          "const": "store"
+        },
+        {
+          "description": "A volume of a node.",
+          "type": "string",
+          "const": "node"
+        }
+      ]
+    },
+    "ShareKind": {
+      "description": "What a share link hands out.",
+      "type": "string",
+      "enum": [
+        "file",
+        "folder"
+      ]
+    },
+    "SharePermission": {
+      "description": "What a member share lets its member do (`docs/files.md`, 「What a member share is」): the service keeps and\nserves `read` alone, and refuses `edit`.",
+      "type": "string",
+      "enum": [
+        "read",
+        "edit"
+      ]
+    },
+    "Shared": {
+      "description": "One entry shared with the asking owner, as its member is told of it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The member share's number, which its readings name.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "kind": {
+          "$ref": "#/$defs/ShareKind"
+        },
+        "name": {
+          "description": "The name its entry is handed out under.",
+          "type": "string"
+        },
+        "ownerKey": {
+          "description": "The owner key it is shared by.",
+          "type": "string"
+        },
+        "permission": {
+          "$ref": "#/$defs/SharePermission"
+        },
+        "sharedAt": {
+          "description": "When it was shared, in epoch milliseconds.",
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "id",
+        "ownerKey",
+        "name",
+        "kind",
+        "permission",
+        "sharedAt"
+      ]
+    }
+  }
+}

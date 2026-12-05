@@ -1,0 +1,18 @@
+# What Files is in the store: a built-in extension this service declares of itself at every deployment
+# (bmo-pocket's docs/catalogue.md, 「Built-in extensions」). A person switches it off rather than uninstalling
+# it, and its contributions name what it contributes rather than files, since nothing of a built-in travels
+# in a bundle.
+
+name = "drive"
+display_name = "Files"
+publisher = "bmo"
+description = "Browses, reads, changes and shares the files on the machines a person reaches and in their own drive."
+icon_name = "i-material-symbols-folder-open-outline"
+categories = ["app"]
+repository = "https://github.com/ahas/bmo-drive"
+
+[contributes]
+apps = ["drive"]
+tools = ["drive"]
+skills = ["bmo-drive"]
+memory_packs = ["drive.when"]

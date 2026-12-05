@@ -17,23 +17,25 @@ These hold every bmo repository, and every change here (archive document #301, i
 
 ## The documents come first
 
-- `docs/` is the canonical statement of what the service does; the code is one realisation of it.
-  Before changing code, read the document covering that area: `docs/files.md` for the file viewer and
-  its share links, `docs/api.md` for the routes, the command, the harness plugin, the calls and the
-  settings, with `docs/openapi.json` generated from the code beside it.
-- A change that would make a document wrong or incomplete repairs the document first, stating what is
-  true now, and the code is written to match.
+- **A document is optional.** Where one is written, it states concise structural facts and goals only, as
+  "feature A works through B"; an existing one that says far more may be cut down to that.
 - A document states what is true now: no change history, no rationale told through an earlier design,
   no pasted source, signature or config fragment, and no file-and-line pins.
 
 ## Boundaries
 
 - **Every other unit is reached through its API,** never through its code, its tables or its files.
-  The routes this service serves and every call it makes to another unit are listed in `docs/api.md`.
+  The routes this service serves and every call it makes to another unit are listed in `docs/api.md`. Of those
+  calls the hosted tool makes one alone, and only to decide whose account a call acts for: the receiver, asked
+  for the session's own holder (`docs/api.md`, 「The hosted tool」). The service itself calls the node service,
+  and agency for one owner's reach alone (`docs/api.md`, 「The agency service」).
 - **A client of another service is one module named for that service** under `src/clients/`, holding
   only the calls this repository makes, so it can be swapped for that service's own client.
 - **Dependencies:** crates from the registry pinned in `Cargo.toml`, and among other repositories only
-  the base libraries `bmo-chat`, `bmo-chat-client`, `bmo-console-face` and `bmo-ui`.
+  the base libraries `bmo-app-transport`, `bmo-chat`, `bmo-chat-client`, `bmo-console-face` and
+  `bmo-ui`. Another unit is reached over HTTP on the road the transport gives it: the machine's socket
+  beside its port where one answers there, and its address everywhere else, which is how a node's jake hub
+  reached on another machine keeps travelling that address.
 - **The plumbing knows no route.** A route registers itself beside its own answer; adding one changes no
   file but its own.
 - **No lookup table standing in for polymorphism.** A value that differs per place or per kind of

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "drive_share input",
+  "description": "`drive_share`: a link that hands one entry to whoever holds the address.",
+  "type": "object",
+  "properties": {
+    "actorName": {
+      "description": "Who the link records its maker as, where this person names someone.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "expiresAt": {
+      "description": "When the link stops opening, in epoch milliseconds; left out or null for a link with no end. A time\nalready passed is refused.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "default": null
+    },
+    "path": {
+      "description": "The entry to hand out, from the place's top: a file, or a folder downloading as its zip.",
+      "type": "string"
+    },
+    "placeName": {
+      "description": "The place the entry stands in, as `drive_places` names it.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "placeName",
+    "path"
+  ]
+}
