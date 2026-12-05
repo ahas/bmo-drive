@@ -660,8 +660,8 @@ Each to the node service's address with its token as a bearer, as bmo-node's `do
   is not 22, and `user@host` last. A node whose connection carries none has no road, and its drives are
   unreadable.
 - **An SFTP put** onto a Windows node takes those options as `sshArgs` hands them, up to the port and the
-  address, which it gives in SFTP's own form. bmo-node serves no SFTP form of the login; the documented
-  order of `sshArgs` is what this rests on.
+  address, which it gives in SFTP's own form. The connection's `sshOptions` carry the options alone and not
+  the key, so the put rests on the documented order of `sshArgs`.
 - **A refusal is a non-2xx answer of `code` and `error`.** Where the list is refused the whole reading
   fails; where one node's connection is refused that node alone is unreadable, and the rest stand.
 - **A node service that does not answer** leaves this machine's places as they are, and a node asked for

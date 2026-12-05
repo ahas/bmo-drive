@@ -382,4 +382,17 @@ async fn where_no_agency_is_named_machines_stand_as_the_administrators() {
   );
   administrator.machine(&MachineQuery::default()).await.expect("the machine is read");
   assert_eq!(status(owner.machine(&MachineQuery::default()).await.unwrap_err()).0, 403);
+
+  let listed =
+    |page: bmo_drive::wire::NodePage| page.items.into_iter().map(|one| one.name).collect::<Vec<_>>();
+
+  assert_eq!(
+    listed(administrator.nodes(&NodesQuery::default()).await.expect("the nodes are listed")),
+    ["pc-7", "cards"],
+    "every node of the list stands with the administrator, this machine's entry left to this machine"
+  );
+  assert!(
+    listed(owner.nodes(&NodesQuery::default()).await.expect("the list is answered")).is_empty(),
+    "another owner reaches no node"
+  );
 }

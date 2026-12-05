@@ -17,16 +17,28 @@ const KEPT_MOST: usize = 64;
 /// One reading of whose machines an owner reaches.
 #[derive(Debug)]
 pub struct Reach {
-  /// The names of the nodes the owner reaches.
-  nodes: BTreeSet<String>,
+  /// The nodes the owner reaches.
+  nodes: Nodes,
   /// Whether this machine's volumes and Garage are the owner's to walk.
   this_machine: bool,
+}
+
+/// Which nodes an owner reaches.
+#[derive(Debug)]
+enum Nodes {
+  /// Those agency's read names.
+  Named(BTreeSet<String>),
+  /// Every node of the list: the administrator's where no record can be read.
+  Every,
 }
 
 impl Reach {
   /// Whether `name` stands among the nodes the owner reaches.
   pub fn holds(&self, name: &str) -> bool {
-    self.nodes.contains(name)
+    match &self.nodes {
+      Nodes::Named(names) => names.contains(name),
+      Nodes::Every => true,
+    }
   }
 
   /// Nothing where the owner reaches the node `name`; to any other its places are refused 403, saying whose
@@ -122,15 +134,16 @@ async fn resolve(owner: &Owner, standing: &Standing) -> Result<Arc<Reach>, Refus
   };
 
   Ok(Arc::new(Reach {
-    nodes: reached,
+    nodes: Nodes::Named(reached),
     this_machine,
   }))
 }
 
-/// The reach of a deployment that keeps no node records to read: every machine the administrator's.
+/// The reach of a deployment that keeps no node records to read: every machine the administrator's, this
+/// machine and each node alike, and none another owner's.
 fn unrecorded(owner: &Owner) -> Arc<Reach> {
   Arc::new(Reach {
-    nodes: BTreeSet::new(),
+    nodes: if owner.administrator { Nodes::Every } else { Nodes::Named(BTreeSet::new()) },
     this_machine: owner.administrator,
   })
 }
