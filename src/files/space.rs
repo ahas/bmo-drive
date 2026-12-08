@@ -131,14 +131,14 @@ pub fn space_object(key: &str) -> String {
 /// service answers, and the relation lets whoever governs the key govern its quota. One the account service does
 /// not take is tried again on the key's next call.
 async fn own_space(standing: &Standing, key: &str) {
-  let fresh = standing
-    .owned
-    .lock()
-    .unwrap_or_else(|poisoned| poisoned.into_inner())
-    .insert(key.to_owned());
+  let owned = || standing.owned.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
 
-  if fresh && !access::own(&standing.web, key, space_object(key)).await {
-    standing.owned.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(key);
+  if owned().contains(key) {
+    return;
+  }
+
+  if access::own(&standing.web, key, space_object(key)).await {
+    owned().insert(key.to_owned());
   }
 }
 
