@@ -7,21 +7,28 @@
 
 use std::path::Path;
 use std::process::Command;
+use std::sync::Once;
 
 use serde_json::{Value, json};
+
+/// The bundle's packages, installed once for every test here.
+static INSTALL: Once = Once::new();
 
 /// What a script of checks prints, run with Bun in the bundle's project.
 fn run_checks(checks: &str) -> Value {
   let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("client");
 
-  if !project.join("node_modules").exists() {
-    let installed = Command::new("bun")
-      .args(["install", "--frozen-lockfile"])
-      .current_dir(&project)
-      .status()
-      .expect("bun runs");
-    assert!(installed.success(), "the bundle's packages are installed");
-  }
+  // The tests run side by side; two installs into one node_modules break each other, so one installs.
+  INSTALL.call_once(|| {
+    if !project.join("node_modules").exists() {
+      let installed = Command::new("bun")
+        .args(["install", "--frozen-lockfile"])
+        .current_dir(&project)
+        .status()
+        .expect("bun runs");
+      assert!(installed.success(), "the bundle's packages are installed");
+    }
+  });
 
   let done = Command::new("bun")
     .args(["--eval", checks])
