@@ -145,7 +145,7 @@ fn forbidden(what: &str) -> Response {
     json!({
       "code": "forbidden",
       "error": format!("{what} are reached only by the machine's own people"),
-      "whoMay": "an account agency's reach read names on the node",
+      "whoMay": "whoever holds editor on agency/node:pc in the account service's relations",
       "next": "Ask the node's owner to share what you need, or work in your own BMO drive, the place drive.",
     }),
   )
@@ -219,7 +219,7 @@ async fn places_and_files(State((asked, paths)): State<(Shared, Paths)>, request
     .map(|bytes| bytes.to_vec())
     .unwrap_or_default();
 
-  // The first person alone reaches this machine's node where the machine is open, as agency answers it.
+  // The first person alone reaches this machine's node where the machine is open, as the relations answer it.
   let here = owner == FIRST && matches!(paths, Paths::Open);
 
   if method == "GET" && path == "/owner" {
@@ -810,7 +810,7 @@ async fn the_places_are_read_as_the_person_holds_them() {
   let why = refusal_text(&answer(&call(&root, "drive_places", "u61", json!({ "nodeName": "pc" }))).await);
 
   assert!(why.contains("the drive service answered 403 forbidden"), "{why}");
-  assert!(why.contains("agency's reach read names on the node"), "who may is said: {why}");
+  assert!(why.contains("holds editor on agency/node:pc"), "who may is said: {why}");
   assert!(why.contains("Next: Ask the node's owner"), "what next is said: {why}");
 }
 

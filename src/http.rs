@@ -19,7 +19,6 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::clients::agency::Agency;
 use crate::clients::node::Node;
 use crate::clients::web::Web;
 use crate::console;
@@ -239,9 +238,7 @@ pub struct Standing {
   pub store: Store,
   /// The node service, at the address the settings name.
   pub node: Node,
-  /// Agency's control port, read for the nodes each owner reaches.
-  pub agency: Agency,
-  /// The account service, asked who holds a relation on what this service keeps.
+  /// The account service, asked who holds a relation on what this service keeps and on the machines it walks.
   pub web: Web,
   /// The keys whose space ownership the account service has been told in this service's life.
   pub owned: Arc<Mutex<HashSet<String>>>,
@@ -255,7 +252,6 @@ pub struct Standing {
 impl Standing {
   pub fn new(settings: Settings, store: Store) -> Self {
     let node = Node::new(&settings.node.address, &settings.node.token);
-    let agency = Agency::new(&settings.agency.address, settings.agency.token_file.clone());
     let web = Web::new(&settings.accounts.address, &settings.accounts.token);
     let events = Events::new(store.clone());
     let face = console::face_of(&settings);
@@ -264,7 +260,6 @@ impl Standing {
       settings: Arc::new(settings),
       store,
       node,
-      agency,
       web,
       owned: Arc::default(),
       events,

@@ -1,19 +1,28 @@
-//! Who reaches which machine (`docs/api.md`, 「Owners」): agency's reach read names the nodes an owner holds, as
-//! the account service's relations decide them, and this machine stands among them by its own entry of the node
-//! list. Where nothing can be read, no machine is reached. One owner's answer is kept a short while, so one
-//! folder walked over many pages asks agency once.
+//! Who reaches which machine (`docs/api.md`, 「Owners」): the account service's relations, one check for each node
+//! of the node list, `editor` on the node's object, and this machine stands among them by its own entry of the
+//! list. Where the relations cannot be asked, or the list cannot be read, no machine is reached. One owner's
+//! answer is kept a short while, so one folder walked over many pages asks once.
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::clients::agency::ReachError;
+use crate::access;
 use crate::http::{Refused, Standing};
 use crate::owner::Owner;
 
 // How long one owner's reach stands for the calls after the one that read it, and how many owners are kept.
 const KEPT_FOR: Duration = Duration::from_secs(15);
 const KEPT_MOST: usize = 64;
+
+/// The relation reaching a machine asks on its node: walking its places and changing them.
+const REACHING: &str = access::EDITOR;
+
+/// The relation object of the node `name`, as the account service names a node (its `docs/accounts.md`,
+/// 「Relations」): its owners and the units holding it are written there by whoever keeps the node's records.
+pub fn node_object(name: &str) -> String {
+  format!("agency/node:{name}")
+}
 
 /// One reading of whose machines an owner reaches.
 #[derive(Debug)]
@@ -30,8 +39,8 @@ impl Reach {
     self.nodes.contains(name)
   }
 
-  /// Nothing where the owner reaches the node `name`; to any other its places are refused 403, saying whose
-  /// they are and what the caller may do instead.
+  /// Nothing where the owner reaches the node `name`; to any other its places are refused 403, saying who
+  /// reaches them and what the caller may do instead.
   pub fn node(&self, name: &str) -> Result<(), Refused> {
     if self.holds(name) {
       return Ok(());
@@ -39,7 +48,10 @@ impl Reach {
 
     Err(
       Refused::forbidden(format!("the places of node {name} are reached only by the node's own people"))
-        .who_may("an account agency's reach read names on the node")
+        .who_may(format!(
+          "whoever holds {REACHING} on {} in the account service's relations",
+          node_object(name)
+        ))
         .next(
           "Ask the node's owner to share what you need, or work in your own BMO drive, the place drive.",
         ),
@@ -54,7 +66,9 @@ impl Reach {
 
     Err(
       Refused::forbidden("this machine's places are reached only by the machine's own people")
-        .who_may("an account agency's reach read names on this machine's node")
+        .who_may(format!(
+          "whoever holds {REACHING} on this machine's node in the account service's relations"
+        ))
         .next("Ask this machine's owner to share what you need, or work in your own BMO drive, the place drive."),
     )
   }
@@ -69,12 +83,13 @@ struct Kept {
 
 static KEPT: LazyLock<Mutex<Vec<Kept>>> = LazyLock::new(Mutex::default);
 
-/// The machines `owner` reaches: agency's read of the nodes it holds, kept a short while for the calls after.
-/// Where the settings name no agency, no record is read and no machine is reached.
+/// The machines `owner` reaches: the relations asked for every node of the list, kept a short while for the calls
+/// after.
 pub async fn of(owner: &Owner, standing: &Standing) -> Result<Arc<Reach>, Refused> {
-  // The reading belongs to the agency it was read from as much as to the owner, so one kept answer is never
-  // handed to a service started against another address.
-  let key = format!("{}|{}", standing.settings.agency.address, owner.key);
+  // The reading belongs to the services it was read from as much as to the owner, so one kept answer is never
+  // handed to a service started against other addresses.
+  let settings = &standing.settings;
+  let key = format!("{}|{}|{}", settings.accounts.address, settings.node.address, owner.key);
 
   if let Some(kept) = kept(&key) {
     return Ok(kept);
@@ -87,47 +102,24 @@ pub async fn of(owner: &Owner, standing: &Standing) -> Result<Arc<Reach>, Refuse
   Ok(reach)
 }
 
-/// The reach read now: agency's node names, and this machine judged by its entry of the node list.
+/// The reach read now: every node of the list asked in one batch, and this machine judged by the entry the list
+/// names as itself. A key naming no account holds no relation and reaches no machine.
 async fn resolve(owner: &Owner, standing: &Standing) -> Result<Arc<Reach>, Refused> {
-  // Where no agency is named, or it answers no reach read at all, no record can be had and no machine is reached.
-  if !standing.agency.asked() {
-    return Ok(unreached());
-  }
-
-  let read = match standing.agency.reached(&owner.key).await {
-    Ok(names) => names,
-    // An owner key agency will not read as an account reaches no machine; its own space is its own regardless.
-    Err(ReachError::NoAccount) => Vec::new(),
-    Err(ReachError::NoRoute) => return Ok(unreached()),
-    Err(why) => {
-      return Err(Refused::upstream(format!("who reaches the machines could not be read: {why}")));
-    }
-  };
-
-  let reached: BTreeSet<String> = read.into_iter().collect();
-
-  // This machine is a node of the list like any other, by the entry the list names as itself; where the list
-  // holds no such entry or cannot be read, this machine is reached by nobody.
-  let this_machine = match standing.node.nodes().await {
-    Ok(views) => views
-      .into_iter()
-      .find(|view| view.this_machine)
-      .is_some_and(|entry| reached.contains(&entry.name)),
-    Err(_) => false,
-  };
+  let listed = standing
+    .node
+    .nodes()
+    .await
+    .map_err(|why| Refused::upstream(format!("the node list could not be read: {why}")))?;
+  let asked: Vec<(&'static str, String)> =
+    listed.iter().map(|view| (REACHING, node_object(&view.name))).collect();
+  let held = access::holds_each(standing, owner, &asked).await?;
+  let reached: Vec<_> =
+    listed.into_iter().zip(held).filter(|(_, held)| *held).map(|(view, _)| view).collect();
 
   Ok(Arc::new(Reach {
-    nodes: reached,
-    this_machine,
+    this_machine: reached.iter().any(|view| view.this_machine),
+    nodes: reached.into_iter().map(|view| view.name).collect(),
   }))
-}
-
-/// The reach of a deployment that keeps no node records to read: no machine at all.
-fn unreached() -> Arc<Reach> {
-  Arc::new(Reach {
-    nodes: BTreeSet::new(),
-    this_machine: false,
-  })
 }
 
 fn kept(key: &str) -> Option<Arc<Reach>> {

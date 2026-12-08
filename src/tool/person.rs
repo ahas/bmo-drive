@@ -2,7 +2,7 @@
 //! 「The hosted tool」). One road, taken before any entry touches a place: the session record's holder, never
 //! an argument, asked of the receiver, which answers the holder's own owner account, whose words the turn it is
 //! answering holds and the folders of its own ground; whether that account reaches this machine's node is the
-//! drive service's own `GET /owner`, which asks agency. Nothing of a person is reached on a turn that is not their
+//! drive service's own `GET /owner`, which asks the account service's relations. Nothing of a person is reached on a turn that is not their
 //! own, and no supervisor's absence of an account falls back to another account.
 
 use bmo_app_transport::Ground;

@@ -72,8 +72,8 @@ struct ReadOut {
 #[schemars(title = "drive_places input")]
 struct PlacesAsk {
   /// A node of the node list, whose volumes are listed instead of this machine's places. A machine's places
-  /// stand open to the people agency's reach read names on it, as the account service's relations decide; any
-  /// other machine is refused naming whose it is, and this person's own drive is the place `drive`.
+  /// stand open to the people the account service's relations give the node; any other machine is refused
+  /// naming who may reach it, and this person's own drive is the place `drive`.
   #[serde(default)]
   node_name: Option<String>,
   /// How many places were already read: the places after them.

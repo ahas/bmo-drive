@@ -341,7 +341,7 @@ impl Route for OwnerRead {
 
 crate::route!(OwnerRead);
 
-/// Where the BMO drive stands and how it is kept, as the settings state it; for whoever governs the service.
+/// Where the BMO drive stands and how it is kept, as the settings state it; for whoever views the service.
 pub struct StorageRead;
 
 impl Route for StorageRead {
@@ -351,7 +351,7 @@ impl Route for StorageRead {
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let standing = call.standing();
 
-    access::require(standing, &call.owner()?, access::ADMIN, access::SERVICE.to_owned(), "the storage")
+    access::require(standing, &call.owner()?, access::VIEWER, access::SERVICE.to_owned(), "the storage")
       .await?;
 
     let settings = &standing.settings;
@@ -380,7 +380,7 @@ impl Route for StorageRead {
 crate::route!(StorageRead);
 
 /// The owner a quota route's path names, asked by an owner holding `relation` on that owner's space: `viewer` to
-/// read it, which its own owner holds, and `admin` to set it, which only whoever governs that owner holds.
+/// read it, which its own owner holds, and `admin` to set it, which its owner does not hold for being one.
 async fn quota_owner(call: &mut Call, relation: &'static str) -> Result<Owner, Refused> {
   let asking = call.owner()?;
   let key = call.path_param("ownerKey").await?;

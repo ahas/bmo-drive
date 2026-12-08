@@ -25,7 +25,7 @@
       "minimum": 0
     },
     "nodeName": {
-      "description": "A node of the node list, whose volumes are listed instead of this machine's places. A machine's places\nstand open to the people agency's reach read names on it, as the account service's relations decide; any\nother machine is refused naming whose it is, and this person's own drive is the place `drive`.",
+      "description": "A node of the node list, whose volumes are listed instead of this machine's places. A machine's places\nstand open to the people the account service's relations give the node; any other machine is refused\nnaming who may reach it, and this person's own drive is the place `drive`.",
       "type": [
         "string",
         "null"

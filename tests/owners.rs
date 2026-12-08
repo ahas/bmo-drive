@@ -1,10 +1,9 @@
 //! The two branches and the owners (docs/files.md, 「Owners and the two branches」, 「The BMO drive」,
 //! 「Share links」): each owner's drive its own alone, the quota judged before bytes arrive and governed through the
-//! account service's relations, this machine whoever agency says reaches its node, and share links that open in
-//! both branches. The service runs in this process on a
+//! account service's relations, this machine whoever the relations say reaches its node, and share links that open
+//! in both branches. The service runs in this process on a
 //! loopback port and is asked through its own client.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use bmo_drive::client::{ClientFailure, DriveClient};
@@ -16,12 +15,12 @@ use bmo_drive::wire::{
   ShareRequest, SharesQuery, WriteQuery,
 };
 
-use crate::standins::{
-  Held, accounts_settings, agency_settings, stand_agency, stand_nodes, stand_relations,
-};
+use crate::standins::{Held, Tuple, accounts_settings, stand_nodes, stand_relations};
 
 pub(crate) const TOKEN: &str = "drive-token";
-const ADMINISTRATOR: &str = "1";
+/// The account the tests' relations grant the service's storage, this machine's node and the governing of two
+/// spaces; it holds nothing for being this key.
+const KEEPER: &str = "1";
 const DEFAULT_QUOTA: u64 = 5 * 1024 * 1024 * 1024;
 
 /// A folder of its own for one test, on the disk the build stands on.
@@ -33,19 +32,21 @@ fn scratch(name: &str) -> PathBuf {
   folder
 }
 
-/// The service, its store and its spaces under `folder`, answering on a loopback port; its address. The
-/// account service stood in holds `administrator` (an account id) as the platform's administrator, and agency
-/// stood in gives that account alone this machine's node.
-pub(crate) async fn served(folder: &Path, administrator: &str) -> String {
-  served_holding(folder, administrator).await.0
+/// The relation that gives `account` (an account id) this machine's node.
+pub(crate) fn reaching_here(account: &str) -> Tuple {
+  Tuple::of(&format!("user:{account}"), "editor", "agency/node:here")
 }
 
-/// The same, with what the account service stood in holds.
-pub(crate) async fn served_holding(folder: &Path, administrator: &str) -> (String, Held) {
-  let (relations, held) = stand_relations(&[&format!("user:{administrator}")]).await;
+/// The service, its store and its spaces under `folder`, answering on a loopback port; its address. The account
+/// service stood in holds the one relation giving `holder` (an account id) this machine's node.
+pub(crate) async fn served(folder: &Path, holder: &str) -> String {
+  served_holding(folder, &[reaching_here(holder)]).await.0
+}
+
+/// The same, the account service stood in holding `written` alone; with what it holds.
+pub(crate) async fn served_holding(folder: &Path, written: &[Tuple]) -> (String, Held) {
+  let (relations, held) = stand_relations(written).await;
   let accounts = accounts_settings(folder, &relations);
-  let agency = stand_agency(HashMap::from([(administrator.to_owned(), vec!["here".to_owned()])])).await;
-  let agency = agency_settings(folder, &agency);
   let node = stand_nodes().await;
   let settings = format!(
     r#"
@@ -60,7 +61,6 @@ path = "{store}"
 address = "{node}"
 
 {accounts}
-{agency}
 [storage]
 kind = "local"
 root = "{root}"
@@ -82,9 +82,22 @@ backup = "A test's storage, kept nowhere."
   (address, held)
 }
 
-/// The same, with the tests' own administrator account.
+/// The same, the keeper granted this machine's node, `viewer` on the service and `admin` on its own space and on
+/// owner 7's, each written as a relation.
 async fn serve(folder: &Path) -> String {
-  served(folder, ADMINISTRATOR).await
+  let keeper = format!("user:{KEEPER}");
+
+  served_holding(
+    folder,
+    &[
+      reaching_here(KEEPER),
+      Tuple::of(&keeper, "viewer", "drive/service:root"),
+      Tuple::of(&keeper, "admin", "drive/space:7"),
+      Tuple::of(&keeper, "admin", &format!("drive/space:{KEEPER}")),
+    ],
+  )
+  .await
+  .0
 }
 
 fn client(address: &str, owner: &str) -> DriveClient {
@@ -154,14 +167,14 @@ async fn each_owner_sees_only_its_own_drive() {
 async fn a_write_past_the_quota_is_refused_before_anything_changes() {
   let folder = scratch("quota");
   let address = serve(&folder).await;
-  let (administrator, owner) = (client(&address, ADMINISTRATOR), client(&address, "7"));
+  let (keeper, owner) = (client(&address, KEEPER), client(&address, "7"));
 
   let fresh = client(&address, "8").owner().await.expect("an owner is read");
   assert!(!fresh.this_machine);
   assert_eq!(fresh.quota_bytes, DEFAULT_QUOTA);
   assert_eq!(fresh.used_bytes, Some(0));
 
-  let set = administrator
+  let set = keeper
     .set_quota(
       "7",
       &QuotaRequest {
@@ -204,28 +217,28 @@ async fn a_write_past_the_quota_is_refused_before_anything_changes() {
     .unwrap_err();
   assert_eq!(status(copied), (413, "quota-exceeded".into()));
 
-  let read = administrator.quota("7").await.expect("the quota is read");
+  let read = keeper.quota("7").await.expect("the quota is read");
   assert_eq!((read.quota_bytes, read.used_bytes), (10, Some(9)));
 
-  let back = administrator
+  let back = keeper
     .set_quota("7", &QuotaRequest { quota_bytes: None })
     .await
     .expect("the quota returns to the default");
   assert_eq!((back.quota_bytes, back.defaulted), (DEFAULT_QUOTA, true));
 
-  // The administrator's own space keeps a quota like every other.
-  let own = administrator.owner().await.expect("the administrator is read");
+  // A space governed by its own owner's written relation keeps a quota like every other.
+  let own = keeper.owner().await.expect("the keeper is read");
   assert!(own.this_machine);
   assert_eq!(own.quota_bytes, DEFAULT_QUOTA);
-  let mine = administrator
+  let mine = keeper
     .set_quota(
-      ADMINISTRATOR,
+      KEEPER,
       &QuotaRequest {
         quota_bytes: Some(DEFAULT_QUOTA * 2),
       },
     )
     .await
-    .expect("the administrator sets its own quota");
+    .expect("the keeper sets its own quota");
   assert_eq!(mine.quota_bytes, DEFAULT_QUOTA * 2);
 
   // An owner views its own quota and sets none, and another owner's quota stays closed to it.
@@ -253,15 +266,12 @@ async fn a_write_past_the_quota_is_refused_before_anything_changes() {
 }
 
 #[tokio::test]
-async fn the_machine_is_whoever_reaches_its_node_and_the_storage_whoever_governs_drive() {
+async fn the_machine_is_whoever_reaches_its_node_and_the_storage_whoever_views_drive() {
   let folder = scratch("machines");
   let address = serve(&folder).await;
-  let (administrator, owner) = (client(&address, ADMINISTRATOR), client(&address, "3"));
+  let (keeper, owner) = (client(&address, KEEPER), client(&address, "3"));
 
-  let places = administrator
-    .places(&PlacesQuery::default())
-    .await
-    .expect("the administrator lists the places");
+  let places = keeper.places(&PlacesQuery::default()).await.expect("the keeper lists the places");
   assert_eq!(places.items[0].kind, PlaceKind::Drive);
   let volume = places
     .items
@@ -269,15 +279,12 @@ async fn the_machine_is_whoever_reaches_its_node_and_the_storage_whoever_governs
     .find(|place| place.kind == PlaceKind::Volume)
     .map(|place| place.name.clone())
     .expect("this machine has a volume");
-  administrator
-    .machine(&MachineQuery::default())
-    .await
-    .expect("the administrator reads this machine");
-  administrator
+  keeper.machine(&MachineQuery::default()).await.expect("the keeper reads this machine");
+  keeper
     .entries(&volume, &EntriesQuery::default())
     .await
-    .expect("the administrator walks a volume");
-  let storage = administrator.storage().await.expect("the administrator reads the storage");
+    .expect("the keeper walks a volume");
+  let storage = keeper.storage().await.expect("the keeper reads the storage");
   assert_eq!(storage.default_quota_bytes, DEFAULT_QUOTA);
   assert!(storage.reason.is_none());
 
@@ -290,7 +297,7 @@ async fn the_machine_is_whoever_reaches_its_node_and_the_storage_whoever_governs
     panic!("a member's read of the machine is refused 403");
   };
   assert_eq!(refusal.code, "forbidden");
-  assert!(refusal.who_may.is_some_and(|who| who.contains("reach read")));
+  assert!(refusal.who_may.is_some_and(|who| who.contains("editor on this machine's node")));
   assert!(refusal.next.is_some());
   assert_eq!(status(owner.entries(&volume, &EntriesQuery::default()).await.unwrap_err()).0, 403);
   assert_eq!(
@@ -314,15 +321,14 @@ async fn the_machine_is_whoever_reaches_its_node_and_the_storage_whoever_governs
   else {
     panic!("a member's read of the storage is refused 403");
   };
-  assert!(refusal.who_may.is_some_and(|who| who.contains("admin on drive/service:root")));
+  assert!(refusal.who_may.is_some_and(|who| who.contains("viewer on drive/service:root")));
 }
 
 #[tokio::test]
 async fn share_links_open_in_both_branches() {
   let folder = scratch("shares");
   let address = serve(&folder).await;
-  let (administrator, owner, other) =
-    (client(&address, ADMINISTRATOR), client(&address, "4"), client(&address, "5"));
+  let (keeper, owner, other) = (client(&address, KEEPER), client(&address, "4"), client(&address, "5"));
   let holder = DriveClient::new(&address, TOKEN);
 
   owner
@@ -357,7 +363,7 @@ async fn share_links_open_in_both_branches() {
   std::fs::write(&file, b"from the machine").expect("the machine's file is written");
   let real = std::fs::canonicalize(&file).expect("the file is there");
   let real = real.to_string_lossy();
-  let machine = administrator.machine(&MachineQuery::default()).await.expect("this machine is read");
+  let machine = keeper.machine(&MachineQuery::default()).await.expect("this machine is read");
   let volume = machine
     .drives
     .iter()
@@ -366,7 +372,7 @@ async fn share_links_open_in_both_branches() {
     .max_by_key(|volume| volume.mount.len())
     .expect("a volume holds the file");
   let path = real[volume.mount.len()..].trim_start_matches('/').to_owned();
-  let machine_link = administrator
+  let machine_link = keeper
     .create_share(&ShareRequest {
       place_name: volume.place_name.clone(),
       path,
@@ -374,7 +380,7 @@ async fn share_links_open_in_both_branches() {
       actor_name: None,
     })
     .await
-    .expect("the administrator shares a file of this machine");
+    .expect("the keeper shares a file of this machine");
   let bytes = holder
     .share_content(&machine_link.token, None)
     .await

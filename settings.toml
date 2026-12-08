@@ -16,13 +16,6 @@ path = "drive.db"
 address = "http://127.0.0.1:3310"
 token = ""
 
-[agency]
-# The agency service's control address, read for whose each node is, and the file holding the control token
-# it is asked with. A deployment names both; where the address is empty no record is read and no machine is
-# reached (docs/api.md, 「Owners」).
-address = ""
-token_file = ""
-
 # The account service, the platform's relation store, and the file holding its server's token (docs/api.md,
 # 「The account service」). A deployment names both; where the address is empty no relation is asked, and what
 # needs one is refused.

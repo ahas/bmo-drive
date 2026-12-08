@@ -9,14 +9,17 @@ use crate::owner::Owner;
 
 /// Owning a thing: written for the owner key it is kept for.
 pub const OWNER: &str = "owner";
-/// Reading a thing; owning it and governing it are also reading it.
+/// Reading a thing; owning it, editing it and governing it are also reading it.
 pub const VIEWER: &str = "viewer";
-/// Governing a thing: held by whoever governs its owner, never by its owner for being one.
+/// Changing a thing; owning it and governing it are also changing it.
+pub const EDITOR: &str = "editor";
+/// Governing a thing, as the relations answer it: never held by its owner for being one.
 pub const ADMIN: &str = "admin";
 /// Standing among those a thing is shared with: held only where it was written, never by governing.
 pub const MEMBER: &str = "member";
 
-/// The service as a whole, for what no owner's thing stands for, such as where the storage stands.
+/// The service as a whole, for what no owner's thing stands for, such as where the storage stands: its relations
+/// are granted in the account service like any other object's.
 pub const SERVICE: &str = "drive/service:root";
 
 /// 503 `access-unchecked`: the account service did not answer, so nothing that needs it is allowed.

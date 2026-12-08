@@ -50,10 +50,6 @@ token = "{{token.drive.service}}"
 [store]
 path = "{{data_root}}/drive/drive.db"
 
-[agency]
-address = "http://127.0.0.1:{{port.agency.control}}"
-token_file = "{{data_root}}/env/drive-agency.token"
-
 [accounts]
 address = "{{value.web.address}}"
 token = "{{token.web.server}}"
@@ -75,11 +71,6 @@ token = "{{token.drive.console}}"
 kind = "local"
 root = "{{data_root}}/drive/spaces"
 """
-
-# The reach read is agency's node reach route, asked with agency's control token, which this file holds for it.
-[[settings]]
-file = "env/drive-agency.token"
-text = "{{token.agency.control}}"
 
 [[line]]
 file = "env/web-console.env"

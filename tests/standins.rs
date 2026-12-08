@@ -1,17 +1,16 @@
 //! The units the service calls, stood in on loopback ports for the tests that need them: the account service's
-//! relation store, agency's reach read and the node service's list.
+//! relation store and the node service's list.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use axum::extract::{Path as PathParts, Query};
+use axum::extract::Path as PathParts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-pub(crate) const AGENCY_TOKEN: &str = "agency-token";
 pub(crate) const WEB_TOKEN: &str = "web-token";
 
 pub(crate) async fn serve_standin(app: Router) -> String {
@@ -60,43 +59,6 @@ pub(crate) async fn stand_nodes() -> String {
   serve_standin(app).await
 }
 
-/// Agency's reach read, answering `nodes` for the accounts the table names and nothing for the rest; a key
-/// it will not read as an account is answered as the real route answers it.
-pub(crate) async fn stand_agency(reach: HashMap<String, Vec<String>>) -> String {
-  let reach = Arc::new(reach);
-  let app = Router::new().route(
-    "/nodes/reach",
-    get(move |headers: HeaderMap, Query(asked_query): Query<HashMap<String, String>>| {
-      let reach = reach.clone();
-      let token = bearer(&headers);
-
-      async move {
-        if token != format!("Bearer {AGENCY_TOKEN}") {
-          return (StatusCode::UNAUTHORIZED, Json(json!({ "code": "unauthorized", "error": "no token" })));
-        }
-
-        let account = asked_query.get("account").cloned().unwrap_or_default();
-
-        if account.parse::<i64>().ok().filter(|id| *id > 0).is_none() {
-          return (
-            StatusCode::BAD_REQUEST,
-            Json(
-              json!({ "code": "bad-request", "error": "account must be a positive decimal account id" }),
-            ),
-          );
-        }
-
-        (
-          StatusCode::OK,
-          Json(json!({ "account": account, "nodes": reach.get(&account).cloned().unwrap_or_default() })),
-        )
-      }
-    }),
-  );
-
-  serve_standin(app).await
-}
-
 /// One relation as the account service takes it.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Tuple {
@@ -108,10 +70,21 @@ pub(crate) struct Tuple {
 /// The relations the stand-in holds, shared with the test that stood it up.
 pub(crate) type Held = Arc<Mutex<BTreeSet<Tuple>>>;
 
-/// Whether `asked` holds by the account service's rules (its `docs/accounts.md`, 「Relations」): a relation
-/// written holds; owning and governing are also editing and viewing, and editing is also viewing; `member` stands
-/// alone; and every platform administrator governs every object, though owns none.
-fn holds(held: &BTreeSet<Tuple>, administrators: &[String], asked: &Tuple) -> bool {
+impl Tuple {
+  /// `subject` in `relation` to `object`.
+  pub(crate) fn of(subject: &str, relation: &str, object: &str) -> Self {
+    Self {
+      subject: subject.to_owned(),
+      relation: relation.to_owned(),
+      object: object.to_owned(),
+    }
+  }
+}
+
+/// Whether `asked` holds by the relations written alone (the account service's `docs/accounts.md`, 「Relations」):
+/// a relation written holds; owning and governing are also editing and viewing, and editing is also viewing; and
+/// `member` stands alone. No subject holds anything it was not written.
+fn holds(held: &BTreeSet<Tuple>, asked: &Tuple) -> bool {
   let written = |relation: &str| {
     held.contains(&Tuple {
       subject: asked.subject.clone(),
@@ -119,31 +92,27 @@ fn holds(held: &BTreeSet<Tuple>, administrators: &[String], asked: &Tuple) -> bo
       object: asked.object.clone(),
     })
   };
-  let governs = administrators.contains(&asked.subject);
 
   match asked.relation.as_str() {
     "owner" => written("owner"),
-    "admin" => written("admin") || governs,
-    "editor" => written("editor") || written("owner") || written("admin") || governs,
-    "viewer" => written("viewer") || written("editor") || written("owner") || written("admin") || governs,
+    "admin" => written("admin"),
+    "editor" => written("editor") || written("owner") || written("admin"),
+    "viewer" => written("viewer") || written("editor") || written("owner") || written("admin"),
     "member" => written("member"),
     _ => false,
   }
 }
 
-/// The account service's relation routes over an empty store, `administrators` (each `user:<id>`) holding `admin`
-/// on the platform; its address and what it holds.
-pub(crate) async fn stand_relations(administrators: &[&str]) -> (String, Held) {
-  let held: Held = Arc::default();
-  let administrators: Arc<Vec<String>> =
-    Arc::new(administrators.iter().map(|one| one.to_string()).collect());
+/// The account service's relation routes over a store holding `written` alone; its address and what it holds.
+pub(crate) async fn stand_relations(written: &[Tuple]) -> (String, Held) {
+  let held: Held = Arc::new(Mutex::new(written.iter().cloned().collect()));
   let refused = || (StatusCode::UNAUTHORIZED, Json(json!({ "code": "unauthorized", "error": "no token" })));
 
   let checks = {
-    let (held, administrators) = (held.clone(), administrators.clone());
+    let held = held.clone();
 
     move |headers: HeaderMap, Json(body): Json<Value>| {
-      let (held, administrators) = (held.clone(), administrators.clone());
+      let held = held.clone();
 
       async move {
         if bearer(&headers) != format!("Bearer {WEB_TOKEN}") {
@@ -152,7 +121,7 @@ pub(crate) async fn stand_relations(administrators: &[&str]) -> (String, Held) {
 
         let asked: Vec<Tuple> = serde_json::from_value(body["checks"].clone()).expect("checks read");
         let held = held.lock().expect("the relations are read");
-        let allowed: Vec<bool> = asked.iter().map(|one| holds(&held, &administrators, one)).collect();
+        let allowed: Vec<bool> = asked.iter().map(|one| holds(&held, one)).collect();
 
         (StatusCode::OK, Json(json!({ "allowed": allowed })))
       }
@@ -200,13 +169,4 @@ pub(crate) async fn stand_relations(administrators: &[&str]) -> (String, Held) {
 /// The settings lines naming the account service at `address` with its token.
 pub(crate) fn accounts_settings(_folder: &std::path::Path, address: &str) -> String {
   format!("[accounts]\naddress = \"{address}\"\ntoken = \"{WEB_TOKEN}\"\n")
-}
-
-/// The settings lines naming agency at `address`, its token written into `folder`.
-pub(crate) fn agency_settings(folder: &std::path::Path, address: &str) -> String {
-  let token_file = folder.join("agency.token");
-
-  std::fs::write(&token_file, format!("{AGENCY_TOKEN}\n")).expect("the token file is written");
-
-  format!("[agency]\naddress = \"{address}\"\ntoken_file = \"{}\"\n", token_file.display())
 }

@@ -52,20 +52,20 @@ in the same commit and follows the version rule (「Versions」).
   not an account's id, written as a positive decimal number, holds no relation. Where the account service
   cannot be asked, a route that needs a relation is refused 503 `access-unchecked`.
 - **Each owner owns its own space,** the object `drive/space:<key>`: the service writes that relation the first
-  time it reaches the key's space in its life and, at its start, for every space standing under its root. The
-  account service's own rules then make whoever governs that owner, a platform administrator or a head of a unit
-  above it, `admin` of that space.
-- **Each machine is reached by its own people.** A place of this machine's volumes or Garage, or of a node,
-  stands open to the accounts agency's reach read names on that machine (「The agency service」), which agency
-  judges by the account service's relations, one rule for every account: the service lists, walks and changes
-  only the machines that read names. To a key that reaches none `GET /places` answers its drive alone,
-  `GET /nodes` answers nothing, and a machine place, this machine or a node asked for, is refused 403
-  `forbidden`, naming whose the machine is and the owner's own drive as the next step. Where the settings name
-  no agency, or agency answers no such read, no key reaches any machine.
-- **The storage and the quotas are relations too.** `GET /storage` needs `admin` on `drive/service:root`, which
-  every platform administrator holds; `GET /quotas/{ownerKey}` needs `viewer` on that key's space, which its
-  owner and whoever governs it hold; `PUT /quotas/{ownerKey}` needs `admin` on that key's space. Any other key is
-  refused 403 `forbidden`, naming the relation it lacks.
+  time it reaches the key's space in its life and, at its start, for every space standing under its root. Who
+  else holds a relation on a space, `admin` among them, is what the account service's relations answer.
+- **Each machine is reached by whoever holds `editor` on its node,** the object `agency/node:<name>` the account
+  service holds for every node of the node list (「The account service」); its owners and the people of the units
+  holding it hold it there as the relations answer. A place of this machine's volumes or Garage stands open to
+  whoever holds it on the node the list marks as this machine, a node's volumes to whoever holds it on that
+  node: the service lists, walks and changes only those machines. To a key that reaches none `GET /places`
+  answers its drive alone, `GET /nodes` answers nothing, and a machine place, this machine or a node asked for,
+  is refused 403 `forbidden`, naming the relation and the owner's own drive as the next step. Where the relations
+  cannot be asked a machine asked for is refused 503 `access-unchecked`, and where the node list cannot be read
+  502 `upstream-failed`; the listing answers the drive alone in both.
+- **The storage and the quotas are relations too.** `GET /storage` needs `viewer` on `drive/service:root`;
+  `GET /quotas/{ownerKey}` needs `viewer` on that key's space, which its owner holds; `PUT /quotas/{ownerKey}`
+  needs `admin` on that key's space. Any other key is refused 403 `forbidden`, naming the relation it lacks.
 - **Every other route acts for the key it is given:** the place `drive` is that owner's own space
   (`docs/files.md`, 「The BMO drive」), the share links listed and taken away are that owner's, the member
   shares granted and taken off are that owner's, the member shares read are those whose `member` relation names
@@ -79,8 +79,8 @@ in the same commit and follows the version rule (「Versions」).
 | `PUT /quotas/{ownerKey}` | `quotaBytes` | 200, the quota as it now stands |
 
 - **The owner** is what the asking key may reach: `ownerKey` (the key itself, as the request gave it, which
-  a screen keeps what it remembers in the browser under), `thisMachine` (whether agency's reach read names the
-  key on this machine's node, false where it cannot be read), `usedBytes` (the bytes of the files in its space,
+  a screen keeps what it remembers in the browser under), `thisMachine` (whether the key holds `editor` on this
+  machine's node, false where it cannot be read), `usedBytes` (the bytes of the files in its space,
   null where the storage cannot be opened) and `quotaBytes` (its quota). A screen draws the machines from the
   places and the node list, which answer only what its owner reaches.
 - **The storage** is the settings' statement of where the BMO drive stands and how it is kept: `kind`
@@ -92,7 +92,7 @@ in the same commit and follows the version rule (「Versions」).
   storage cannot be opened) and `defaulted` (true where no quota was set for the key and the default
   stands). Any key may be asked, a key that never reached its space among them.
 - **`PUT /quotas/{ownerKey}`** sets the key's quota to `quotaBytes`, at least 0; `quotaBytes` null or absent
-  returns the key to the default. Every key has a quota, a platform administrator's among them. A quota set below
+  returns the key to the default. Every key has a quota. A quota set below
   the usage deletes nothing (`docs/files.md`, 「Quotas」).
 
 ## Events
@@ -131,19 +131,19 @@ kind, its `id` the event number, and its `data` `{"id", "kind", "at", "data"}`.
 - **`GET /places`** lists the asking owner's BMO drive, the place `drive`, then, for an owner who reaches
   this machine, this machine's places, read now: its volumes, then its Garage where it has one. With `nodeName` it
   lists that node's volumes instead, from the node's reading of the last minute or, where none stands, read
-  now (`docs/files.md`, 「A node's drives」), refused 403 `forbidden` to an owner whose records name it on no
-  such node. Whether the owner reaches a machine is agency's reach read (「Owners」, 「The agency service」);
-  where it cannot be read the listing answers the drive alone and a node named is refused 502
-  `upstream-failed`. The places stand in that one order, and the cursor `after` is how many of them were
-  already read; `limit` is 1 to 1000, 1000 where none is asked.
+  now (`docs/files.md`, 「A node's drives」), refused 403 `forbidden` to an owner holding no `editor` on that
+  node. Whether the owner reaches a machine is the account service's relations (「Owners」); where they cannot
+  be asked or the node list cannot be read the listing answers the drive alone and a node named is refused 503
+  `access-unchecked` or 502 `upstream-failed`. The places stand in that one order, and the cursor `after` is how
+  many of them were already read; `limit` is 1 to 1000, 1000 where none is asked.
 - **`GET /machine`** is this machine and its drives, read now; with `nodeName`, that node, read now, the
   reading replacing the one its places were listed from. The machine asked for is the asking owner's to
   reach, as with a place.
 - **`GET /nodes`** is the node list as the node service answers it now, kept to the nodes the asking owner
   reaches, in its order, each node `name` and `label` (its name where the list gives it no label), a node the
   list marks as this machine left out since this machine stands for it; the cursor `after` is how many nodes
-  were already read, and `limit` is 1 to 1000, 1000 where none is asked. A node service or a reach that does
-  not answer is refused 502 `upstream-failed`.
+  were already read, and `limit` is 1 to 1000, 1000 where none is asked. A node service that does not answer
+  is refused 502 `upstream-failed`, and relations that cannot be asked 503 `access-unchecked`.
 - **A node that cannot be read** is refused 502 `upstream-failed`, the sentence saying why; a node the node
   list does not hold is refused 404 `not-found`.
 
@@ -438,7 +438,7 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
   get, a count, sort, order or conflict not among its own, an upload with no `Content-Length` and an upload
   that ended before its length; the sentence names which.
 - **`forbidden`** covers a route that takes the owner key asked without it or with an empty one, a machine
-  place, this machine or a node, asked by an owner agency's reach read names on no such machine, and the
+  place, this machine or a node, asked by an owner holding no `editor` on its node, and the
   storage and the quotas asked for by a key holding no such relation (「Owners」); `whoMay` names the reader the
   route needs, the machine's own people or the relation and its object, and `next` the console call or the
   owner's own drive.
@@ -674,25 +674,6 @@ Each to the node service's address with its token as a bearer, as bmo-node's `do
 - **A node service that does not answer** leaves this machine's places as they are, and a node asked for
   is refused 502 `upstream-failed`.
 
-### The agency service
-
-Each to agency's control port with the control token the settings' file holds, as bmo-agency's `docs/api.md`
-states it.
-
-| Call | Route | Why |
-|---|---|---|
-| an owner's reach | `GET /nodes/reach?account=<key>` | the names of the nodes the asking owner reaches, as agency judges them by its records and the account service's relations, in the node list's own order |
-
-- **One read answers the whole machine rule,** so the reach stands in agency alone and this service never
-  reckons ownership of a machine of its own. The owner key is sent as the account it is: agency reads a key it will not
-  read as an account as reaching nothing, which leaves the owner its drive and no machine.
-- **One owner's answer is kept a quarter-minute at most,** so walking one folder over many pages asks once,
-  and a record changed is taken up within that while.
-- **An agency that cannot be answered** fails a machine asked for with 502 `upstream-failed`, while the
-  listing is left its drive; where agency answers that it holds no such read at all, no key reaches any machine.
-  The drive's own space needs no reach read and goes on
-  untouched in every case.
-
 ### The account service
 
 Each to the account service's address with the settings' `accounts.token` as a bearer, as the account
@@ -700,13 +681,16 @@ service's `docs/accounts.md` states its relations.
 
 | Call | Route | Why |
 |---|---|---|
-| checks | `POST /relations/checks` | whether each asked key holds a relation on an object of this service: `viewer` and `admin` on a space for the quotas, `admin` on `drive/service:root` for the storage, `member` on a share for what is shared |
+| checks | `POST /relations/checks` | whether each asked key holds a relation: `viewer` and `admin` on a space for the quotas, `viewer` on `drive/service:root` for the storage, `member` on a share for what is shared, and `editor` on each node of the node list for the machines it reaches |
 | a relation written | `PUT /relations` | that a key owns its space, and that a member holds a member share |
 | a relation taken off | `DELETE /relations` | a member share ended, or one made and taken back |
 
-- **The objects are this service's own names:** `drive/space:<key>`, `drive/share:<id>` and
-  `drive/service:root`; the subjects are `user:<key>`. The account service's own rules decide what implies what
-  and who governs whom; this service keeps none of them.
+- **The objects are this service's own names,** `drive/space:<key>`, `drive/share:<id>` and
+  `drive/service:root`, and the node's, `agency/node:<name>`, as the account service's `docs/accounts.md` names
+  it; the subjects are `user:<key>`. The account service's own rules decide what implies what and who governs
+  whom; this service keeps none of them.
+- **The machines are asked in one batch,** every node of the node list at once, and one owner's answer is kept a
+  quarter-minute at most, so walking one folder over many pages asks once.
 - **An account service that cannot be asked** refuses the route that needs it 503 `access-unchecked`; a
   relation of ownership not written is tried again on the key's next call and at the next start. Where the
   settings name no account service, no relation is written, and a route that needs one is refused 503
@@ -748,7 +732,6 @@ token lets no caller in with it.
 | `storage` | `backup` | how the storage is backed up, as the owner decided it: a sentence `GET /storage` answers; none where empty |
 | `quota` | `default_bytes` | the quota of a space no quota was set for, 5 GiB where none is set |
 | `node` | `address`, `token` | the node service's base address and its token |
-| `agency` | `address`, `token_file` | agency's control address and the file holding its control token, read for whose each node is; an empty address leaves every machine unreached (「Owners」) |
 | `receiver` | `address`, `token` | the receiver's base address and its token, which the hosted tool asks for the account a supervisor acts as (「The hosted tool」); where either stands empty no call of the hosted tool reaches a person, and nothing else this service does reads them |
 | `garage` | `config` | Garage's configuration file, `/etc/garage.toml` where none is set |
 | `garage` | `profile` | the AWS profile Garage is reached through, `garage` where none is set |

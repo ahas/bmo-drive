@@ -32,17 +32,16 @@ flowchart TD
   owner,** named by an opaque owner key the caller hands with it (`docs/api.md`, 「Owners」). The console sets
   it from the person signed in; this service never learns who the person is, only the key, compared exactly.
 - **Who reaches what is a relation the account service holds,** between an account, the organisation it stands
-  in and what this service keeps: each owner owns its space, a member holds its member share, and whoever
-  governs an owner governs that owner's space by the account service's own rules. The service keeps no
-  permission rule and no standing of its own.
+  in and what this service keeps or reaches: each owner owns its space, a member holds its member share, and a
+  machine's people hold `editor` on its node. Every other relation, governing a space among them, is the account
+  service's own answer. The service keeps no permission rule and no standing of its own.
 - **The files split in two branches:**
   - **the machines:** this machine's volumes, its Garage and the nodes' volumes (「The machines」, 「The
-    places」). Each machine is reached by the accounts agency's node records name on it, one rule for every
-    account: a person's own PC is that person's, as every machine is its own people's. To a key no record
-    names on a machine none of its places is listed, and the machine asked for is refused as its own
-    people's, naming whose it is and the owner's own drive as the next step. Agency judges that reach,
-    the platform's shared nodes among it, by its records and the account service's relations. Where the
-    settings name no agency, or agency answers no such read at all, no key reaches any machine.
+    places」). Each machine is reached by the accounts holding `editor` on its node in the account service's
+    relations, one rule for every account and every machine, this one among them: a person's own PC is that
+    person's, as every machine is its own people's. To a key holding none on a machine none of its places is
+    listed, and the machine asked for is refused as its own people's, naming the relation and the owner's own
+    drive as the next step. Where the relations cannot be asked, no key reaches any machine.
   - **the BMO drive:** one personal space for every owner key (「The BMO drive」). Each owner sees only
     their own.
 - **A caller learns which places are its from the service,** never from a name: the listing answers the
@@ -52,8 +51,9 @@ flowchart TD
 ## The machines
 
 - **Every drive of every machine is walked by its own people:** this machine, and each node of the node
-  list, each by the accounts agency's reach read names on it. The service keeps no list of machines of its own and no ownership of its own: it reads the node
-  list from the node service and each owner's reach from agency whenever a machine is asked for, answers
+  list, each by the accounts holding `editor` on its node. The service keeps no list of machines of its own and no
+  ownership of its own: it reads the node list from the node service and asks the account service's relations
+  for each node of it whenever a machine is asked for, answers
   the nodes as the list names them within that reach, and knows a node it is asked for by its name there.
   One owner's reach is read again within a quarter-minute at most, so one folder walking many pages asks
   once.
@@ -164,7 +164,7 @@ flowchart TD
 ### Quotas
 
 - **Each owner's space has a quota,** the bytes its files may hold together: the settings' default, 5 GiB,
-  unless whoever governs that owner set another. Every space has one, a platform administrator's among them.
+  unless an account holding `admin` on that space set another. Every space has one.
 - **Usage is the bytes of the files in the space,** counted at each asking by walking the space; folders
   and links count nothing.
 - **A write is judged before it starts.** A file written, or entries copied into the space, whose bytes
@@ -176,8 +176,8 @@ flowchart TD
     pass the quota by what the later one carries.
 - **A quota set below the usage** refuses every write that adds bytes until files are deleted; nothing is
   deleted for it.
-- **An owner reads its own quota, and whoever governs it sets it,** by the owner's key, as the account
-  service's relations on that owner's space allow (`docs/api.md`, 「Owners」).
+- **An owner reads its own quota, and an account holding `admin` on its space sets it,** by the owner's key, as
+  the account service's relations on that owner's space allow (`docs/api.md`, 「Owners」).
 
 ## Paths and the fence
 
