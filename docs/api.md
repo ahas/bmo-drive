@@ -737,7 +737,7 @@ token lets no caller in with it.
 | `store` | `path` | the SQLite file the share links and the kept events stand in |
 | `share` | `address` | the address a link's page stands under; a link's `url` is it, a `/` and the token |
 | `share` | `actor` | who the command records as a link's `actorName`; none where empty |
-| `owners` | `command` | the owner key the command and the harness plugin act for (「The command」, 「The harness plugin」); none where empty |
+| `owners` | `command` | the owner key the command and the harness plugin act for (「The command」, 「The harness plugin」), which grants nothing: every call made under it is judged by that key's relations like any other; none where empty |
 | `accounts` | `address`, `token` | the account service's base address and its server token, asked for every relation (「The account service」); none where the address is empty |
 | `console` | `token` | the console's token, the console's credential (「The console face」); none where empty, which stands no face |
 | `console` | `folder` | the console bundle's built folder (「The console face」), `client/dist` where none is set; a relative one is read from where the process starts |
