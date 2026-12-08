@@ -714,7 +714,7 @@ service's `docs/accounts.md` states its relations.
 The settings are read at start in layers, each overriding the one before: the defaults, which are the
 repository's own `settings.toml` built into the binary; then `settings.toml` and `settings.local.toml`
 where they stand in the settings folder, the one `BMO_DRIVE_SETTINGS` names, else the folder above the one
-holding the binary (a deployment's root); then `BMO_DRIVE_<TABLE>__<KEY>` in the environment. An empty
+holding the binary (a deployment's root), the start stopping where neither is found; then `BMO_DRIVE_<TABLE>__<KEY>` in the environment. An empty
 token lets no caller in with it.
 
 | Table | Key | What it is |

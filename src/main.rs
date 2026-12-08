@@ -197,8 +197,16 @@ fn shared(done: Result<Vec<String>, Failure>) -> ExitCode {
 /// earlier install wrote」): bmo-web's files read beside the file the link names, what was added said by key name
 /// alone, never a value.
 async fn settle_settings(file: Option<PathBuf>) -> ExitCode {
-  let file =
-    file.unwrap_or_else(|| bmo_drive::settings::folder().join(bmo_drive::settings::LOCAL_SETTINGS_FILE));
+  let file = match file {
+    Some(file) => file,
+    None => match bmo_drive::settings::folder() {
+      Ok(folder) => folder.join(bmo_drive::settings::LOCAL_SETTINGS_FILE),
+      Err(why) => {
+        eprintln!("bmo-drive: settings: {why}");
+        return ExitCode::FAILURE;
+      }
+    },
+  };
   let settled = std::fs::canonicalize(&file)
     .map_err(|why| format!("{} could not be found: {why}", file.display()))
     .and_then(|target| {

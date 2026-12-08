@@ -195,9 +195,8 @@ impl Garage {
       Ok(data_dir) => (data_dir, reach),
       Err(why) => (None, Err(why)),
     };
-    let real = data_dir
-      .as_deref()
-      .map(|dir| std::fs::canonicalize(dir).unwrap_or_else(|_| PathBuf::from(dir)));
+    // A data directory that does not resolve stands on no drive the service can name.
+    let real = data_dir.as_deref().and_then(|dir| std::fs::canonicalize(dir).ok());
     let disk = real.and_then(|dir| standing_on(&dir, drives));
 
     Self {

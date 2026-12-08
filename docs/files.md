@@ -119,7 +119,8 @@ flowchart TD
   drive holding its data shows Garage's raw block files as files while the Garage place shows the buckets
   and objects those blocks make up. Only this machine's Garage is read.
 - **Where it is installed** is read from Garage's own configuration, at the path the settings name, as its
-  data directory, and the place names the drive and the volume that directory stands on.
+  data directory, and the place names the drive and the volume that directory stands on; a data directory that
+  does not resolve on this machine names no drive.
 - **It is reached as any S3 client reaches it,** through the AWS profile the settings name, in the
   account's own AWS configuration: its endpoint, region and keys. Buckets are addressed by path, so no
   bucket needs a host name of its own.
@@ -472,7 +473,8 @@ flowchart TD
   what it holds, and the screen draws no bar of its own; a host that offers none gets the screen's own.
 - **The signed-in owner's BMO drive stands at the top of its tree,** with its usage and its quota beside its
   name (the usage alone where it has none), and opens where the address names no place and the machines
-  are not the owner's.
+  are not the owner's. Where they are, an address naming no place opens this machine's root volume, else its
+  first volume, else its Garage, else the drive.
 - **The machines stand below it only where the service answers that they are the owner's:** this machine
   with its drives and Garage, then each node of the node list. The screen reads no name and no node list to
   decide it; for any other owner it reads neither the machines nor the node list.

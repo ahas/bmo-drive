@@ -918,8 +918,10 @@ fn disposition(name: &str, download: bool) -> String {
   )
 }
 
-fn header_value(value: &str) -> HeaderValue {
-  HeaderValue::from_str(value).unwrap_or_else(|_| HeaderValue::from_static("application/octet-stream"))
+/// A header's value, refused where it holds what a header cannot carry.
+fn header_value(value: &str) -> Result<HeaderValue, Refused> {
+  HeaderValue::from_str(value)
+    .map_err(|why| Refused::failed(format!("a header cannot carry {value:?}: {why}")))
 }
 
 // The sandbox a file shown in the browser stands in: nothing on it runs, and it reaches nothing of the
@@ -1007,14 +1009,14 @@ async fn read_answer(
 
   let headers = response.headers_mut();
 
-  headers.insert(header::CONTENT_TYPE, header_value(&content_type(&opened.name)));
+  headers.insert(header::CONTENT_TYPE, header_value(&content_type(&opened.name))?);
   headers.insert(header::CONTENT_LENGTH, HeaderValue::from(length));
-  headers.insert(header::CONTENT_DISPOSITION, header_value(&disposition(&opened.name, download)));
+  headers.insert(header::CONTENT_DISPOSITION, header_value(&disposition(&opened.name, download))?);
   headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
   headers.insert("x-file-size", HeaderValue::from(opened.size));
 
   if let Some(content_range) = content_range {
-    headers.insert(header::CONTENT_RANGE, header_value(&content_range));
+    headers.insert(header::CONTENT_RANGE, header_value(&content_range)?);
   }
 
   shown(headers);

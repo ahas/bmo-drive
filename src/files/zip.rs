@@ -321,7 +321,7 @@ pub(super) async fn zip_answer(
   let headers = response.headers_mut();
 
   headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/zip"));
-  headers.insert(header::CONTENT_DISPOSITION, header_value(&disposition(&name, true)));
+  headers.insert(header::CONTENT_DISPOSITION, header_value(&disposition(&name, true))?);
   headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("none"));
   shown(headers);
 

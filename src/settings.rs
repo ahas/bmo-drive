@@ -131,11 +131,10 @@ pub struct Console {
 }
 
 /// What kind of location the BMO drive stands in (`docs/files.md`, 「The BMO drive」).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StorageKind {
   /// A root folder on this machine.
-  #[default]
   Local,
   /// A root folder on a node of the node list.
   Node,
@@ -221,7 +220,7 @@ pub struct LocalProtect {
 impl Settings {
   /// The settings of this process: its settings folder, then its environment.
   pub fn load() -> Result<Self, SettingsError> {
-    Self::read(&folder(), None)
+    Self::read(&folder()?, None)
   }
 
   /// The settings read from `dir`, then from `environment` where it is given and from the process's own
@@ -264,20 +263,25 @@ impl Settings {
 }
 
 /// The settings folder: the one the environment names, else the folder above the one holding the binary,
-/// a deployment's root.
-pub fn folder() -> PathBuf {
-  std::env::var_os(SETTINGS_FOLDER)
-    .filter(|named| !named.is_empty())
-    .map(PathBuf::from)
-    .or_else(|| {
-      let binary = std::env::current_exe().ok()?;
+/// a deployment's root; a refusal naming `BMO_DRIVE_SETTINGS` where neither is found.
+pub fn folder() -> Result<PathBuf, SettingsError> {
+  if let Some(named) = std::env::var_os(SETTINGS_FOLDER).filter(|named| !named.is_empty()) {
+    return Ok(PathBuf::from(named));
+  }
 
-      Some(binary.parent()?.parent()?.to_path_buf())
-    })
-    .unwrap_or_else(|| PathBuf::from("."))
+  std::env::current_exe()
+    .ok()
+    .and_then(|binary| Some(binary.parent()?.parent()?.to_path_buf()))
+    .ok_or(SettingsError::Folder)
 }
 
 /// Why the settings could not be read.
 #[derive(Debug, thiserror::Error)]
-#[error("the settings could not be read: {0}")]
-pub struct SettingsError(#[from] config::ConfigError);
+pub enum SettingsError {
+  #[error("the settings could not be read: {0}")]
+  Read(#[from] config::ConfigError),
+  #[error(
+    "no settings folder: {SETTINGS_FOLDER} is not set and the binary's own folder could not be found"
+  )]
+  Folder,
+}
