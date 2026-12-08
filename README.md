@@ -3,7 +3,7 @@
 # bmo-drive
 
 The file viewer as one service with its own API: this machine's drives, its Garage and the nodes'
-volumes walked as places by the administrator, each owner's own BMO drive with its quota, what stands there
+volumes walked as places by the people agency says reach them, each owner's own BMO drive with its quota, what stands there
 read and changed, the share links that hand one file or folder to someone with no token, and the member
 shares that let members of the reader's company read one. Beside the service the binary carries its command, `bmo-drive file share`,
 its client and its harness plugin, the MCP server `bmo-drive mcp` with the `bmo-drive-mcp` skill. Its hosted tool
@@ -12,17 +12,19 @@ answered as its text or written down on the machine the call runs on, a folder m
 this machine, entries moved and copied, an entry deleted for good and one handed out under a link. The last two
 are called only on what that person asked in their own words. Every entry acts for the person whose
 own words the turn it answers holds, and no entry takes a person, an account or an owner key as an argument, so a
-turn that is not one person's own is refused before anything is read; a path of this machine is open to the
-platform administrator's account alone. Every other unit is reached through its API, as `docs/api.md` lists.
+turn that is not one person's own is refused before anything is read; a path of this machine is open only within
+the person's own ground. Who reaches what is judged by the account service's relations between accounts, their
+organisation and what the drive keeps, never by a rule of the service's own. Every other unit is reached through its API, as `docs/api.md` lists.
 
 ## Tests
 
 The testbed's `personal-data` check holds the personal-data rule (`PERSONAL-DATA.md`). The repository
 carries the import of the old archive's share links in `tests/import.rs`, and the owners and
 their two branches in `tests/owners.rs`: each owner's drive its own alone, the quota judged before bytes
-arrive, the machines the administrator's alone, and share links opening in both branches; member shares in
-`tests/members.rs`: a file or folder shared with a member read by that member alone, the share ended and the
-reading refused again; the console
+arrive, the quotas and the storage governed through relations, the machines whoever agency says reaches them, and
+share links opening in both branches; member shares in `tests/members.rs`: a file or folder shared with a member
+read by that member alone and only while the account service holds the member's relation, the share ended and the
+reading refused again; agency's reach in `tests/reach.rs`; the console
 face in `tests/console.rs`: the manifest the service serves read through bmo-ui's own reading on the release
 `client/vendor/` holds, run with Bun by bmo-console-face, the face wired to the console's credential, and
 the drive's own guard of every other route; links on a volume in
@@ -42,7 +44,7 @@ The hosted tool's entries stand in
 people of a scratch store answered apart and never from one another's key, a turn holding several people's words
 refused with no call sent at all, a supervisor standing for no account of its own refused three ways over the
 receiver's own codes, an argument naming an owner refused and reaching nothing, a path of this machine read or
-written for the platform administrator's account alone; the writing entries carry only the fields their routes
+written only within the acting account's own ground; the writing entries carry only the fields their routes
 name and answer how the thing now stands, a deletion answers lines and keeps nothing, a link says whom it opens
 the entry to, a name already taken is settled only as the person chose, and a download that broke off leaves the
 file that stood there standing. The manifest, the schemas, the manual and the entries the executable answers are

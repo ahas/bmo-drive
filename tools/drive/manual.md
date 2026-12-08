@@ -27,8 +27,8 @@ Notes:
 
 - **Places first.** Every entry but `drive_places` takes a `placeName`, so start there. A person's own BMO drive
   is the place `drive`. This machine's volumes (`volume:<mount>`), its object store (`garage`) and a node's
-  volumes (`node:<nodeName>:<mount>`) are open to the person whose machine it is: their own PC to them, the
-  platform's shared machines to the administrator's account. Any other machine is refused, and `whoMay` and `next`
+  volumes (`node:<nodeName>:<mount>`) are open to the people whose machine it is, as the platform's relations
+  say: their own PC to them, a shared machine to whoever it is shared with. Any other machine is refused, and `whoMay` and `next`
   say whose it is and what that person may read instead.
 - **Shared with the person.** What another person shares with this one stands under `shared` and is opened as the
   place `shared:<id>` with `drive_entries` and `drive_read`, as the Files screen shows it: a shared folder's top
@@ -40,8 +40,8 @@ Notes:
 - **A file comes by one of two roads.** The text of a small text file is answered here, up to 32768 bytes, and
   `truncated` says the file runs past what the answer holds. Any other file is written down: `saveTo` names a
   path on the machine this call runs on, the whole file goes there, and its bytes stand in no answer.
-- `saveTo` and `readFrom` reach the person's own ground on this machine: for the platform administrator's
-  account the whole machine, and for every other account its own home, the work folders of its own agents and
+- `saveTo` and `readFrom` reach the person's own ground on this machine: for an account that reaches this
+  machine the whole machine, and for every other account its own home, the work folders of its own agents and
   what its rooms keep, and nothing else. Name a path in the folder your session works in: a temporary folder
   your session alone sees may stand elsewhere on this machine, where the tool does not reach it. A path outside
   is refused in one sentence that says nothing of the file; never look for it another way. A file on the

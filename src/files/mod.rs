@@ -17,6 +17,19 @@ mod space;
 mod volume;
 mod zip;
 
+/// The relations what the store and the storage hold asks the account service to stand: each space owned by its
+/// key, and each member share read by its member (`docs/api.md`, 「Owners」).
+pub async fn relations(
+  settings: &crate::settings::Settings,
+  store: &sqlx::SqlitePool,
+) -> Result<Vec<crate::clients::web::Tuple>, Refused> {
+  let spaces = space::space_keys(settings).into_iter().filter_map(|key| {
+    crate::clients::web::Tuple::person(&key, crate::access::OWNER, space::space_object(&key))
+  });
+
+  Ok(spaces.chain(members::relations(store).await?).collect())
+}
+
 use std::cmp::Ordering;
 use std::future::Future;
 use std::io;

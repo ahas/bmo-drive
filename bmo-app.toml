@@ -54,6 +54,10 @@ path = "{{data_root}}/drive/drive.db"
 address = "http://127.0.0.1:{{port.agency.control}}"
 token_file = "{{data_root}}/env/drive-agency.token"
 
+[accounts]
+address = "{{value.web.address}}"
+token_file = "{{data_root}}/env/web.token"
+
 [receiver]
 address = "http://127.0.0.1:{{port.receiver.server}}"
 token = "{{token.receiver.service}}"
@@ -62,7 +66,7 @@ token = "{{token.receiver.service}}"
 address = "{{input.web.public-address}}files/share"
 
 [owners]
-administrator = "{{value.web.owner-account}}"
+command = "{{value.web.owner-account}}"
 
 [console]
 token = "{{token.drive.console}}"

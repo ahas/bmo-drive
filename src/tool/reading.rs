@@ -72,8 +72,8 @@ struct ReadOut {
 #[schemars(title = "drive_places input")]
 struct PlacesAsk {
   /// A node of the node list, whose volumes are listed instead of this machine's places. A machine's places
-  /// stand open to the person whose machine it is, the platform's shared machines to the administrator's
-  /// account; any other machine is refused naming whose it is, and this person's own drive is the place `drive`.
+  /// stand open to the people agency's reach read names on it, as the account service's relations decide; any
+  /// other machine is refused naming whose it is, and this person's own drive is the place `drive`.
   #[serde(default)]
   node_name: Option<String>,
   /// How many places were already read: the places after them.
@@ -128,8 +128,8 @@ struct ReadAsk {
   /// folder, and empty for a shared file itself.
   entry_path: String,
   /// Where to write the file on the machine this call runs on, from its root: the whole file goes there and
-  /// its bytes stand in no answer. A file of this machine is written for the platform administrator's account
-  /// alone, and refused for every other person before the path is looked at.
+  /// its bytes stand in no answer. It is written only within this person's own ground: the whole machine where
+  /// they reach this machine's node, else the folders of their own; a path outside is refused.
   #[serde(default)]
   save_to: Option<String>,
   /// The first so many bytes to answer, at most 32768; the whole of a shorter file where none is given. It

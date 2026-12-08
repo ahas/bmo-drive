@@ -538,22 +538,19 @@
       "Owner": {
         "description": "What the asking owner may reach (`docs/api.md`, 「Owners」).",
         "properties": {
-          "administrator": {
-            "description": "Whether the machine branch is this owner's.",
-            "type": "boolean"
-          },
           "ownerKey": {
             "description": "The asking owner's key, as the request gave it.",
             "type": "string"
           },
           "quotaBytes": {
-            "description": "Its quota; null for the administrator, who has none.",
+            "description": "Its quota.",
             "format": "uint64",
             "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": "integer"
+          },
+          "thisMachine": {
+            "description": "Whether this machine's places are this owner's, as its reach reads them; false where that cannot be read.",
+            "type": "boolean"
           },
           "usedBytes": {
             "description": "The bytes of the files in its space; null where the storage cannot be opened.",
@@ -567,7 +564,7 @@
         },
         "required": [
           "ownerKey",
-          "administrator",
+          "thisMachine",
           "usedBytes",
           "quotaBytes"
         ],
@@ -700,13 +697,10 @@
             "type": "string"
           },
           "quotaBytes": {
-            "description": "The bytes its files may hold together; null for the administrator's key.",
+            "description": "The bytes its files may hold together.",
             "format": "uint64",
             "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": "integer"
           },
           "usedBytes": {
             "description": "The bytes of the files in its space; null where the storage cannot be opened.",
@@ -1112,19 +1106,6 @@
             }
           },
           {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "description": "An event number: the events after it.",
             "in": "query",
             "name": "after",
@@ -1250,19 +1231,6 @@
             }
           },
           {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "description": "A node, read instead of this machine.",
             "in": "query",
             "name": "nodeName",
@@ -1317,19 +1285,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -1417,19 +1372,6 @@
               "minLength": 1,
               "type": "string"
             }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -1474,6 +1416,7 @@
           "garage-closed",
           "storage-unready",
           "upstream-failed",
+          "access-unchecked",
           "failed"
         ]
       }
@@ -1490,19 +1433,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -1533,6 +1463,7 @@
           "forbidden",
           "bad-request",
           "not-found",
+          "access-unchecked",
           "failed"
         ]
       },
@@ -1547,19 +1478,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -1624,19 +1542,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -1711,19 +1616,6 @@
               "minLength": 1,
               "type": "string"
             }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1735,13 +1627,13 @@
                 }
               }
             },
-            "description": "What the asking owner may reach: whether the machines are its, and its drive's usage and quota."
+            "description": "What the asking owner may reach: whether it reaches this machine's node, and its drive's usage and quota."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "What the asking owner may reach: whether the machines are its, and its drive's usage and quota.",
+        "summary": "What the asking owner may reach: whether it reaches this machine's node, and its drive's usage and quota.",
         "tags": [
           "owners"
         ],
@@ -1765,19 +1657,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -1868,19 +1747,6 @@
             }
           },
           {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "description": "The place's name, as GET /places answers it.",
             "in": "path",
             "name": "placeName",
@@ -1947,19 +1813,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -2036,19 +1889,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -2210,19 +2050,6 @@
             }
           },
           {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "description": "The place's name, as GET /places answers it.",
             "in": "path",
             "name": "placeName",
@@ -2282,19 +2109,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -2360,19 +2174,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -2459,19 +2260,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -2592,19 +2380,6 @@
             }
           },
           {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "description": "The place's name, as GET /places answers it.",
             "in": "path",
             "name": "placeName",
@@ -2718,19 +2493,6 @@
             }
           },
           {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "description": "The place's name, as GET /places answers it.",
             "in": "path",
             "name": "placeName",
@@ -2814,19 +2576,6 @@
             }
           },
           {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "description": "The owner key whose quota is read or set.",
             "in": "path",
             "name": "ownerKey",
@@ -2860,6 +2609,7 @@
           "forbidden",
           "bad-request",
           "not-found",
+          "access-unchecked",
           "failed"
         ]
       },
@@ -2874,19 +2624,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -2934,7 +2671,7 @@
           "forbidden",
           "bad-request",
           "not-found",
-          "no-quota",
+          "access-unchecked",
           "failed"
         ]
       }
@@ -2951,19 +2688,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -3018,6 +2742,7 @@
           "unauthorized",
           "forbidden",
           "bad-request",
+          "access-unchecked",
           "failed"
         ]
       }
@@ -3034,19 +2759,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -3154,6 +2866,7 @@
           "garage-closed",
           "storage-unready",
           "upstream-failed",
+          "access-unchecked",
           "failed"
         ]
       }
@@ -3170,19 +2883,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -3325,6 +3025,7 @@
           "garage-closed",
           "storage-unready",
           "upstream-failed",
+          "access-unchecked",
           "failed"
         ]
       }
@@ -3341,19 +3042,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -3422,19 +3110,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           }
@@ -3506,19 +3181,6 @@
             "schema": {
               "maxLength": 200,
               "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
               "type": "string"
             }
           },
@@ -3670,19 +3332,6 @@
               "minLength": 1,
               "type": "string"
             }
-          },
-          {
-            "description": "The role the reader holds; either allows the console bundle's role, member.",
-            "in": "header",
-            "name": "Owner-Role",
-            "required": true,
-            "schema": {
-              "enum": [
-                "administrator",
-                "member"
-              ],
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -3708,7 +3357,8 @@
           "unauthorized",
           "forbidden",
           "bad-request",
-          "not-found"
+          "not-found",
+          "access-unchecked"
         ]
       }
     }

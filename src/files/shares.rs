@@ -248,7 +248,7 @@ pub(super) async fn standing_entry(place: &dyn Place, within: &Within) -> Result
 /// places of the owner it was made for.
 async fn holding(standing: &Standing, token: String) -> Result<(Link, Owner), Refused> {
   let link = opened(standing.store.pool(), token).await?;
-  let owner = Owner::of_key(link.owner.clone(), &standing.settings);
+  let owner = Owner::of_key(link.owner.clone());
   let within = Within::read(&link.path)?;
   let places = places_of(&link.place, &owner, standing, false).await?;
 

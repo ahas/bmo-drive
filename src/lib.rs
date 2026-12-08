@@ -2,6 +2,7 @@
 //! share links that hand one entry to someone who holds no token, the service's own client, its harness plugin
 //! and its hosted tool (`docs/files.md`, `docs/api.md`).
 
+pub mod access;
 pub mod client;
 pub mod clients;
 pub mod command;
@@ -38,16 +39,22 @@ pub const VERSION: &str = match option_env!("BMO_VERSION") {
 pub async fn serve(settings: Settings) -> Result<(), String> {
   let store = Store::open(&settings.store.path).await.map_err(|why| why.to_string())?;
 
-  if !settings.owners.administrator.is_empty() {
-    store.adopt(&settings.owners.administrator).await.map_err(|why| why.to_string())?;
-  }
-
   let listen = settings.server.listen;
   let standing = Standing::new(settings, store);
 
   if let Err(why) = &standing.face {
     eprintln!("bmo-drive: the console face is not served: {why}");
   }
+
+  // What stood before its relation was written is given it now, off the road of the first requests.
+  let (web, settings, store) = (standing.web.clone(), standing.settings.clone(), standing.store.clone());
+
+  tokio::spawn(async move {
+    match files::relations(&settings, store.pool()).await {
+      Ok(tuples) => access::settle(&web, tuples).await,
+      Err(why) => eprintln!("bmo-drive: the relations to stand could not be read: {}", why.error),
+    }
+  });
 
   let events = standing.events.clone();
   let router = http::router(standing).map_err(|faults| faults.join("; "))?;

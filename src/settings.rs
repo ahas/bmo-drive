@@ -31,6 +31,7 @@ pub struct Settings {
   pub node: Node,
   pub agency: Agency,
   pub receiver: Receiver,
+  pub accounts: Accounts,
   pub garage: Garage,
   pub share: Share,
   pub owners: Owners,
@@ -71,6 +72,15 @@ pub struct Agency {
   pub token_file: PathBuf,
 }
 
+/// The account service, the platform's relation store, asked who reaches what this service keeps (`docs/api.md`,
+/// 「The account service」).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Accounts {
+  pub address: String,
+  /// The file holding the server's token, read again for each ask.
+  pub token_file: PathBuf,
+}
+
 /// The receiver, which the hosted tool asks for the account a supervisor acts as (`docs/api.md`,
 /// 「The hosted tool」). Nothing else this service does reaches it.
 #[derive(Clone, Debug, Deserialize)]
@@ -100,9 +110,9 @@ pub struct Share {
 /// The owners requests act for (`docs/api.md`, 「Owners」).
 #[derive(Clone, Debug, Deserialize)]
 pub struct Owners {
-  /// The administrator's owner key, whose the storage and the quotas are, and whose besides its own nodes the
-  /// platform's shared ones are; none where empty.
-  pub administrator: String,
+  /// The owner key the command, the harness plugin and the MCP server act for where none is given; none where
+  /// empty. It reaches what the account service's relations give that key, as any other key does.
+  pub command: String,
 }
 
 /// The console bundle the service serves (`docs/api.md`, 「The console bundle」).

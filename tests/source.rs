@@ -11,7 +11,6 @@ use bmo_drive::wire::{FolderRequest, WriteQuery};
 use serde_json::{Value, json};
 
 const TOKEN: &str = "drive-token";
-const ADMINISTRATOR: &str = "qa-admin";
 
 /// A folder of its own for one test, on the disk the build stands on.
 fn scratch(name: &str) -> PathBuf {
@@ -35,9 +34,6 @@ path = "{store}"
 
 [node]
 address = "http://[::1]:9"
-
-[owners]
-administrator = "{ADMINISTRATOR}"
 
 [storage]
 kind = "local"

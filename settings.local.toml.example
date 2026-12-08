@@ -31,7 +31,11 @@ address = "https://files.example.com/files/share"
 actor = "drive-command"
 
 [owners]
-administrator = "1"
+command = "1"
+
+[accounts]
+address = "http://127.0.0.1:8080"
+token_file = "/srv/bmo-data/env/web.token"
 
 [console]
 token = "drive-console-token"

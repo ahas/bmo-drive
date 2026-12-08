@@ -39,11 +39,8 @@ pub struct Acting {
   /// Whether every word of the turn the supervisor is answering is that person's own. `None` where the
   /// receiver answered no such thing, which stands for false: nothing is personal until it is said.
   pub personal_turn: Option<bool>,
-  /// Whether the web unit answers that account as the platform administrator's own. A receiver saying
-  /// nothing stands for false: no standing is held until it is said.
-  pub administrator: bool,
-  /// The folders of that account's own ground, which a path a call names is opened within: answered for every
-  /// account but the platform administrator's, and none where the receiver names none.
+  /// The folders of that account's own ground, which a path a call names is opened within; none where the
+  /// receiver names none.
   pub folders: Vec<PathBuf>,
 }
 
@@ -53,7 +50,6 @@ pub struct Acting {
 struct Told {
   account: Value,
   personal_turn: Option<bool>,
-  administrator: Option<bool>,
   folders: Option<Vec<PathBuf>>,
 }
 
@@ -128,7 +124,6 @@ impl Receiver {
     Ok(Acting {
       account,
       personal_turn: told.personal_turn,
-      administrator: told.administrator.unwrap_or(false),
       folders: told.folders.unwrap_or_default(),
     })
   }

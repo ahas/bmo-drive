@@ -1,8 +1,8 @@
 //! The hosted tool's entries (`docs/api.md`, 「The hosted tool」), called as the tool host calls it.
 //!
 //! Whose account a call acts for is the standing rule under every one of them: the session record's holder,
-//! asked of the receiver for its own account, for whose words the turn it is answering holds, for whether that
-//! account is the platform administrator's own, and for the folders of its own ground. These tests hold every
+//! asked of the receiver for its own account, for whose words the turn it is answering holds and for the folders of
+//! its own ground, and of the drive service for whether that account reaches this machine's node. These tests hold every
 //! entry to that one road, and to refusing before any call of the service is made where the turn is not that
 //! person's own, where the receiver says nothing of the turn, and where the holder stands for no account; the two
 //! roads taking a path of this machine are held to the acting account's own ground, with the same words for a
@@ -30,8 +30,8 @@ use crate::owners::{TOKEN, served};
 
 const RECEIVER_TOKEN: &str = "receiver-test-token";
 
-/// The two people of these tests, by the account their supervisors act as. The first is the account the
-/// receiver answers as the platform administrator's own, and the scratch service's own administrator.
+/// The two people of these tests, by the account their supervisors act as. The first is the account the drive
+/// service answers as reaching this machine's node, in the scratch service as in the stand-in.
 const FIRST: &str = "60";
 const SECOND: &str = "61";
 
@@ -74,18 +74,18 @@ const OUTSIDE: &str = "the path is not one of the caller's own";
 /// Three ASCII bytes and one character written in two, so a bound of four bytes cuts the character in half.
 const CUT: &[u8] = b"aaa\xC3\xA9";
 
-/// What the receiver answers as `administrator` and `folders` for the account a call acts for: whether that
-/// account is the platform administrator's own, which reaches the whole machine, and otherwise the folders of its
-/// own ground, which a path of this machine is opened within.
+/// What a path of this machine is open to for the account a call acts for: the whole machine where the drive
+/// service answers that account as reaching this machine's node, and otherwise the folders of its own ground the
+/// receiver answers.
 #[derive(Clone, Copy)]
 enum Paths {
-  /// The account `FIRST` is the platform administrator's own, so every path of this machine stands open to it;
-  /// every other account is answered its own ground.
+  /// The account `FIRST` reaches this machine's node, so every path of this machine stands open to it; every
+  /// other account is answered its own ground.
   Open,
   /// An ordinary person's account, working within a home of its own: its own ground alone.
   Closed,
-  /// The receiver answers no `administrator` field and no folders at all, which stands for an ordinary account
-  /// reaching nothing of the machine.
+  /// The receiver answers no folders at all, which stands for an ordinary account reaching nothing of the
+  /// machine.
   Unstated,
 }
 
@@ -105,9 +105,8 @@ enum Turn {
 struct Reached {
   /// Its method, path and query as one line.
   line: String,
-  /// The owner key and role it carried.
+  /// The owner key it carried.
   owner: String,
-  role: String,
   /// The bytes it carried, empty where it carried none.
   body: Vec<u8>,
 }
@@ -117,8 +116,10 @@ struct Reached {
 struct Asked {
   /// Each supervisor name the receiver was asked to act as, with the token it was asked with.
   acting: Vec<(String, String)>,
-  /// Each call the stand-in service saw.
+  /// Each call the stand-in service saw, but the reads of what an owner reaches.
   service: Vec<Reached>,
+  /// Each owner key whose reach the stand-in service was asked.
+  reach: Vec<String>,
 }
 
 type Shared = Arc<Mutex<Asked>>;
@@ -143,15 +144,15 @@ fn forbidden(what: &str) -> Response {
     StatusCode::FORBIDDEN,
     json!({
       "code": "forbidden",
-      "error": format!("{what} is the drive administrator's alone"),
-      "whoMay": "the drive's administrator, the owner key the setting owners.administrator names",
-      "next": "Ask the drive's administrator, or work in your own BMO drive, the place drive.",
+      "error": format!("{what} are reached only by the machine's own people"),
+      "whoMay": "an account agency's reach read names on the node",
+      "next": "Ask the node's owner to share what you need, or work in your own BMO drive, the place drive.",
     }),
   )
 }
 
 /// The receiver's acting-account route: the account each supervisor acts as, what it says of the turn that
-/// supervisor is answering, and whether that account is the platform administrator's own. The supervisors
+/// supervisor is answering, and the folders of that account's own ground. The supervisors
 /// standing for no account are refused as the receiver refuses them.
 async fn acting_account(
   State((asked, turn, paths, grounds)): State<(Shared, Turn, Paths, PathBuf)>,
@@ -189,17 +190,9 @@ async fn acting_account(
   };
   let mut answer = json!({ "supervisor": supervisor, "account": account });
 
-  // Only the first person's account is the platform administrator's own; every other account is answered the
-  // one folder of its own ground, as the receiver answers it.
-  let own = json!([grounds.join(&account)]);
-
-  match paths {
-    Paths::Open if account == FIRST => answer["administrator"] = json!(true),
-    Paths::Open | Paths::Closed => {
-      answer["administrator"] = json!(false);
-      answer["folders"] = own;
-    }
-    Paths::Unstated => {}
+  // Every account is answered the one folder of its own ground, as the receiver answers it.
+  if !matches!(paths, Paths::Unstated) {
+    answer["folders"] = json!([grounds.join(&account)]);
   }
   match turn {
     Turn::Own => answer["personalTurn"] = json!(true),
@@ -212,12 +205,11 @@ async fn acting_account(
 
 /// The drive service as the entries reach it: whose key a call carried, and what that owner holds. A refusal is
 /// answered in the service's own shape, with `whoMay` and `next` beside a refusal of what the caller may not do.
-async fn places_and_files(State(asked): State<Shared>, request: Request) -> Response {
+async fn places_and_files(State((asked, paths)): State<(Shared, Paths)>, request: Request) -> Response {
   let uri = request.uri().clone();
   let path = uri.path().to_owned();
   let method = request.method().to_string();
   let owner = header(&request, "owner-key");
-  let role = header(&request, "owner-role");
   let query = uri.query().unwrap_or_default().to_owned();
   let line =
     format!("{method} {path}{}", if query.is_empty() { String::new() } else { format!("?{query}") });
@@ -227,15 +219,26 @@ async fn places_and_files(State(asked): State<Shared>, request: Request) -> Resp
     .map(|bytes| bytes.to_vec())
     .unwrap_or_default();
 
+  // The first person alone reaches this machine's node where the machine is open, as agency answers it.
+  let here = owner == FIRST && matches!(paths, Paths::Open);
+
+  if method == "GET" && path == "/owner" {
+    asked.lock().expect("the record opens").reach.push(owner.clone());
+
+    return axum::Json(json!({
+      "ownerKey": owner,
+      "thisMachine": here,
+      "usedBytes": 0,
+      "quotaBytes": 4_000_000,
+    }))
+    .into_response();
+  }
+
   asked.lock().expect("the record opens").service.push(Reached {
     line,
     owner: owner.clone(),
-    role,
     body: sent.clone(),
   });
-
-  // The administrator's key alone reaches the machine branch, as the routes judge it (docs/api.md, 「Owners」).
-  let administrator = owner == FIRST;
   let asking = |name: &str| query.contains(&format!("{name}="));
   let named = format!("{path}?{query}");
 
@@ -251,17 +254,17 @@ async fn places_and_files(State(asked): State<Shared>, request: Request) -> Resp
   if named.contains("folder") && path.ends_with("/content") {
     return refused(StatusCode::UNPROCESSABLE_ENTITY, json!({ "code": "is-folder", "error": "a folder" }));
   }
-  if asking("nodeName") && !administrator {
+  if asking("nodeName") && !here {
     return forbidden("a node's places");
   }
-  if path.starts_with("/places/volume") && !administrator {
+  if path.starts_with("/places/volume") && !here {
     return forbidden("a machine place");
   }
 
   let body = if path.ends_with("/places") {
     let mut places = vec![place("drive", "drive", "drive", Some(4_000_000))];
 
-    if administrator {
+    if here {
       places.push(place("volume:/data", "volume", "/data", Some(9_000_000)));
       places.push(closed_store());
     }
@@ -451,8 +454,8 @@ fn receiver_of(asked: Shared, turn: Turn, paths: Paths, grounds: PathBuf) -> Rou
     .with_state((asked, turn, paths, grounds))
 }
 
-fn service_of(asked: Shared) -> Router {
-  Router::new().route("/{*rest}", any(places_and_files)).with_state(asked)
+fn service_of(asked: Shared, paths: Paths) -> Router {
+  Router::new().route("/{*rest}", any(places_and_files)).with_state((asked, paths))
 }
 
 /// The two stand-ins on ports of their own, beside a data root whose settings name both: the receiver answering
@@ -462,7 +465,7 @@ async fn stand_ins_as(name: &str, turn: Turn, paths: Paths) -> (Shared, PathBuf)
   let asked = Arc::new(Mutex::new(Asked::default()));
   let receiver =
     on_port(receiver_of(Arc::clone(&asked), turn, paths, grounds_of(&scratch_path(name)))).await;
-  let drive = on_port(service_of(Arc::clone(&asked))).await;
+  let drive = on_port(service_of(Arc::clone(&asked), paths)).await;
 
   (asked, data_root(name, &receiver, &drive))
 }
@@ -573,6 +576,7 @@ fn record(asked: &Shared) -> Asked {
   Asked {
     acting: held.acting.clone(),
     service: held.service.clone(),
+    reach: held.reach.clone(),
   }
 }
 
@@ -618,7 +622,7 @@ fn sorted(names: impl IntoIterator<Item = impl Into<String>>) -> Vec<String> {
 
 #[tokio::test]
 async fn every_entry_asks_the_receiver_first_and_the_service_as_that_person_alone() {
-  // The administrator's standing, so the one entry reading a file of this machine is seen to read it.
+  // The first person reaches this machine, so the one entry reading a file of this machine is seen to read it.
   let (asked, root) = stand_ins_as("road", Turn::Own, Paths::Open).await;
   let calls = entry_calls(&root);
 
@@ -656,13 +660,14 @@ async fn every_entry_asks_the_receiver_first_and_the_service_as_that_person_alon
   ];
 
   assert_eq!(
-    seen
-      .service
-      .iter()
-      .map(|call| (call.owner.as_str(), call.role.as_str()))
-      .collect::<Vec<_>>(),
-    vec![(FIRST, "member"); routes.len()],
-    "every call of the service carries the acting account's key and the screen's role"
+    seen.service.iter().map(|call| call.owner.as_str()).collect::<Vec<_>>(),
+    vec![FIRST; routes.len()],
+    "every call of the service carries the acting account's key"
+  );
+  assert_eq!(
+    seen.reach,
+    vec![FIRST.to_owned(); calls.len()],
+    "each call asks the service what the acting account reaches, for that account alone"
   );
   assert!(
     seen.service.len() == routes.len()
@@ -772,7 +777,7 @@ async fn an_argument_naming_an_owner_or_a_standing_is_refused_and_reaches_nothin
 async fn the_places_are_read_as_the_person_holds_them() {
   let (_asked, root) = stand_ins_as("places", Turn::Own, Paths::Open).await;
 
-  // The platform administrator's own account sees this machine's places beside its drive.
+  // The account reaching this machine's node sees this machine's places beside its drive.
   let places = held_object(&answer(&call(&root, "drive_places", "u60", json!({}))).await);
   let named = places["items"]
     .as_array()
@@ -805,8 +810,8 @@ async fn the_places_are_read_as_the_person_holds_them() {
   let why = refusal_text(&answer(&call(&root, "drive_places", "u61", json!({ "nodeName": "pc" }))).await);
 
   assert!(why.contains("the drive service answered 403 forbidden"), "{why}");
-  assert!(why.contains("Only the drive's administrator"), "who may is said: {why}");
-  assert!(why.contains("Next: Ask the drive's administrator"), "what next is said: {why}");
+  assert!(why.contains("agency's reach read names on the node"), "who may is said: {why}");
+  assert!(why.contains("Next: Ask the node's owner"), "what next is said: {why}");
 }
 
 #[tokio::test]
@@ -983,7 +988,7 @@ async fn a_text_cut_at_the_bound_loses_only_the_unfinished_character() {
 
 #[tokio::test]
 async fn a_file_that_is_no_text_names_the_road_it_can_take() {
-  // The platform administrator's own account: the road out is a path of this machine, and the entry names it.
+  // The account reaching this machine's node: the road out is a path of this machine, and the entry names it.
   let (_asked, open) = stand_ins_as("binary-admin", Turn::Own, Paths::Open).await;
   let why = refusal_text(
     &answer(&call(
@@ -1225,7 +1230,7 @@ async fn an_ordinary_person_writes_a_file_down_within_their_own_ground_and_no_li
 
 // --------------------------------------------------------------------- two people, over the service's own routes
 
-/// The scratch service, its store and its spaces, with `FIRST` holding the machine branch: the data root the
+/// The scratch service, its store and its spaces, with `FIRST` reaching this machine's node: the data root the
 /// tool reads, beside it.
 async fn scratch_service(name: &str) -> (PathBuf, DriveClient, DriveClient) {
   let folder = scratch(name);
@@ -1448,7 +1453,7 @@ async fn two_people_of_one_scratch_service_are_answered_their_own_spaces_alone()
 
   assert!(why.contains("the drive service answered 403 forbidden"), "{why}");
 
-  // And the platform administrator's own account has this machine's places beside its drive.
+  // And the account reaching this machine's node has this machine's places beside its drive.
   let places = held_object(&answer(&call(&root, "drive_places", "u60", json!({}))).await);
   let kinds = places["items"]
     .as_array()

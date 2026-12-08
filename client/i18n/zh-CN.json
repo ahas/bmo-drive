@@ -149,7 +149,7 @@
       "garage-profile-missing": "缺少 AWS 配置文件。",
       "garage-profile-incomplete": "AWS 配置文件缺少必需的值。",
       "quota-exceeded": "超出云盘容量配额，无法保存。",
-      "no-quota": "管理员的云盘没有容量配额。",
+      "access-unchecked": "暂时无法确认权限，请稍后再试。",
       "storage-unready": "无法打开云盘存储。"
     }
   }

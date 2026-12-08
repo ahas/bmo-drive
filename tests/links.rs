@@ -39,9 +39,6 @@ path = "{store}"
 [node]
 address = "http://[::1]:9"
 
-[owners]
-administrator = "qa-admin"
-
 [storage]
 kind = "local"
 root = "{root}"

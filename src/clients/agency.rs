@@ -53,8 +53,8 @@ impl Agency {
       .map_err(|why| ReachError::Unreachable(format!("{}: {why}", self.token_file.display())))
   }
 
-  /// Whether the settings name an agency to ask at all. Where they name none, no record is read and
-  /// machines stand as the administrator's alone.
+  /// Whether the settings name an agency to ask at all. Where they name none, no record is read and no
+  /// key reaches any machine.
   pub fn asked(&self) -> bool {
     !self.address.is_empty()
   }

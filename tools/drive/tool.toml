@@ -5,7 +5,7 @@
 # person whose own words the turn it answers holds, judged from the session record by the receiver: no argument
 # names a person, an account or an owner key, and a call on a turn that is not that person's own is refused
 # before anything of a place is touched. A file's bytes travel by a path on the machine the call runs on, never
-# through the conversation, and such a path stands open to the platform administrator's account alone. The
+# through the conversation, and such a path stands open only within the person's own ground. The
 # executable is the service's own binary, run as `bmo-drive tool`; the crate's tests hold every entry here to
 # the executable answering it and to the schemas kept beside this manifest.
 
@@ -21,7 +21,7 @@ run = ["bmo-drive", "tool"]
 namespace = "bmo"
 name = "drive_places"
 title = "List the places"
-description = "The places this person reaches: their own BMO drive, and for the platform administrator's account this machine's volumes, its object store and a node's volumes."
+description = "The places this person reaches: their own BMO drive, and the volumes, object store and nodes of the machines this person reaches."
 manual = "manual.md"
 input = "drive_places.json"
 output = "drive_places.output.json"
@@ -43,7 +43,7 @@ capabilities = ["room.tools"]
 namespace = "bmo"
 name = "drive_read"
 title = "Read a file"
-description = "One file: the text of a small text file answered here, or the whole file written down to a path on the machine this call runs on. A path of this machine stands open to the platform administrator's account alone, and a file that is no text has no other road from here."
+description = "One file: the text of a small text file answered here, or the whole file written down to a path on the machine this call runs on. A path of this machine stands open only within this person's own ground, and a file that is no text has no other road from here."
 manual = "manual.md"
 input = "drive_read.json"
 output = "drive_read.output.json"
@@ -59,7 +59,7 @@ capabilities = ["room.tools"]
 namespace = "bmo"
 name = "drive_write"
 title = "Write a file into a place"
-description = "Writes into a place a file read from a path on the machine this call runs on, settling a name already taken as `conflict` says; answers the entry as it now stands. A file of this machine is read for the platform administrator's account alone, and refused for every other person before the path is looked at."
+description = "Writes into a place a file read from a path on the machine this call runs on, settling a name already taken as `conflict` says; answers the entry as it now stands. A file of this machine is read only within this person's own ground, and a path outside it is refused."
 manual = "manual.md"
 input = "drive_write.json"
 output = "drive_write.output.json"

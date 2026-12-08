@@ -101,12 +101,12 @@ pub struct Place {
 pub struct Owner {
   /// The asking owner's key, as the request gave it.
   pub owner_key: String,
-  /// Whether the machine branch is this owner's.
-  pub administrator: bool,
+  /// Whether this machine's places are this owner's, as its reach reads them; false where that cannot be read.
+  pub this_machine: bool,
   /// The bytes of the files in its space; null where the storage cannot be opened.
   pub used_bytes: Option<u64>,
-  /// Its quota; null for the administrator, who has none.
-  pub quota_bytes: Option<u64>,
+  /// Its quota.
+  pub quota_bytes: u64,
 }
 
 /// What kind of location the BMO drive stands in.
@@ -143,8 +143,8 @@ pub struct Storage {
 #[serde(rename_all = "camelCase")]
 pub struct Quota {
   pub owner_key: String,
-  /// The bytes its files may hold together; null for the administrator's key.
-  pub quota_bytes: Option<u64>,
+  /// The bytes its files may hold together.
+  pub quota_bytes: u64,
   /// The bytes of the files in its space; null where the storage cannot be opened.
   pub used_bytes: Option<u64>,
   /// Whether no quota was set for the key and the default stands.
@@ -627,13 +627,4 @@ pub struct EventsQuery {
   pub after: Option<i64>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub limit: Option<u64>,
-}
-
-/// A reader's role, as the console relays it in `Owner-Role` (bmo-ui's console plugin contract, 「Roles and the
-/// owner key」).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum ConsoleRole {
-  Administrator,
-  Member,
 }

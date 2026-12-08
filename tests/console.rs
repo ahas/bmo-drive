@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use bmo_console_face::read_manifest;
-use bmo_drive::console::{ROLE, reach};
+use bmo_drive::console::reach;
 use bmo_drive::http::{Standing, router};
 use bmo_drive::settings::Settings;
 use bmo_drive::store::Store;
@@ -16,7 +16,6 @@ use serde_json::{Value, json};
 
 const TOKEN: &str = "drive-token";
 const CONSOLE_TOKEN: &str = "drive-console-token";
-const ADMINISTRATOR: &str = "qa-admin";
 const MODULE: &str = "export default { routes: [] };";
 
 /// The console bundle's project, from the repository's root.
@@ -89,9 +88,6 @@ path = "{store}"
 [node]
 address = "http://[::1]:9"
 
-[owners]
-administrator = "{ADMINISTRATOR}"
-
 [console]
 token = "{CONSOLE_TOKEN}"
 folder = "{bundle}"
@@ -121,14 +117,8 @@ async fn serve(settings: Settings) -> String {
   address
 }
 
-/// One `GET` of the service, with the token, the owner key and the role where given.
-async fn get(
-  address: &str,
-  path: &str,
-  token: Option<&str>,
-  key: Option<&str>,
-  role: Option<&str>,
-) -> reqwest::Response {
+/// One `GET` of the service, with the token and the owner key where given.
+async fn get(address: &str, path: &str, token: Option<&str>, key: Option<&str>) -> reqwest::Response {
   let mut request = reqwest::Client::new().get(format!("{address}{path}"));
 
   if let Some(token) = token {
@@ -136,9 +126,6 @@ async fn get(
   }
   if let Some(key) = key {
     request = request.header("Owner-Key", key);
-  }
-  if let Some(role) = role {
-    request = request.header("Owner-Role", role);
   }
 
   request.send().await.expect("the service answers")
@@ -149,7 +136,7 @@ async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
   let folder = scratch("manifest");
   let address = serve(settings(&folder, &built(&folder))).await;
 
-  let answered = get(&address, "/console-manifest", Some(CONSOLE_TOKEN), None, None).await;
+  let answered = get(&address, "/console-manifest", Some(CONSOLE_TOKEN), None).await;
   assert_eq!(answered.status().as_u16(), 200);
   let served: Value = answered.json().await.expect("the manifest is JSON");
   let read = read_manifest(&served, &vendored_release()).unwrap_or_else(|why| panic!("{why}"));
@@ -159,31 +146,27 @@ async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
   assert_eq!(read["serviceName"], "drive");
   assert_eq!(read["screenPath"], "/files");
   assert_eq!(read["apiPrefix"], "/");
-  assert_eq!(read["role"], ROLE.name(), "the declaration names the role the drive's own guard holds");
+  assert_eq!(
+    read["role"], "member",
+    "every member of the console reaches the drive; what each reaches is judged by relation"
+  );
   assert_eq!(read["ownerKey"], true);
   assert_eq!(read["shareReads"], json!(["/shares/{token}", "/shares/{token}/content"]));
 
   // The face is guarded by the console's credential, never by the service's own token.
-  let service =
-    get(&address, "/console-manifest", Some(TOKEN), Some(ADMINISTRATOR), Some("administrator")).await;
+  let service = get(&address, "/console-manifest", Some(TOKEN), Some("1")).await;
   assert_eq!(service.status().as_u16(), 401);
 
-  // The words are the bundle's, and the module is answered with no role, since the manifest names share reads.
+  // The words are the bundle's, and the module is answered with no key, since the manifest names share reads.
   let words: Value =
-    get(&address, read["words"].as_str().expect("a words path"), Some(CONSOLE_TOKEN), None, None)
+    get(&address, read["words"].as_str().expect("a words path"), Some(CONSOLE_TOKEN), None)
       .await
       .json()
       .await
       .expect("the words are JSON");
   assert_eq!(words["en"]["drive"]["title"], "Files");
-  let module = get(
-    &address,
-    read["bundle"].as_str().expect("a module path"),
-    Some(CONSOLE_TOKEN),
-    None,
-    None,
-  )
-  .await;
+  let module =
+    get(&address, read["bundle"].as_str().expect("a module path"), Some(CONSOLE_TOKEN), None).await;
   assert_eq!(module.status().as_u16(), 200);
   assert_eq!(module.text().await.expect("the module"), MODULE);
 }
@@ -193,52 +176,42 @@ async fn no_face_stands_where_no_bundle_is_built_and_the_routes_are_answered() {
   let folder = scratch("unbuilt");
   let address = serve(settings(&folder, &folder.join("nowhere"))).await;
 
-  let refused = get(&address, "/console-manifest", Some(CONSOLE_TOKEN), None, None).await;
+  let refused = get(&address, "/console-manifest", Some(CONSOLE_TOKEN), None).await;
   assert_eq!(refused.status().as_u16(), 404);
   let body: Value = refused.json().await.expect("a refusal in the error shape");
   assert_eq!(body["code"], "no-route");
-  assert_eq!(
-    get(&address, "/owner", Some(CONSOLE_TOKEN), Some("1"), Some("member"))
-      .await
-      .status()
-      .as_u16(),
-    200
-  );
+  assert_eq!(get(&address, "/owner", Some(CONSOLE_TOKEN), Some("1")).await.status().as_u16(), 200);
 }
 
 #[tokio::test]
-async fn every_other_route_takes_either_token_held_to_the_key_and_the_role() {
+async fn every_other_route_takes_either_token_held_to_the_key() {
   let folder = scratch("guard");
   let address = serve(settings(&folder, &built(&folder))).await;
-  let status = async |path: &str, token: Option<&str>, key: Option<&str>, role: Option<&str>| {
-    get(&address, path, token, key, role).await.status().as_u16()
+  let status = async |path: &str, token: Option<&str>, key: Option<&str>| {
+    get(&address, path, token, key).await.status().as_u16()
   };
 
   for token in [TOKEN, CONSOLE_TOKEN] {
-    assert_eq!(status("/owner", Some(token), Some("1"), Some("member")).await, 200, "{token}");
-    assert_eq!(status("/owner", Some(token), Some("1"), None).await, 403, "{token}");
+    assert_eq!(status("/owner", Some(token), Some("1")).await, 200, "{token}");
   }
 
   for path in ["/owner", "/places", "/nodes"] {
-    assert_eq!(status(path, None, Some("1"), Some("member")).await, 401, "{path}");
-    assert_eq!(status(path, Some("wrong"), Some("1"), Some("member")).await, 401, "{path}");
-    assert_eq!(status(path, Some(TOKEN), None, None).await, 403, "{path}");
-    assert_eq!(status(path, Some(TOKEN), Some("1"), Some("guest")).await, 403, "{path}");
-    assert_eq!(status(path, Some(TOKEN), None, Some("member")).await, 403, "{path}");
-    assert_eq!(status(path, Some(TOKEN), Some(""), Some("member")).await, 403, "{path}");
+    assert_eq!(status(path, None, Some("1")).await, 401, "{path}");
+    assert_eq!(status(path, Some("wrong"), Some("1")).await, 401, "{path}");
+    assert_eq!(status(path, Some(TOKEN), None).await, 403, "{path}");
+    assert_eq!(status(path, Some(TOKEN), Some("")).await, 403, "{path}");
   }
 
-  let body: Value = get(&address, "/owner", Some(TOKEN), Some("1"), None)
+  let body: Value = get(&address, "/owner", Some(TOKEN), None)
     .await
     .json()
     .await
     .expect("a refusal in the error shape");
   assert_eq!(body["code"], "forbidden");
 
-  // The node list is no key's alone: every key the role opens may ask it, and what it answers is the node
-  // service's, which stands nowhere in this harness. Who reaches which node is the reach read's (「reach」).
-  assert_eq!(status("/nodes", Some(CONSOLE_TOKEN), Some("1"), Some("administrator")).await, 502);
-  assert_eq!(status("/nodes", Some(CONSOLE_TOKEN), Some(ADMINISTRATOR), Some("member")).await, 502);
+  // The node list is no key's alone: every key may ask it, and what it answers is the node service's, which
+  // stands nowhere in this harness. Who reaches which node is the reach read's (「reach」).
+  assert_eq!(status("/nodes", Some(CONSOLE_TOKEN), Some("1")).await, 502);
 }
 
 #[test]

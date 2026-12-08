@@ -149,7 +149,7 @@
       "garage-profile-missing": "The AWS profile is missing.",
       "garage-profile-incomplete": "The AWS profile lacks a value it needs.",
       "quota-exceeded": "The drive has no room left for it within its quota.",
-      "no-quota": "The administrator's drive has no quota.",
+      "access-unchecked": "Who may do this cannot be checked right now. Try again shortly.",
       "storage-unready": "The drive's storage cannot be opened."
     }
   }

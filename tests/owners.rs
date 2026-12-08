@@ -1,8 +1,10 @@
 //! The two branches and the owners (docs/files.md, 「Owners and the two branches」, 「The BMO drive」,
-//! 「Share links」): each owner's drive its own alone, the quota judged before bytes arrive, the machines the
-//! administrator's alone, and share links that open in both branches. The service runs in this process on a
+//! 「Share links」): each owner's drive its own alone, the quota judged before bytes arrive and governed through the
+//! account service's relations, this machine whoever agency says reaches its node, and share links that open in
+//! both branches. The service runs in this process on a
 //! loopback port and is asked through its own client.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use bmo_drive::client::{ClientFailure, DriveClient};
@@ -14,8 +16,12 @@ use bmo_drive::wire::{
   ShareRequest, SharesQuery, WriteQuery,
 };
 
+use crate::standins::{
+  Held, accounts_settings, agency_settings, stand_agency, stand_nodes, stand_relations,
+};
+
 pub(crate) const TOKEN: &str = "drive-token";
-const ADMINISTRATOR: &str = "qa-admin";
+const ADMINISTRATOR: &str = "1";
 const DEFAULT_QUOTA: u64 = 5 * 1024 * 1024 * 1024;
 
 /// A folder of its own for one test, on the disk the build stands on.
@@ -28,8 +34,19 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 /// The service, its store and its spaces under `folder`, answering on a loopback port; its address. The
-/// machine branch is `administrator`'s alone.
+/// account service stood in holds `administrator` (an account id) as the platform's administrator, and agency
+/// stood in gives that account alone this machine's node.
 pub(crate) async fn served(folder: &Path, administrator: &str) -> String {
+  served_holding(folder, administrator).await.0
+}
+
+/// The same, with what the account service stood in holds.
+pub(crate) async fn served_holding(folder: &Path, administrator: &str) -> (String, Held) {
+  let (relations, held) = stand_relations(&[&format!("user:{administrator}")]).await;
+  let accounts = accounts_settings(folder, &relations);
+  let agency = stand_agency(HashMap::from([(administrator.to_owned(), vec!["here".to_owned()])])).await;
+  let agency = agency_settings(folder, &agency);
+  let node = stand_nodes().await;
   let settings = format!(
     r#"
 [server]
@@ -40,11 +57,10 @@ token = "{TOKEN}"
 path = "{store}"
 
 [node]
-address = "http://[::1]:9"
+address = "{node}"
 
-[owners]
-administrator = "{administrator}"
-
+{accounts}
+{agency}
 [storage]
 kind = "local"
 root = "{root}"
@@ -63,10 +79,10 @@ backup = "A test's storage, kept nowhere."
 
   tokio::spawn(async move { axum::serve(listener, router).await });
 
-  address
+  (address, held)
 }
 
-/// The same, with the machine branch the tests' own administrator key holds.
+/// The same, with the tests' own administrator account.
 async fn serve(folder: &Path) -> String {
   served(folder, ADMINISTRATOR).await
 }
@@ -141,8 +157,8 @@ async fn a_write_past_the_quota_is_refused_before_anything_changes() {
   let (administrator, owner) = (client(&address, ADMINISTRATOR), client(&address, "7"));
 
   let fresh = client(&address, "8").owner().await.expect("an owner is read");
-  assert!(!fresh.administrator);
-  assert_eq!(fresh.quota_bytes, Some(DEFAULT_QUOTA));
+  assert!(!fresh.this_machine);
+  assert_eq!(fresh.quota_bytes, DEFAULT_QUOTA);
   assert_eq!(fresh.used_bytes, Some(0));
 
   let set = administrator
@@ -154,7 +170,7 @@ async fn a_write_past_the_quota_is_refused_before_anything_changes() {
     )
     .await
     .expect("the quota is set");
-  assert_eq!(set.quota_bytes, Some(10));
+  assert_eq!(set.quota_bytes, 10);
   assert!(!set.defaulted);
 
   owner
@@ -189,36 +205,55 @@ async fn a_write_past_the_quota_is_refused_before_anything_changes() {
   assert_eq!(status(copied), (413, "quota-exceeded".into()));
 
   let read = administrator.quota("7").await.expect("the quota is read");
-  assert_eq!((read.quota_bytes, read.used_bytes), (Some(10), Some(9)));
+  assert_eq!((read.quota_bytes, read.used_bytes), (10, Some(9)));
 
   let back = administrator
     .set_quota("7", &QuotaRequest { quota_bytes: None })
     .await
     .expect("the quota returns to the default");
-  assert_eq!((back.quota_bytes, back.defaulted), (Some(DEFAULT_QUOTA), true));
+  assert_eq!((back.quota_bytes, back.defaulted), (DEFAULT_QUOTA, true));
 
+  // The administrator's own space keeps a quota like every other.
   let own = administrator.owner().await.expect("the administrator is read");
-  assert!(own.administrator);
-  assert_eq!(own.quota_bytes, None);
+  assert!(own.this_machine);
+  assert_eq!(own.quota_bytes, DEFAULT_QUOTA);
+  let mine = administrator
+    .set_quota(
+      ADMINISTRATOR,
+      &QuotaRequest {
+        quota_bytes: Some(DEFAULT_QUOTA * 2),
+      },
+    )
+    .await
+    .expect("the administrator sets its own quota");
+  assert_eq!(mine.quota_bytes, DEFAULT_QUOTA * 2);
+
+  // An owner views its own quota and sets none, and another owner's quota stays closed to it.
+  assert_eq!(
+    owner.quota("7").await.expect("the owner reads its own quota").quota_bytes,
+    DEFAULT_QUOTA
+  );
   assert_eq!(
     status(
-      administrator
+      owner
         .set_quota(
-          ADMINISTRATOR,
+          "7",
           &QuotaRequest {
-            quota_bytes: Some(1)
+            quota_bytes: Some(1 << 40)
           }
         )
         .await
         .unwrap_err()
-    ),
-    (422, "no-quota".into())
+    )
+    .0,
+    403
   );
-  assert_eq!(status(owner.quota("7").await.unwrap_err()).0, 403);
+  assert_eq!(status(owner.quota("8").await.unwrap_err()).0, 403);
+  assert_eq!(status(owner.quota("not-an-account").await.unwrap_err()).0, 403);
 }
 
 #[tokio::test]
-async fn the_machines_are_the_administrators_alone() {
+async fn the_machine_is_whoever_reaches_its_node_and_the_storage_whoever_governs_drive() {
   let folder = scratch("machines");
   let address = serve(&folder).await;
   let (administrator, owner) = (client(&address, ADMINISTRATOR), client(&address, "3"));
@@ -255,7 +290,7 @@ async fn the_machines_are_the_administrators_alone() {
     panic!("a member's read of the machine is refused 403");
   };
   assert_eq!(refusal.code, "forbidden");
-  assert!(refusal.who_may.is_some_and(|who| who.contains("administrator")));
+  assert!(refusal.who_may.is_some_and(|who| who.contains("reach read")));
   assert!(refusal.next.is_some());
   assert_eq!(status(owner.entries(&volume, &EntriesQuery::default()).await.unwrap_err()).0, 403);
   assert_eq!(
@@ -271,7 +306,15 @@ async fn the_machines_are_the_administrators_alone() {
     .0,
     403
   );
-  assert_eq!(status(owner.storage().await.unwrap_err()).0, 403);
+  let ClientFailure::Answered {
+    status: 403,
+    answer: Some(refusal),
+    ..
+  } = owner.storage().await.unwrap_err()
+  else {
+    panic!("a member's read of the storage is refused 403");
+  };
+  assert!(refusal.who_may.is_some_and(|who| who.contains("admin on drive/service:root")));
 }
 
 #[tokio::test]

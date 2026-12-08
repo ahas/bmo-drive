@@ -15,6 +15,8 @@ use bmo_drive::wire::{
   ShareKind, SharePermission, ShareRequest, SharedContentQuery, SharedQuery, WriteQuery,
 };
 
+use crate::standins::{Held, Tuple, accounts_settings, stand_relations};
+
 const TOKEN: &str = "drive-token";
 const OWNER: &str = "4";
 const MEMBER: &str = "6";
@@ -32,6 +34,19 @@ fn scratch(name: &str) -> PathBuf {
 
 /// The service, its store and its spaces under `folder`, answering on a loopback port; its address.
 async fn serve(folder: &Path) -> String {
+  serve_holding(folder).await.0
+}
+
+/// The same, with what the account service stood in holds.
+async fn serve_holding(folder: &Path) -> (String, Held) {
+  let (relations, held) = stand_relations(&[]).await;
+
+  (serve_asking(folder, &relations).await, held)
+}
+
+/// The same, asking the account service at `relations`.
+async fn serve_asking(folder: &Path, relations: &str) -> String {
+  let accounts = accounts_settings(folder, relations);
   let settings = format!(
     r#"
 [server]
@@ -44,9 +59,7 @@ path = "{store}"
 [node]
 address = "http://[::1]:9"
 
-[owners]
-administrator = "qa-admin"
-
+{accounts}
 [storage]
 kind = "local"
 root = "{root}"
@@ -106,7 +119,7 @@ async fn read(reader: &DriveClient, id: i64, path: &str) -> Result<Vec<u8>, (u16
 #[tokio::test]
 async fn a_file_shared_is_read_by_its_member_alone_until_the_share_ends() {
   let folder = scratch("file");
-  let address = serve(&folder).await;
+  let (address, held) = serve_holding(&folder).await;
   let (owner, member, stranger) =
     (client(&address, OWNER), client(&address, MEMBER), client(&address, STRANGER));
   let holder = DriveClient::new(&address, TOKEN);
@@ -133,6 +146,15 @@ async fn a_file_shared_is_read_by_its_member_alone_until_the_share_ends() {
     panic!("one member share is made: {made:?}")
   };
   assert_eq!((share.user.as_str(), share.permission), (MEMBER, SharePermission::Read));
+  let membership = Tuple {
+    subject: format!("user:{MEMBER}"),
+    relation: "member".into(),
+    object: format!("drive/share:{}", share.id),
+  };
+  assert!(
+    held.lock().unwrap().contains(&membership),
+    "the account service holds the member's relation"
+  );
 
   let listed = owner
     .member_shares(&MemberSharesQuery {
@@ -163,7 +185,15 @@ async fn a_file_shared_is_read_by_its_member_alone_until_the_share_ends() {
   let own = member.content("drive", "plan.txt", &ContentQuery::default(), None).await;
   assert_eq!(own.err().map(status).map(|(code, _)| code), Some(404));
 
+  // The share opens by the relation alone: taken off in the account service, the row opens nothing.
+  held.lock().unwrap().remove(&membership);
+  assert_eq!(read(&member, share.id, "").await, Err((404, "not-found".into())));
+  assert!(member.shared(&SharedQuery::default()).await.expect("listed").items.is_empty());
+  held.lock().unwrap().insert(membership.clone());
+  assert_eq!(read(&member, share.id, "").await, Ok(b"the plan".to_vec()));
+
   owner.delete_member_share(share.id).await.expect("the owner takes the member off");
+  assert!(!held.lock().unwrap().contains(&membership), "the member's relation goes with the share");
 
   assert_eq!(read(&member, share.id, "").await, Err((404, "not-found".into())));
   assert!(member.shared(&SharedQuery::default()).await.expect("listed").items.is_empty());
@@ -284,4 +314,52 @@ async fn a_share_opens_reading_alone_and_never_to_its_owner() {
     (422, "read-only".into())
   );
   assert_eq!(status(stranger.delete_member_share(id).await.unwrap_err()).0, 404);
+}
+
+#[tokio::test]
+async fn where_the_account_service_cannot_be_asked_nothing_is_shared_and_nothing_stays() {
+  let folder = scratch("unchecked");
+  // Nothing answers on the discard port, so no relation can be written or checked.
+  let address = serve_asking(&folder, "http://127.0.0.1:9").await;
+  let owner = client(&address, OWNER);
+
+  owner
+    .write_content("drive", "plan.txt", &WriteQuery::default(), b"the plan".to_vec())
+    .await
+    .expect("the owner's own drive needs no relation");
+
+  let refused = owner
+    .create_member_shares(&asked("plan.txt", &[MEMBER], SharePermission::Read))
+    .await
+    .unwrap_err();
+  assert_eq!(status(refused), (503, "access-unchecked".into()));
+
+  let listed = owner
+    .member_shares(&MemberSharesQuery {
+      place_name: "drive".into(),
+      path: "plan.txt".into(),
+      ..Default::default()
+    })
+    .await
+    .expect("the owner lists the file's members");
+  assert!(listed.items.is_empty(), "the share refused leaves no row: {listed:?}");
+  assert_eq!(status(owner.quota(OWNER).await.unwrap_err()), (503, "access-unchecked".into()));
+}
+
+#[tokio::test]
+async fn a_member_named_by_no_account_is_refused() {
+  let folder = scratch("no-account");
+  let address = serve(&folder).await;
+  let owner = client(&address, OWNER);
+
+  owner
+    .write_content("drive", "plan.txt", &WriteQuery::default(), b"the plan".to_vec())
+    .await
+    .expect("the owner writes");
+
+  let refused = owner
+    .create_member_shares(&asked("plan.txt", &["tester"], SharePermission::Read))
+    .await
+    .unwrap_err();
+  assert_eq!(status(refused).0, 400);
 }

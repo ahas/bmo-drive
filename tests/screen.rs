@@ -53,7 +53,7 @@ const refusing = {
 const shares = [{ id: 4, place: "shared:4", owner: "3", name: "plans", kind: "folder" }];
 const member = { viewer: "7", space: { place: "drive" }, machines: [], shared: shares };
 // The machines stand where the owner reaches them: this owner holds this machine.
-const administrator = {
+const machineHolder = {
   viewer: "1",
   space: { place: "drive" },
   machines: [{ key: "local", name: "host", local: true, disks: [], garage: null, error: null, errorCode: null }],
@@ -70,11 +70,11 @@ const out = {
   reload: memory.startingPlace(deep, memory.rememberedPlace(store, "7"), member, "drive"),
   remembered: memory.startingPlace(null, memory.rememberedPlace(store, "7"), member, "drive"),
   other: memory.rememberedPlace(store, "9"),
-  administrator: memory.startingPlace(null, memory.rememberedPlace(store, "1"), administrator, "volume:/"),
+  machineHolder: memory.startingPlace(null, memory.rememberedPlace(store, "1"), machineHolder, "volume:/"),
   unreached: memory.startingPlace(null, { place: "volume:/", path: "srv" }, member, "drive"),
   share: memory.startingPlace(null, inShare, member, "drive"),
   shareEnded: memory.startingPlace(null, inShare, { ...member, shared: [] }, "drive"),
-  shareOfAnother: memory.startingPlace(null, inShare, administrator, "volume:/"),
+  shareOfAnother: memory.startingPlace(null, inShare, machineHolder, "volume:/"),
   nothing: memory.startingPlace(null, null, member, "drive"),
   refused: (memory.rememberPlace(refusing, "7", deep), memory.forgetPlace(refusing, "7"), memory.rememberedPlace(refusing, "7")),
   garbled: (store.setItem("bmo-drive.files.place:8", "{not json"), memory.rememberedPlace(store, "8"))
@@ -138,7 +138,7 @@ fn the_screen_opens_where_the_address_or_the_viewer_left_it() {
   // With no folder in the address, the viewer's own last folder.
   assert_eq!(out["remembered"], json!({"place": "drive", "path": "photos/2024"}));
   assert_eq!(out["other"], Value::Null);
-  assert_eq!(out["administrator"], json!({"place": "volume:/", "path": "srv"}));
+  assert_eq!(out["machineHolder"], json!({"place": "volume:/", "path": "srv"}));
   // A place the viewer no longer reaches, or nothing remembered: the first place's top.
   assert_eq!(out["unreached"], json!({"place": "drive", "path": ""}));
   assert_eq!(out["nothing"], json!({"place": "drive", "path": ""}));

@@ -59,19 +59,6 @@ impl Store {
   pub fn pool(&self) -> &SqlitePool {
     &self.pool
   }
-
-  /// Every link and kept event that names no owner given to `owner`, the administrator's key
-  /// (`docs/files.md`, 「What a link is」).
-  pub async fn adopt(&self, owner: &str) -> Result<(), StoreError> {
-    for statement in [
-      "UPDATE file_shares SET owner = $1 WHERE owner = ''",
-      "UPDATE events SET owner = $1 WHERE owner = ''",
-    ] {
-      sqlx::query(statement).bind(owner).execute(&self.pool).await?;
-    }
-
-    Ok(())
-  }
 }
 
 /// A record naming every migration of the last release before 1.0.0, and nothing else, rewritten to name the

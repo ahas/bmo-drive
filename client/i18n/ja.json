@@ -149,7 +149,7 @@
       "garage-profile-missing": "AWS プロファイルがありません。",
       "garage-profile-incomplete": "AWS プロファイルに必要な値がありません。",
       "quota-exceeded": "ドライブの容量上限を超えるため保存できません。",
-      "no-quota": "管理者のドライブには容量上限がありません。",
+      "access-unchecked": "現在、権限を確認できません。しばらくしてからもう一度お試しください。",
       "storage-unready": "ドライブのストレージを開けません。"
     }
   }

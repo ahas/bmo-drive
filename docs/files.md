@@ -29,22 +29,22 @@ flowchart TD
 ## Owners and the two branches
 
 - **Every request but a link's own reading and the console face's routes acts for an
-  owner,** named by an opaque owner key the caller hands with it beside the role the reader holds
-  (`docs/api.md`, 「Owners」). The console sets both from the person signed in; this service never learns
-  who the person is, only the key, compared exactly, and the role, which opens the routes to a member and
-  an administrator alike.
+  owner,** named by an opaque owner key the caller hands with it (`docs/api.md`, 「Owners」). The console sets
+  it from the person signed in; this service never learns who the person is, only the key, compared exactly.
+- **Who reaches what is a relation the account service holds,** between an account, the organisation it stands
+  in and what this service keeps: each owner owns its space, a member holds its member share, and whoever
+  governs an owner governs that owner's space by the account service's own rules. The service keeps no
+  permission rule and no standing of its own.
 - **The files split in two branches:**
   - **the machines:** this machine's volumes, its Garage and the nodes' volumes (「The machines」, 「The
     places」). Each machine is reached by the accounts agency's node records name on it, one rule for every
     account: a person's own PC is that person's, as every machine is its own people's. To a key no record
     names on a machine none of its places is listed, and the machine asked for is refused as its own
-    people's, naming whose it is and the owner's own drive as the next step. The platform's shared nodes,
-    the ones no record names, are reached besides by the administrator, the owner whose key the settings
-    name as the administrator's, and that key reaches no other person's own machine. Where the settings
-    name no agency to read the records from, or agency answers no such read at all, every machine stands as
-    the administrator's alone.
-  - **the BMO drive:** one personal space for every owner key, the administrator's among them (「The BMO
-    drive」). Each owner sees only their own.
+    people's, naming whose it is and the owner's own drive as the next step. Agency judges that reach,
+    the platform's shared nodes among it, by its records and the account service's relations. Where the
+    settings name no agency, or agency answers no such read at all, no key reaches any machine.
+  - **the BMO drive:** one personal space for every owner key (「The BMO drive」). Each owner sees only
+    their own.
 - **A caller learns which places are its from the service,** never from a name: the listing answers the
   drive beside the machines the asking owner reaches, and the node list answers only those nodes, so a
   screen draws the machines for whoever reaches them without knowing who that is.
@@ -52,8 +52,7 @@ flowchart TD
 ## The machines
 
 - **Every drive of every machine is walked by its own people:** this machine, and each node of the node
-  list, each by the accounts its records name, and the platform's shared nodes by the administrator
-  besides. The service keeps no list of machines of its own and no ownership of its own: it reads the node
+  list, each by the accounts agency's reach read names on it. The service keeps no list of machines of its own and no ownership of its own: it reads the node
   list from the node service and each owner's reach from agency whenever a machine is asked for, answers
   the nodes as the list names them within that reach, and knows a node it is asked for by its name there.
   One owner's reach is read again within a quarter-minute at most, so one folder walking many pages asks
@@ -165,7 +164,7 @@ flowchart TD
 ### Quotas
 
 - **Each owner's space has a quota,** the bytes its files may hold together: the settings' default, 5 GiB,
-  unless the administrator set another for that owner. The administrator's own space has none.
+  unless whoever governs that owner set another. Every space has one, a platform administrator's among them.
 - **Usage is the bytes of the files in the space,** counted at each asking by walking the space; folders
   and links count nothing.
 - **A write is judged before it starts.** A file written, or entries copied into the space, whose bytes
@@ -177,7 +176,8 @@ flowchart TD
     pass the quota by what the later one carries.
 - **A quota set below the usage** refuses every write that adds bytes until files are deleted; nothing is
   deleted for it.
-- **The administrator reads and sets each owner's quota** by the owner's key (`docs/api.md`, 「Owners」).
+- **An owner reads its own quota, and whoever governs it sets it,** by the owner's key, as the account
+  service's relations on that owner's space allow (`docs/api.md`, 「Owners」).
 
 ## Paths and the fence
 
@@ -347,8 +347,6 @@ flowchart TD
 - **Links work in both branches.** A link of a machine place belongs to the owner that made it, the owner
   who reaches that place; a link of `drive` opens the space of the owner it was made for, whoever later
   holds it.
-- **A row that names no owner is the administrator's,** and the service writes the administrator's key into
-  it as it starts: the old archive's links arrive with none.
 - **The token is the whole of the link:** wide, random and URL-safe, so no place or path can be read out of
   it or altered in it.
   - It never begins with a dash: a token is handed on command lines, such as the command's `--remove` or a
@@ -391,7 +389,8 @@ flowchart TD
 - **On the Files screen** of this repository's console plugin bundle, a file or folder is shared from its
   context menu and from the toolbar's menu through bmo-ui's one share dialog, and the screen lists the
   owner's live links.
-- **From a shell, `bmo-drive file share`,** acting for the administrator (`docs/api.md`, 「The command」):
+- **From a shell, `bmo-drive file share`,** acting for the key the settings' `owners.command` names
+  (`docs/api.md`, 「The command」):
   - `bmo-drive file share <path> [--days <n> | --forever]`: a link for a file or folder on this machine, the
     path read as it stands on this machine and given to the volume it lies on, the deepest mount point that
     holds it;
@@ -421,8 +420,10 @@ flowchart TD
   key, the account key the console writes for them. Who the members of the company are is the console's
   (bmo-ui's `docs/console-bundles.md`, 「The people directory」); this service never learns who a key
   belongs to, and keeps the keys it is given.
-- **This service keeps who an entry is shared with:** it alone reads and writes the member share rows in its
-  own store, and judges every reading a member asks for against them.
+- **This service keeps what an entry is shared as, and the account service who holds it:** the member share
+  rows stand in this service's store, and each row's member holds the relation `member` on that share in the
+  account service. A reading a member asks for opens only where both stand, so a share taken off in either
+  place reads nothing.
 
 ### What a member share is
 

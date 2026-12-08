@@ -4,8 +4,8 @@ import type { components } from "../../shared/openapi";
 
 type Wire = components["schemas"];
 
-// A stand-in for the drive service behind the screen's relay address (docs/api.md): an owner who is no
-// administrator, with the drive, its one folder `docs` and the file `readme.txt` in it, and what is uploaded
+// A stand-in for the drive service behind the screen's relay address (docs/api.md): an owner who does not
+// reach this machine's node, with the drive, its one folder `docs` and the file `readme.txt` in it, and what is uploaded
 // kept, so a listing read again holds it. It answers only the routes the screen reads on opening a folder and on
 // choosing a file, the upload's content route and the copy route, which it records and answers as done; any other
 // is answered 404 and counted, so a test sees a route the screen began asking that the stand-in does not hold. The
@@ -55,7 +55,7 @@ function listing(state: StandIn, folder: string): Wire["Entry"][] {
   return [...standing, ...made];
 }
 
-const OWNER: Wire["Owner"] = { administrator: false, ownerKey: "owner-a", quotaBytes: null, usedBytes: 0 };
+const OWNER: Wire["Owner"] = { thisMachine: false, ownerKey: "owner-a", quotaBytes: 5 * 1024 ** 3, usedBytes: 0 };
 
 const PLACE: Wire["Place"] = {
   name: DRIVE,

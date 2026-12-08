@@ -149,7 +149,7 @@
       "garage-profile-missing": "AWS 프로필이 없습니다.",
       "garage-profile-incomplete": "AWS 프로필에 필요한 값이 빠져 있습니다.",
       "quota-exceeded": "드라이브 용량 한도를 넘어 저장할 수 없습니다.",
-      "no-quota": "관리자 드라이브에는 용량 한도가 없습니다.",
+      "access-unchecked": "지금은 권한을 확인할 수 없습니다. 잠시 뒤 다시 해 보세요.",
       "storage-unready": "드라이브 저장소를 열 수 없습니다."
     }
   }

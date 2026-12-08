@@ -23,7 +23,7 @@
       "type": "string"
     },
     "saveTo": {
-      "description": "Where to write the file on the machine this call runs on, from its root: the whole file goes there and\nits bytes stand in no answer. A file of this machine is written for the platform administrator's account\nalone, and refused for every other person before the path is looked at.",
+      "description": "Where to write the file on the machine this call runs on, from its root: the whole file goes there and\nits bytes stand in no answer. It is written only within this person's own ground: the whole machine where\nthey reach this machine's node, else the folders of their own; a path outside is refused.",
       "type": [
         "string",
         "null"

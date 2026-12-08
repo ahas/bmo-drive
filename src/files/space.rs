@@ -9,12 +9,13 @@ use std::sync::Arc;
 
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use sqlx::Row;
 
 use super::drives::Volume;
 use super::guard::Guard;
-use super::{Place, Places, Within, free_bytes, io_refusal, no_place};
+use super::{Place, Places, Within, io_refusal, no_place, reach};
+use crate::access;
 use crate::events::now_ms;
 use crate::http::{Call, Refused, Route, Standing, answer};
 use crate::owner::Owner;
@@ -113,16 +114,53 @@ async fn quota_set(standing: &Standing, key: &str) -> Result<Option<u64>, Refuse
     .map_err(|why| Refused::failed(format!("the quotas could not be read: {why}")))
 }
 
-/// An owner's quota, null for the administrator, and whether the default stands for it.
-async fn quota_of(standing: &Standing, owner: &Owner) -> Result<(Option<u64>, bool), Refused> {
-  if owner.administrator {
-    return Ok((None, false));
-  }
-
+/// An owner's quota, and whether the default stands for it.
+async fn quota_of(standing: &Standing, owner: &Owner) -> Result<(u64, bool), Refused> {
   Ok(match quota_set(standing, &owner.key).await? {
-    Some(bytes) => (Some(bytes), false),
-    None => (Some(standing.settings.quota.default_bytes), true),
+    Some(bytes) => (bytes, false),
+    None => (standing.settings.quota.default_bytes, true),
   })
+}
+
+/// The relation object of `key`'s space, which its owner owns and whoever governs that owner governs.
+pub fn space_object(key: &str) -> String {
+  format!("drive/space:{key}")
+}
+
+/// The keys whose space this process has written the owner of.
+/// Writes that `key` owns its space, once in a service's life: the space is the key's whatever the account
+/// service answers, and the relation lets whoever governs the key govern its quota. One the account service does
+/// not take is tried again on the key's next call.
+async fn own_space(standing: &Standing, key: &str) {
+  let fresh = standing
+    .owned
+    .lock()
+    .unwrap_or_else(|poisoned| poisoned.into_inner())
+    .insert(key.to_owned());
+
+  if fresh && !access::own(&standing.web, key, space_object(key)).await {
+    standing.owned.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(key);
+  }
+}
+
+/// The keys of the spaces standing under the root, each folder's name read back to its key; none where the
+/// storage cannot be opened.
+pub fn space_keys(settings: &Settings) -> Vec<String> {
+  let Ok(root) = root(settings) else {
+    return Vec::new();
+  };
+
+  fs::read_dir(root)
+    .into_iter()
+    .flatten()
+    .flatten()
+    .filter(|one| one.file_type().is_ok_and(|kind| kind.is_dir()))
+    .filter_map(|one| {
+      let name = one.file_name().into_string().ok()?;
+
+      percent_decode_str(&name).decode_utf8().ok().map(|key| key.into_owned())
+    })
+    .collect()
 }
 
 /// What a space with a quota still takes: its folder and the bytes its files may hold together.
@@ -208,6 +246,8 @@ impl Space {
 
     let (quota, _) = quota_of(standing, owner).await?;
 
+    own_space(standing, &owner.key).await;
+
     Ok(Self {
       volume: Ok(Volume {
         place: SPACE.to_owned(),
@@ -216,7 +256,7 @@ impl Space {
         // Nothing in an owner's space is protected from its owner (`docs/files.md`, 「The BMO drive」).
         guard: Arc::new(Guard::default()),
       }),
-      room: quota.map(|quota| Room { folder, quota }),
+      room: Some(Room { folder, quota }),
     })
   }
 }
@@ -249,19 +289,15 @@ async fn usage_of(settings: &Settings, key: &str) -> Result<Option<u64>, Refused
   }
 }
 
-/// The asking owner's drive as a place of the places list: what is left of its quota, or for the
-/// administrator what is free where the root stands.
+/// The asking owner's drive as a place of the places list: what is left of its quota.
 pub(super) async fn space_place(owner: &Owner, standing: &Standing) -> Result<wire::Place, Refused> {
   let settings = &standing.settings;
   let (free_bytes, reason) = match root(settings) {
     Err(reason) => (None, Some(reason)),
-    Ok(root) => {
-      let free = match quota_of(standing, owner).await?.0 {
-        Some(quota) => usage_of(settings, &owner.key).await?.map(|used| quota.saturating_sub(used)),
-        None => free_bytes(&root.to_string_lossy()).await,
-      };
+    Ok(_) => {
+      let quota = quota_of(standing, owner).await?.0;
 
-      (free, None)
+      (usage_of(settings, &owner.key).await?.map(|used| quota.saturating_sub(used)), None)
     }
   };
 
@@ -278,7 +314,7 @@ pub(super) async fn space_place(owner: &Owner, standing: &Standing) -> Result<wi
   })
 }
 
-/// What the asking owner may reach: whether the machine branch is its, and its drive's usage and quota.
+/// What the asking owner may reach: whether this machine's places are its, and its drive's usage and quota.
 pub struct OwnerRead;
 
 impl Route for OwnerRead {
@@ -289,12 +325,13 @@ impl Route for OwnerRead {
     let owner = call.owner()?;
     let standing = call.standing();
     let (quota_bytes, _) = quota_of(standing, &owner).await?;
+    let this_machine = reach::of(&owner, standing).await.is_ok_and(|reach| reach.here().is_ok());
 
     Ok(answer(
       StatusCode::OK,
       wire::Owner {
         owner_key: owner.key.clone(),
-        administrator: owner.administrator,
+        this_machine,
         used_bytes: usage_of(&standing.settings, &owner.key).await?,
         quota_bytes,
       },
@@ -304,7 +341,7 @@ impl Route for OwnerRead {
 
 crate::route!(OwnerRead);
 
-/// Where the BMO drive stands and how it is kept, as the settings state it; the administrator's alone.
+/// Where the BMO drive stands and how it is kept, as the settings state it; for whoever governs the service.
 pub struct StorageRead;
 
 impl Route for StorageRead {
@@ -312,9 +349,12 @@ impl Route for StorageRead {
   const PATH: &'static str = "/storage";
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    call.owner()?.administrator_only("the storage")?;
+    let standing = call.standing();
 
-    let settings = &call.standing().settings;
+    access::require(standing, &call.owner()?, access::ADMIN, access::SERVICE.to_owned(), "the storage")
+      .await?;
+
+    let settings = &standing.settings;
     let storage = &settings.storage;
     let (kind, location) = match storage.kind {
       StorageKind::Local => (wire::StorageKind::Local, storage.root.clone()),
@@ -339,13 +379,17 @@ impl Route for StorageRead {
 
 crate::route!(StorageRead);
 
-/// The owner a quota route's path names, asked by the administrator alone.
-async fn quota_owner(call: &mut Call) -> Result<Owner, Refused> {
-  call.owner()?.administrator_only("a quota")?;
-
+/// The owner a quota route's path names, asked by an owner holding `relation` on that owner's space: `viewer` to
+/// read it, which its own owner holds, and `admin` to set it, which only whoever governs that owner holds.
+async fn quota_owner(call: &mut Call, relation: &'static str) -> Result<Owner, Refused> {
+  let asking = call.owner()?;
   let key = call.path_param("ownerKey").await?;
+  let owner = Owner::keyed(Some(&key))?;
 
-  Owner::keyed(Some(&key), &call.standing().settings)
+  own_space(call.standing(), &owner.key).await;
+  access::require(call.standing(), &asking, relation, space_object(&owner.key), "a quota").await?;
+
+  Ok(owner)
 }
 
 /// One owner's quota as it stands, with its usage.
@@ -368,7 +412,7 @@ impl Route for QuotaRead {
   const PATH: &'static str = "/quotas/{ownerKey}";
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    let owner = quota_owner(&mut call).await?;
+    let owner = quota_owner(&mut call, access::VIEWER).await?;
 
     Ok(answer(StatusCode::OK, quota_answer(call.standing(), &owner).await?))
   }
@@ -384,12 +428,8 @@ impl Route for QuotaSet {
   const PATH: &'static str = "/quotas/{ownerKey}";
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    let owner = quota_owner(&mut call).await?;
+    let owner = quota_owner(&mut call, access::ADMIN).await?;
     let asked: QuotaRequest = call.body().await?;
-
-    if owner.administrator {
-      return Err(Refused::rule("no-quota", "the administrator's own space has no quota"));
-    }
 
     let pool = call.standing().store.pool();
     let written = match asked.quota_bytes {

@@ -50,8 +50,7 @@ export interface FileSpace {
   place: string;
   // Null where the storage cannot be opened.
   usedBytes: number | null;
-  // Null where the owner has no quota.
-  quotaBytes: number | null;
+  quotaBytes: number;
   error: string | null;
   errorCode: string | null;
 }

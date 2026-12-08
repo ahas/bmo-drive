@@ -2,10 +2,10 @@
 //! (`docs/api.md`, 「Conventions」).
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::extract::{FromRequestParts, Query, RawPathParams, Request, State};
@@ -21,9 +21,10 @@ use serde_json::{Map, Value, json};
 
 use crate::clients::agency::Agency;
 use crate::clients::node::Node;
+use crate::clients::web::Web;
 use crate::console;
 use crate::events::Events;
-use crate::owner::{OWNER_KEY, OWNER_ROLE, Owner};
+use crate::owner::{OWNER_KEY, Owner};
 use crate::settings::Settings;
 use crate::store::Store;
 
@@ -240,6 +241,10 @@ pub struct Standing {
   pub node: Node,
   /// Agency's control port, read for the nodes each owner reaches.
   pub agency: Agency,
+  /// The account service, asked who holds a relation on what this service keeps.
+  pub web: Web,
+  /// The keys whose space ownership the account service has been told in this service's life.
+  pub owned: Arc<Mutex<HashSet<String>>>,
   /// The service's event stream.
   pub events: Events,
   /// The console face, built from the declaration, the bundle's folder and the console credential, or why none
@@ -251,6 +256,7 @@ impl Standing {
   pub fn new(settings: Settings, store: Store) -> Self {
     let node = Node::new(&settings.node.address, &settings.node.token);
     let agency = Agency::new(&settings.agency.address, settings.agency.token_file.clone());
+    let web = Web::new(&settings.accounts.address, settings.accounts.token_file.clone());
     let events = Events::new(store.clone());
     let face = console::face_of(&settings);
 
@@ -259,6 +265,8 @@ impl Standing {
       store,
       node,
       agency,
+      web,
+      owned: Arc::default(),
       events,
       face,
     }
@@ -330,14 +338,9 @@ impl Call {
       .map_err(|why| Refused::bad_request(format!("the body is not the route's: {why}")))
   }
 
-  /// The owner the request acts for, read from its `Owner-Key`, held by a reader in its `Owner-Role`
-  /// (`docs/api.md`, 「Owners」).
+  /// The owner the request acts for, read from its `Owner-Key` (`docs/api.md`, 「Owners」).
   pub fn owner(&self) -> Result<Owner, Refused> {
-    Owner::checked(
-      self.header(OWNER_KEY).as_deref(),
-      self.header(OWNER_ROLE).as_deref(),
-      &self.standing.settings,
-    )
+    Owner::keyed(self.header(OWNER_KEY).as_deref())
   }
 
   /// Whether the caller asks for JSON rather than a stream.

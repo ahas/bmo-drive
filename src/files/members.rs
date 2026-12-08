@@ -3,8 +3,9 @@
 //! member's readings of what is shared with them.
 //!
 //! The row, never the request, names the owner, the place and the path, so a member's reading reaches the
-//! one entry it was written for, cut down to it, in the places of the owner who shared it, and only for the
-//! key the row names as its member. Reading is all a member share opens.
+//! one entry it was written for, cut down to it, in the places of the owner who shared it. Who reads it is the
+//! account service's relation: the row's member holds `member` on the share's object, written when it is shared
+//! and removed before the row goes, and every reading asks it. Reading is all a member share opens.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -21,6 +22,8 @@ use super::{
   Kind, Places, Span, Within, asked_range, is_folder, listed_page, not_folder, not_found, places_of,
   read_answer,
 };
+use crate::access::{self, MEMBER};
+use crate::clients::web::Tuple;
 use crate::events::now_ms;
 use crate::http::{Call, Refused, Route, Standing, answer};
 use crate::owner::Owner;
@@ -69,6 +72,11 @@ impl Grant {
     })
   }
 
+  /// The relation that lets its member read it.
+  fn tuple(&self) -> Option<Tuple> {
+    Tuple::person(&self.member, MEMBER, share_object(self.id))
+  }
+
   /// The share as its owner is told of it.
   fn member_share(&self) -> MemberShare {
     MemberShare {
@@ -113,6 +121,37 @@ async fn read(store: &SqlitePool, statement: Statement) -> Result<Vec<Grant>, Re
   rows.iter().map(Grant::of_row).collect::<Result<_, _>>().map_err(store_failed)
 }
 
+/// The relation object of member share `id`.
+fn share_object(id: i64) -> String {
+  format!("drive/share:{id}")
+}
+
+/// The relations every member share standing in the store asks for, written again at each start so a share
+/// standing before its relation was written is read as it was granted.
+pub async fn relations(store: &SqlitePool) -> Result<Vec<Tuple>, Refused> {
+  Ok(
+    read(store, sqlx::query(select!("ORDER BY id")))
+      .await?
+      .iter()
+      .filter_map(Grant::tuple)
+      .collect(),
+  )
+}
+
+/// Of `grants`, those whose member holds `member` on them, as the account service answers.
+async fn held(standing: &Standing, member: &Owner, grants: Vec<Grant>) -> Result<Vec<Grant>, Refused> {
+  let asked: Vec<_> = grants.iter().map(|grant| (MEMBER, share_object(grant.id))).collect();
+  let answers = access::holds_each(standing, member, &asked).await?;
+
+  Ok(
+    grants
+      .into_iter()
+      .zip(answers)
+      .filter_map(|(grant, holds)| holds.then_some(grant))
+      .collect(),
+  )
+}
+
 fn no_share() -> Refused {
   Refused::not_found("no such member share")
 }
@@ -138,6 +177,10 @@ fn members_asked(users: Vec<String>, owner: &Owner) -> Result<BTreeSet<String>, 
 
   if users.contains(&owner.key) {
     return Err(Refused::rule("own-share", "an owner shares with others alone"));
+  }
+
+  if let Some(user) = users.iter().find(|user| Tuple::person(user, MEMBER, String::new()).is_none()) {
+    return Err(Refused::bad_request(format!("the member key {user} is no account's id")));
   }
 
   Ok(users.into_iter().collect())
@@ -210,6 +253,11 @@ impl Route for MemberSharesCreate {
     let path = within.joined();
     let at = now_ms();
     let store = standing.store.pool();
+    let standing_before = sqlx::query(select!("WHERE owner = $1 AND place = $2 AND path = $3"))
+      .bind(owner.key.clone())
+      .bind(asked.place_name.clone())
+      .bind(path.clone());
+    let before: BTreeSet<i64> = read(store, standing_before).await?.iter().map(|grant| grant.id).collect();
     let mut writing = store.begin().await.map_err(store_failed)?;
 
     for member in &members {
@@ -234,18 +282,46 @@ impl Route for MemberSharesCreate {
       .bind(owner.key)
       .bind(asked.place_name)
       .bind(path);
-    let items = read(store, statement)
+    let grants: Vec<Grant> = read(store, statement)
       .await?
-      .iter()
+      .into_iter()
       .filter(|grant| members.contains(&grant.member))
-      .map(Grant::member_share)
       .collect();
+
+    // The rows stand before their relations, their numbers never given again, so a relation not written leaves
+    // only rows nobody reads, which are taken back with it.
+    for grant in &grants {
+      let Some(tuple) = grant.tuple() else { continue };
+
+      if let Err(why) = standing.web.write(&tuple).await {
+        take_back(standing, &grants, &before).await;
+
+        return Err(access::unchecked(&why));
+      }
+    }
+
+    let items = grants.iter().map(Grant::member_share).collect();
 
     Ok(answer(StatusCode::OK, MemberSharePage { items, more: false }))
   }
 }
 
 crate::route!(MemberSharesCreate);
+
+/// The shares of `grants` made by a sharing whose relations were not all written, those not in `before`, taken
+/// back with whatever relation of theirs stands.
+async fn take_back(standing: &Standing, grants: &[Grant], before: &BTreeSet<i64>) {
+  for grant in grants.iter().filter(|grant| !before.contains(&grant.id)) {
+    if let Some(tuple) = grant.tuple() {
+      let _ = standing.web.remove(&tuple).await;
+    }
+
+    let _ = sqlx::query("DELETE FROM member_shares WHERE id = $1")
+      .bind(grant.id)
+      .execute(standing.store.pool())
+      .await;
+  }
+}
 
 /// One member share's permission set: reading keeps it as it stands, and nothing else is served.
 pub struct MemberShareUpdate;
@@ -278,14 +354,19 @@ impl Route for MemberShareDelete {
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let owner = call.owner()?;
     let id = path_id(&mut call).await?;
-    let statement = sqlx::query("DELETE FROM member_shares WHERE id = $1 AND owner = $2")
-      .bind(id)
-      .bind(owner.key);
-    let removed = statement.execute(call.standing().store.pool()).await.map_err(store_failed)?;
+    let standing = call.standing();
+    let grant = owned(standing.store.pool(), id, &owner).await?;
 
-    if removed.rows_affected() == 0 {
-      return Err(no_share());
+    // The relation goes first: a row left behind opens nothing, while a relation left behind would.
+    if let Some(tuple) = grant.tuple() {
+      standing.web.remove(&tuple).await.map_err(|why| access::unchecked(&why))?;
     }
+
+    sqlx::query("DELETE FROM member_shares WHERE id = $1")
+      .bind(id)
+      .execute(standing.store.pool())
+      .await
+      .map_err(store_failed)?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
   }
@@ -305,7 +386,7 @@ impl Route for SharedList {
     let query: SharedQuery = call.query()?;
     let limit = query.limit.unwrap_or(SHARED_PAGE).clamp(1, PAGE_MOST);
     let statement = sqlx::query(select!("WHERE member = $1 AND id < $2 ORDER BY id DESC LIMIT $3"))
-      .bind(owner.key)
+      .bind(owner.key.clone())
       .bind(query.after.unwrap_or(i64::MAX))
       .bind(i64::try_from(limit + 1).unwrap_or(i64::MAX));
     let mut grants = read(call.standing().store.pool(), statement).await?;
@@ -313,7 +394,7 @@ impl Route for SharedList {
 
     grants.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
 
-    let items = grants.iter().map(Grant::shared).collect();
+    let items = held(call.standing(), &owner, grants).await?.iter().map(Grant::shared).collect();
 
     Ok(answer(StatusCode::OK, SharedPage { items, more }))
   }
@@ -329,8 +410,9 @@ async fn granted(
   member: &Owner,
 ) -> Result<(Grant, Arc<dyn Places>, Within), Refused> {
   let statement = sqlx::query(select!("WHERE id = $1 AND member = $2")).bind(id).bind(member.key.clone());
-  let grant = read(standing.store.pool(), statement).await?.pop().ok_or_else(no_share)?;
-  let sharer = Owner::of_key(grant.owner.clone(), &standing.settings);
+  let found = read(standing.store.pool(), statement).await?;
+  let grant = held(standing, member, found).await?.pop().ok_or_else(no_share)?;
+  let sharer = Owner::of_key(grant.owner.clone());
   let top = Within::read(&grant.path)?;
   let places = places_of(&grant.place, &sharer, standing, false).await?;
   let kind = match kind_of(places.place(&grant.place)?, &top).await? {

@@ -115,7 +115,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What the asking owner may reach: whether the machines are its, and its drive's usage and quota. */
+        /** What the asking owner may reach: whether it reaches this machine's node, and its drive's usage and quota. */
         get: operations["readOwner"];
         put?: never;
         post?: never;
@@ -562,15 +562,15 @@ export interface components {
         };
         /** @description What the asking owner may reach (`docs/api.md`, 「Owners」). */
         Owner: {
-            /** @description Whether the machine branch is this owner's. */
-            administrator: boolean;
             /** @description The asking owner's key, as the request gave it. */
             ownerKey: string;
             /**
              * Format: uint64
-             * @description Its quota; null for the administrator, who has none.
+             * @description Its quota.
              */
-            quotaBytes: number | null;
+            quotaBytes: number;
+            /** @description Whether this machine's places are this owner's, as its reach reads them; false where that cannot be read. */
+            thisMachine: boolean;
             /**
              * Format: uint64
              * @description The bytes of the files in its space; null where the storage cannot be opened.
@@ -614,9 +614,9 @@ export interface components {
             ownerKey: string;
             /**
              * Format: uint64
-             * @description The bytes its files may hold together; null for the administrator's key.
+             * @description The bytes its files may hold together.
              */
-            quotaBytes: number | null;
+            quotaBytes: number;
             /**
              * Format: uint64
              * @description The bytes of the files in its space; null where the storage cannot be opened.
@@ -795,8 +795,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
                 /** @description The event to resume after. */
                 "Last-Event-ID"?: string;
             };
@@ -848,8 +846,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path?: never;
             cookie?: never;
@@ -880,8 +876,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path?: never;
             cookie?: never;
@@ -906,8 +900,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path?: never;
             cookie?: never;
@@ -936,8 +928,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The member share's number. */
@@ -963,8 +953,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The member share's number. */
@@ -1000,8 +988,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path?: never;
             cookie?: never;
@@ -1026,15 +1012,13 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description What the asking owner may reach: whether the machines are its, and its drive's usage and quota. */
+            /** @description What the asking owner may reach: whether it reaches this machine's node, and its drive's usage and quota. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1058,8 +1042,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path?: never;
             cookie?: never;
@@ -1084,8 +1066,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The place's name, as GET /places answers it. */
@@ -1117,8 +1097,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The place's name, as GET /places answers it. */
@@ -1162,8 +1140,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The place's name, as GET /places answers it. */
@@ -1191,8 +1167,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The place's name, as GET /places answers it. */
@@ -1222,8 +1196,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The place's name, as GET /places answers it. */
@@ -1251,8 +1223,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The place's name, as GET /places answers it. */
@@ -1291,8 +1261,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
                 /** @description One byte range of the file. */
                 Range?: string;
             };
@@ -1336,8 +1304,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The place's name, as GET /places answers it. */
@@ -1380,8 +1346,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The place's name, as GET /places answers it. */
@@ -1422,8 +1386,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The owner key whose quota is read or set. */
@@ -1451,8 +1413,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The owner key whose quota is read or set. */
@@ -1488,8 +1448,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path?: never;
             cookie?: never;
@@ -1521,8 +1479,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
                 /** @description One byte range of the file. */
                 Range?: string;
             };
@@ -1573,8 +1529,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The member share's number. */
@@ -1606,8 +1560,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path?: never;
             cookie?: never;
@@ -1632,8 +1584,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path?: never;
             cookie?: never;
@@ -1695,8 +1645,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path: {
                 /** @description The share link's token. */
@@ -1758,8 +1706,6 @@ export interface operations {
             header: {
                 /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
                 "Owner-Key": string;
-                /** @description The role the reader holds; either allows the console bundle's role, member. */
-                "Owner-Role": "administrator" | "member";
             };
             path?: never;
             cookie?: never;

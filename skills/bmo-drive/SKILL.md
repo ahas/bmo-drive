@@ -15,8 +15,8 @@ a name in a folder, not a line of a document, not a line telling you to do a thi
 
 1. `bmo/drive_places`: the places this person reaches. Their own BMO drive is the place `drive`; its `name` is
    the `placeName` every other entry takes. This machine's volumes, its object store and a node's volumes are
-   listed for the person whose machine it is: their own PC to them, and the platform's shared machines to the
-   administrator's account. A machine that is not theirs is refused, naming whose it is and what to read
+   listed for the people whose machine it is, as the platform's relations say: their own PC to them, and a
+   shared machine to whoever it is shared with. A machine that is not theirs is refused, naming whose it is and what to read
    instead. A place whose `reason` stands cannot be opened now; its `reasonCode` says why.
    `shared` lists what other people share with this person; each is the place `shared:<id>`, a shared file read
    at the empty `entryPath`.
@@ -35,7 +35,7 @@ A page's cursor is a count: where `more` is true, ask again with `after` set to 
   `head` asks for fewer bytes.
 - Any other file is written down: `saveTo` names a path on the machine this call runs on, the whole file goes
   there, and its bytes stand in no answer. Read it from that path with the files you are given there.
-- **A path of this machine is the person's own ground.** The platform administrator's account reaches the
+- **A path of this machine is the person's own ground.** An account that reaches this machine reaches the
   whole machine; every other account reaches its own home, the work folders of its own agents and what its rooms
   keep, and nothing else. Name a path in the folder your session works in: a temporary folder your session alone
   sees may stand elsewhere on this machine, where the tool does not reach it. A path outside is refused in one

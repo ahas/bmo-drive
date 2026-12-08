@@ -34,7 +34,7 @@ fn reader(call: &Call) -> Result<Owner, Refused> {
       "the Owner-Key is longer than 200 characters",
     ));
   }
-  Ok(Owner::of_key(key, &call.standing().settings))
+  Ok(Owner::of_key(key))
 }
 
 /// The console path that opens the folder an entry stands in, in the files screen.

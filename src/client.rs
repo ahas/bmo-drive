@@ -8,11 +8,11 @@ use reqwest::{Method, RequestBuilder, Response, StatusCode, header};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::owner::{OWNER_KEY, OWNER_ROLE};
+use crate::owner::OWNER_KEY;
 use crate::settings::Settings;
 use crate::wire::{
-  ArchiveRequest, ConsoleRole, ContentQuery, CopyRequest, EntriesQuery, Entry, EntryMove, EntryPage,
-  EventPage, EventsQuery, FolderRequest, Health, Machine, MachineQuery, MemberShare, MemberShareChange,
+  ArchiveRequest, ContentQuery, CopyRequest, EntriesQuery, Entry, EntryMove, EntryPage, EventPage,
+  EventsQuery, FolderRequest, Health, Machine, MachineQuery, MemberShare, MemberShareChange,
   MemberSharePage, MemberShareRequest, MemberSharesQuery, NodePage, NodesQuery, Owner, PlacePage,
   PlacesQuery, Quota, QuotaRequest, Share, SharePage, ShareRequest, SharedContentQuery, SharedPage,
   SharedQuery, SharesQuery, Storage, WireError, WriteQuery,
@@ -99,15 +99,13 @@ impl Content {
   }
 }
 
-/// The service at one address, asked with one token, acting for one owner in one role.
+/// The service at one address, asked with one token, acting for one owner.
 #[derive(Clone, Debug)]
 pub struct DriveClient {
   address: String,
   token: String,
   /// The owner key sent as `Owner-Key`; none is sent where it is empty.
   owner: String,
-  /// The role sent as `Owner-Role` beside the key.
-  role: ConsoleRole,
   http: reqwest::Client,
 }
 
@@ -120,7 +118,6 @@ impl DriveClient {
     Self {
       token: token.into(),
       owner: String::new(),
-      role: ConsoleRole::Member,
       http: bmo_app_transport::apply(reqwest::Client::builder(), &address)
         .build()
         .unwrap_or_default(),
@@ -128,12 +125,11 @@ impl DriveClient {
     }
   }
 
-  /// The service the settings name, on this machine, with the settings' token, acting for the
-  /// administrator's key in the administrator's role.
+  /// The service the settings name, on this machine, with the settings' token, acting for the key the settings
+  /// name for the command.
   pub fn of_settings(settings: &Settings) -> Self {
     Self::new(format!("http://{}", settings.server.listen), settings.server.token.clone())
-      .with_owner(settings.owners.administrator.clone())
-      .with_role(ConsoleRole::Administrator)
+      .with_owner(settings.owners.command.clone())
   }
 
   /// The client acting for the owner `key`, sent as `Owner-Key` on every route.
@@ -142,17 +138,11 @@ impl DriveClient {
     self
   }
 
-  /// The client acting in `role`, sent as `Owner-Role` beside the key; `member` where none is given.
-  pub fn with_role(mut self, role: ConsoleRole) -> Self {
-    self.role = role;
-    self
-  }
-
   fn request(&self, method: Method, path: &str) -> RequestBuilder {
     let mut request = self.http.request(method, format!("{}{path}", self.address)).bearer_auth(&self.token);
 
     if !self.owner.is_empty() {
-      request = request.header(OWNER_KEY, &self.owner).header(OWNER_ROLE, self.role.name());
+      request = request.header(OWNER_KEY, &self.owner);
     }
 
     request

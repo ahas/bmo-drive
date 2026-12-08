@@ -18,8 +18,15 @@ token = ""
 
 [agency]
 # The agency service's control address, read for whose each node is, and the file holding the control token
-# it is asked with. A deployment names both; where the address is empty no record is read and every machine
-# stands as the administrator's alone (docs/api.md, 「Owners」).
+# it is asked with. A deployment names both; where the address is empty no record is read and no machine is
+# reached (docs/api.md, 「Owners」).
+address = ""
+token_file = ""
+
+# The account service, the platform's relation store, and the file holding its server's token (docs/api.md,
+# 「The account service」). A deployment names both; where the address is empty no relation is asked, and what
+# needs one is refused.
+[accounts]
 address = ""
 token_file = ""
 
@@ -43,8 +50,9 @@ actor = ""
 
 # The owners requests act for (docs/api.md, 「Owners」).
 [owners]
-# The administrator's owner key, whose alone the machines are; none where empty. A deployment names its own.
-administrator = ""
+# The owner key the command, the harness plugin and the MCP server act for; none where empty. It reaches what the
+# account service's relations give it, as any key does.
+command = ""
 
 # The console bundle the service serves (docs/api.md, 「The console bundle」).
 [console]

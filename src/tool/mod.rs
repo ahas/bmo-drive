@@ -25,7 +25,6 @@ use serde_json::{Value, json};
 
 use crate::client::{ClientFailure, DriveClient};
 use crate::settings::Settings;
-use crate::wire::ConsoleRole;
 
 pub use inventory;
 
@@ -130,11 +129,10 @@ impl Calling {
       .map_err(|why| format!("The arguments are not the tool's: {why}"))
   }
 
-  /// The drive service, acting for the person this call answers for in the role the screen's routes take.
+  /// The drive service, acting for the person this call answers for.
   pub fn drive(&self) -> DriveClient {
     DriveClient::new(format!("http://{}", self.settings.server.listen), &self.settings.server.token)
       .with_owner(self.person.account.clone())
-      .with_role(ConsoleRole::Member)
   }
 
   /// The deployment's settings, for an entry that reaches past the service.

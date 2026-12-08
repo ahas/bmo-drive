@@ -7,7 +7,6 @@ use std::process::ExitCode;
 use bmo_drive::client::DriveClient;
 use bmo_drive::command::{self, Failure, NOUNS, ShareArgs};
 use bmo_drive::settings::Settings;
-use bmo_drive::wire::ConsoleRole;
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
@@ -32,7 +31,7 @@ enum Word {
     /// The service's base address; the settings' own where none is given.
     #[arg(long, value_name = "url")]
     address: Option<String>,
-    /// The owner key the tools act for; the settings' administrator where none is given.
+    /// The owner key the tools act for; the settings' `owners.command` where none is given.
     #[arg(long, value_name = "key", env = "BMO_DRIVE_OWNER")]
     owner: Option<String>,
   },
@@ -137,12 +136,11 @@ async fn main() -> ExitCode {
     Word::Mcp { address, owner } => {
       let client = match address {
         Some(address) => DriveClient::new(address, settings.server.token.clone())
-          .with_owner(settings.owners.administrator.clone())
-          .with_role(ConsoleRole::Administrator),
+          .with_owner(settings.owners.command.clone()),
         None => DriveClient::of_settings(&settings),
       };
       let client = match owner.filter(|owner| !owner.is_empty()) {
-        Some(owner) => client.with_owner(owner).with_role(ConsoleRole::Member),
+        Some(owner) => client.with_owner(owner),
         None => client,
       };
 

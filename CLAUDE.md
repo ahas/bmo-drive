@@ -28,7 +28,9 @@ These hold every bmo repository, and every change here (archive document #301, i
   The routes this service serves and every call it makes to another unit are listed in `docs/api.md`. Of those
   calls the hosted tool makes one alone, and only to decide whose account a call acts for: the receiver, asked
   for the session's own holder (`docs/api.md`, 「The hosted tool」). The service itself calls the node service,
-  and agency for one owner's reach alone (`docs/api.md`, 「The agency service」).
+  agency for one owner's reach alone (`docs/api.md`, 「The agency service」), and the account service for the
+  relations that decide who reaches what (`docs/api.md`, 「The account service」); it keeps no permission rule
+  of its own.
 - **A client of another service is one module named for that service** under `src/clients/`, holding
   only the calls this repository makes, so it can be swapped for that service's own client.
 - **Dependencies:** crates from the registry pinned in `Cargo.toml`, and among other repositories only

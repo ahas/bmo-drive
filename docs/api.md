@@ -13,10 +13,10 @@ in the same commit and follows the version rule (「Versions」).
   settings (「Settings」); a missing or wrong token is answered 401 `unauthorized`. The console face's
   routes take the console's token alone, and answer the service's token 401 `unauthorized` (「The console
   face」); every other route takes either.
-- **Every route but `GET /health`, the console face's (「The console face」), `GET /shares/{token}` and `GET /shares/{token}/content` needs `Owner-Key: <key>` and `Owner-Role:
-  <role>`:** the opaque key of the owner the caller acts for, and the role the reader holds (「Owners」). One
-  of them asked without a role that allows `member`, or without the key or with an empty one, is refused
-  403 `forbidden`; one asked with a key longer than 200 characters is refused 400 `bad-request`.
+- **Every route but `GET /health`, the console face's (「The console face」), `GET /shares/{token}` and
+  `GET /shares/{token}/content` needs `Owner-Key: <key>`:** the opaque key of the owner the caller acts for
+  (「Owners」). One asked without the key or with an empty one is refused 403 `forbidden`; one asked with a key
+  longer than 200 characters is refused 400 `bad-request`. An `Owner-Role` a caller sends is passed over.
 - **Bodies are JSON both ways, keys in camelCase,** but for a file's bytes written or read and a zip's
   answer.
 - **Times are epoch milliseconds.**
@@ -38,37 +38,38 @@ in the same commit and follows the version rule (「Versions」).
 ## Owners
 
 - **The console checks the person.** It signs the person in, decides which owner key stands for their login
-  (the login's user on the account service, its id written as a decimal number) and which role they hold,
-  `administrator` or `member`, and sets `Owner-Key` and `Owner-Role` on every request it hands on,
-  replacing any the browser sent, so a browser never chooses its own key or role.
+  (the login's user on the account service, its id written as a decimal number) and sets `Owner-Key` on every
+  request it hands on, replacing any the browser sent, so a browser never chooses its own key.
 - **The service checks its bearer token, and nothing of the person.** It takes the owner key as given: an
-  opaque string of 1 to 200 characters, compared exactly, never parsed. A caller holding either token may
-  act for any key, so the console's token is the console's alone and the service's token the harness's, the
-  command's and the hosted tool's (「The hosted tool」). Of those, the console and the hosted tool each decide
-  the person before setting the key: the console from the sign-in, the hosted tool from the session's holder
-  asked of the receiver. Only the harness and the command go by a key the settings name.
-- **The role is the floor of every route that takes the key.** The console face's manifest names
-  `member` as the least role that opens the Files screen (「The console face」), and an administrator
-  holds every role a member holds, so `Owner-Role` is `administrator` or `member` and anything else is
-  refused 403 `forbidden`. The role reaches nothing further: what is the administrator's alone is judged
-  by the key, as follows.
+  opaque string of 1 to 200 characters, compared exactly. A caller holding either token may act for any key,
+  so the console's token is the console's alone and the service's token the harness's, the command's and the
+  hosted tool's (「The hosted tool」). Of those, the console and the hosted tool each decide the person before
+  setting the key: the console from the sign-in, the hosted tool from the session's holder asked of the
+  receiver. Only the harness and the command go by a key the settings name.
+- **Who may reach what is judged by relations alone.** The service keeps no rule of its own about any account:
+  every judgement is a relation the account service holds between an account, the organisation it stands in and
+  what this service keeps (「The account service」), and no key holds a standing of its own here. A key that is
+  not an account's id, written as a positive decimal number, holds no relation. Where the account service
+  cannot be asked, a route that needs a relation is refused 503 `access-unchecked`.
+- **Each owner owns its own space,** the object `drive/space:<key>`: the service writes that relation the first
+  time it reaches the key's space in its life and, at its start, for every space standing under its root. The
+  account service's own rules then make whoever governs that owner, a platform administrator or a head of a unit
+  above it, `admin` of that space.
 - **Each machine is reached by its own people.** A place of this machine's volumes or Garage, or of a node,
-  stands open to the accounts agency's node records name on that machine, one rule for every account: the
-  service reads the asking key's reach from agency (「The agency service」) and lists, walks and changes only
-  the machines it names. To a key that reaches none `GET /places` answers its drive alone, `GET /nodes`
-  answers nothing, and a machine place, this machine or a node asked for, is refused 403 `forbidden`, naming
-  whose the machine is and the owner's own drive as the next step. Where the settings name no agency to read,
-  or agency answers no such read at all, no record is asked and every machine stands as the administrator's
-  alone.
-- **The administrator's key** is the setting `owners.administrator`. The storage and the quotas are that key's
-  alone: `GET /storage` and `GET`/`PUT /quotas/{ownerKey}` are refused 403 to any other key, naming the
-  administrator as the one who may. Besides the machines its own records name, that key reaches the
-  platform's shared nodes, the ones no record names, as agency's reach read answers them; it reaches no other
-  person's own machine by being the administrator's. An empty setting makes no key the administrator.
+  stands open to the accounts agency's reach read names on that machine (「The agency service」), which agency
+  judges by the account service's relations, one rule for every account: the service lists, walks and changes
+  only the machines that read names. To a key that reaches none `GET /places` answers its drive alone,
+  `GET /nodes` answers nothing, and a machine place, this machine or a node asked for, is refused 403
+  `forbidden`, naming whose the machine is and the owner's own drive as the next step. Where the settings name
+  no agency, or agency answers no such read, no key reaches any machine.
+- **The storage and the quotas are relations too.** `GET /storage` needs `admin` on `drive/service:root`, which
+  every platform administrator holds; `GET /quotas/{ownerKey}` needs `viewer` on that key's space, which its
+  owner and whoever governs it hold; `PUT /quotas/{ownerKey}` needs `admin` on that key's space. Any other key is
+  refused 403 `forbidden`, naming the relation it lacks.
 - **Every other route acts for the key it is given:** the place `drive` is that owner's own space
   (`docs/files.md`, 「The BMO drive」), the share links listed and taken away are that owner's, the member
-  shares granted and taken off are that owner's, the member shares read are those naming that key as their
-  member (「Member shares」), and the events read are that owner's.
+  shares granted and taken off are that owner's, the member shares read are those whose `member` relation names
+  that key (「Member shares」), and the events read are that owner's.
 
 | Method and path | Sends | Answers |
 |---|---|---|
@@ -78,21 +79,20 @@ in the same commit and follows the version rule (「Versions」).
 | `PUT /quotas/{ownerKey}` | `quotaBytes` | 200, the quota as it now stands |
 
 - **The owner** is what the asking key may reach: `ownerKey` (the key itself, as the request gave it, which
-  a screen keeps what it remembers in the browser under), `administrator` (whether the key is the platform
-  administrator's, whose the storage and the quotas are), `usedBytes` (the bytes of the files in its space,
-  null where the storage cannot be opened) and `quotaBytes` (its quota, null for the administrator, who has
-  none). A screen draws the machines from the places and the node list, which answer only what its owner
-  reaches.
+  a screen keeps what it remembers in the browser under), `thisMachine` (whether agency's reach read names the
+  key on this machine's node, false where it cannot be read), `usedBytes` (the bytes of the files in its space,
+  null where the storage cannot be opened) and `quotaBytes` (its quota). A screen draws the machines from the
+  places and the node list, which answer only what its owner reaches.
 - **The storage** is the settings' statement of where the BMO drive stands and how it is kept: `kind`
   (`local`, `node` or `s3`), `location` (the root folder for `local`, `<node>:<root>` for `node`,
   `s3://<bucket>/<root>` for `s3`), `backup` (the settings' sentence of how it is backed up, null where they
   state none), `defaultQuotaBytes`, and `reason` and `reasonCode` (why it cannot be opened, else null; the
   code is `storage-unready`).
-- **A quota** is `ownerKey`, `quotaBytes` (null for the administrator's key), `usedBytes` (null where the
+- **A quota** is `ownerKey`, `quotaBytes`, `usedBytes` (null where the
   storage cannot be opened) and `defaulted` (true where no quota was set for the key and the default
   stands). Any key may be asked, a key that never reached its space among them.
 - **`PUT /quotas/{ownerKey}`** sets the key's quota to `quotaBytes`, at least 0; `quotaBytes` null or absent
-  returns the key to the default. The administrator's own key is refused 422 `no-quota`. A quota set below
+  returns the key to the default. Every key has a quota, a platform administrator's among them. A quota set below
   the usage deletes nothing (`docs/files.md`, 「Quotas」).
 
 ## Events
@@ -154,7 +154,7 @@ kind, its `id` the event number, and its `data` `{"id", "kind", "at", "data"}`.
 | `name` | its key: `drive` for the asking owner's BMO drive, `volume:<mount>` for a volume of this machine, `garage` for Garage, `node:<nodeName>:<mount>` for a node's volume |
 | `kind` | `drive`, `volume`, `store` (Garage) or `node` |
 | `label` | what a person reads it as: `drive`, the mount, `Garage`, or the mount on the node |
-| `freeBytes` | the bytes free on a volume of this machine; for the drive, what is left of its quota, or for the administrator the bytes free where the root stands; null for Garage and a node's volume |
+| `freeBytes` | the bytes free on a volume of this machine; for the drive, what is left of its quota; null for Garage and a node's volume |
 | `nodeName` | the node it stands on, null for this machine and the drive |
 | `driveKey` | the drive it stands on (「What a machine is」), null for the BMO drive and for Garage where its data stands on no listed drive |
 | `mount` | where it is mounted, null for the BMO drive and Garage |
@@ -295,19 +295,25 @@ starts; an entry that fails once the zip has started ends the answer as broken.
   places, in the order they were shared with. Its cursor `after` is an `id`: the page holds the member shares
   after it. `limit` is 1 to 1000, 1000 where none is asked. The entry is not read, so an entry gone still
   lists the members it had.
-- **`POST /member-shares`** shares the entry with every owner key in `users`, 1 to 1000 keys each of 1 to 200
-  characters. The entry is read first and judged a file or a folder there; anything else is refused 422
+- **`POST /member-shares`** shares the entry with every owner key in `users`, 1 to 1000 keys, each an
+  account's id written as a positive decimal number; any other key is refused 400 `bad-request`. The entry is read first and judged a file or a folder there; anything else is refused 422
   `not-shareable`, nothing there 404 `not-found`. A key already a member keeps its row. `permission` is
   `read` or `edit`, and `edit` is refused 422 `read-only` before anything is stored (`docs/files.md`, 「What a
-  member share is」); a key that is the asking owner's own is refused 422 `own-share`.
+  member share is」); a key that is the asking owner's own is refused 422 `own-share`. Each share made writes the
+  relation `member` from its member to `drive/share:<id>` in the account service; where one is not taken, the
+  shares made by that call are taken back and the call is refused 503 `access-unchecked`.
 - **`PATCH /member-shares/{id}`** sets the permission: `read` keeps the share as it stands, `edit` is refused
   422 `read-only`.
-- **`DELETE /member-shares/{id}`** takes the member off; their reading stops at once.
+- **`DELETE /member-shares/{id}`** takes the member's relation off in the account service, then the share;
+  their reading stops at once. Where the account service does not take the removal, the share stays and the
+  call is refused 503 `access-unchecked`.
 - **What is shared with an owner** is `id`, `ownerKey` (the owner key it is shared by, which a screen names
   through the console's people directory), `name` (its entry's name, at a place's top the place's last name),
   `kind` (`file` or `folder`), `permission` and `sharedAt`. `GET /shared` cursor `after` is an `id`: the page
-  holds the shares made before it. `limit` is 1 to 1000, 100 where none is asked.
-- **`GET /shared/{id}/…`** reads the share whose member is the asking owner key; any other key is answered
+  holds the shares made before it. `limit` is 1 to 1000, 100 where none is asked. A share is listed only where
+  the account service answers the asking key `member` of it.
+- **`GET /shared/{id}/…`** reads the share whose `member` relation the account service holds for the asking
+  owner key; any other key is answered
   404 `not-found`, as is a share whose entry no longer stands as that kind at its path. The entry is read in
   the places of the owner who shared it, cut down to it (`docs/files.md`, 「Who shares and who reads」):
   - `path` is read from the shared entry, the empty path being the entry itself;
@@ -321,7 +327,7 @@ starts; an entry that fails once the zip has started ends the answer as broken.
 
 The drive answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
 project links a file or a folder of a person's own space. The three reads stand under `/project-source`, each
-named for its reader in `Owner-Key` alone, the role taken as `member`, and each reaches that reader's own space and
+named for its reader in `Owner-Key` alone, and each reaches that reader's own space and
 nothing else: no machine place, and no other person's space. A thing's reference is its path from the space's
 top, and its one kind is `file`, a file or a folder.
 
@@ -355,7 +361,7 @@ them as the contract names. This section names only what the drive hands the cra
   | `screenPath` | `/files` |
   | `serviceName` | `drive` |
   | `apiPrefix` | `/` |
-  | `role` | `member`, the floor of every route that takes the key (「Owners」) |
+  | `role` | `member`, so every member of the console opens the screen; what each reaches is judged by relation (「Owners」) |
   | `ownerKey` | true |
   | `events`, `websocket` | false |
   | `pushKinds`, `calls`, `relays` | none: the screens call the routes of this document alone, the node list among them (「Places」), and read no event stream |
@@ -375,11 +381,11 @@ them as the contract names. This section names only what the drive hands the cra
   service, so `calls` stays empty.
 - **Its share page** is the contract's share page: a link's page under `/files/share/` and the token, reading
   the link and its content through the two share reads. Since the manifest names share reads, the module and
-  the stylesheet are answered with no role and no owner key.
+  the stylesheet are answered with no owner key.
 - **Its credential** is the console's token, the setting `console.token` (「Settings」), which the face's routes
   take alone: the service's own token on one of them is 401 `unauthorized`. Every other route takes the
   console's token as well as the service's, so the console relays the screens' calls with the one credential
-  it holds, and the service's own guard holds them to the role and the owner key (「Owners」). A deployment
+  it holds, and the service's own guard holds them to the owner key (「Owners」). A deployment
   gives the two tokens apart.
 - **The bundle's folder** is the setting `console.folder`, read once at start, which the bundle's build writes
   (README.md, 「The console plugin bundle」): the module `bundle.js`, the stylesheet `bundle.css`, the words
@@ -397,7 +403,7 @@ the step the caller takes instead. A refusal of anything else leaves both out.
 Beside the common codes of bmo-chat's `docs/conventions.md` (「Errors」), which this service answers as
 that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route`, `not-found`, `conflict`,
 `gone`, `failed`, `upstream-failed`), these are the service's own, each answered 422 but `quota-exceeded`, answered
-413:
+413, and `access-unchecked`, answered 503:
 
 | Code | When |
 |---|---|
@@ -424,18 +430,20 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
 | `read-only` | a member share asked at a permission other than `read` |
 | `own-share` | a member share naming the asking owner's own key |
 | `quota-exceeded` | a write into the drive that would take its usage past its quota; answered 413 with `usedBytes` and `quotaBytes` |
-| `no-quota` | a quota set for the administrator's own key |
 | `storage-unready` | the drive asked for while its storage cannot be opened: a kind whose adapter has not landed, or no root set |
+| `access-unchecked` | a route that needs a relation asked while the account service cannot be asked, or does not take a relation written (「Owners」) |
 
 - **`bad-request`** covers an overlong `Owner-Key`, an owner key whose space's folder name would pass 255
   bytes, a body or query not of the route's shape, a field the route needs and does not
   get, a count, sort, order or conflict not among its own, an upload with no `Content-Length` and an upload
   that ended before its length; the sentence names which.
-- **`forbidden`** covers a route that takes the owner key asked without it or with an empty one, or without
-  an `Owner-Role` that allows `member`, a machine place, this machine or a node, asked by an owner whose
-  records name it on no such machine, and the storage and the quotas asked for by any key but the
-  administrator's (「Owners」); `whoMay` names the reader the route needs, the machine's own people or the
-  administrator, and `next` the console call or the owner's own drive.
+- **`forbidden`** covers a route that takes the owner key asked without it or with an empty one, a machine
+  place, this machine or a node, asked by an owner agency's reach read names on no such machine, and the
+  storage and the quotas asked for by a key holding no such relation (「Owners」); `whoMay` names the reader the
+  route needs, the machine's own people or the relation and its object, and `next` the console call or the
+  owner's own drive.
+- **`access-unchecked`** (503) covers a route that needs a relation asked while the account service cannot be
+  asked or does not take a relation written; nothing was changed but what the sentence names.
 - **`not-found`** covers nothing at a path, a place the current reading does not list, a node the node list
   does not hold, a share link as above, and a member share asked by any key but its owner's or, for a reading,
   its member's.
@@ -474,8 +482,8 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
   - `--place <name> <path> [--days <n> | --forever]`: the path read inside that place;
   - `--list`: every live link;
   - `--remove <token>`: one link taken away.
-  - It records the settings' actor as who made a link, and acts for the administrator's key
-    (「Owners」), so a command run on a machine reaches its places as that key reaches them.
+  - It records the settings' actor as who made a link, and acts for the owner key the setting
+    `owners.command` names (「Owners」), so a command run on a machine reaches its places as that key reaches them.
   - **What it prints:** for each link, `file-share: <kind> <placeName> <path>, until <time>` (or `no
     expiry`; the path `(top)` at a place's top), `page: <url>` and `token: <token>`; `file-share: no live
     links.` where there are none; `file-share: the link is taken away.` on a removal. With `--json` it
@@ -493,7 +501,7 @@ the hosted tool (「The hosted tool」), which decides the person afresh on ever
 
 The server reaches the service at `--address`, or at the settings' `server.listen` where none is given, with the
 settings' token; it acts
-for the owner key `--owner` or `BMO_DRIVE_OWNER` gives, else the settings' `owners.administrator`; and each
+for the owner key `--owner` or `BMO_DRIVE_OWNER` gives, else the settings' `owners.command`; and each
 tool is one call of the service's own client. A refusal comes back as a tool error carrying the route's
 status, `code` and `error`. A harness lists the places with `drive_places`, a folder with `drive_entries`,
 reads and writes files with `drive_read` and `drive_write`, and hands someone a link with `drive_share`.
@@ -537,12 +545,12 @@ one changes its own file, its manifest block and its schemas alone.
   - The session record's holder, which the session's issuer writes and no argument changes, is asked of the
     receiver: `GET /acting-account?supervisor=`. The receiver answers the account agency registers as that
     supervisor's owner, never another's, whether every word of the turn that supervisor is answering is that
-    person's own, whether that account is the platform administrator's, and for every other account the folders
-    of its own ground.
+    person's own, and the folders of its own ground.
   - The acting account's id written as a decimal number is the owner key the call carries to the service's
-    routes, holding the role `member` (「Owners」), and the service reaches that key's places alone: its own drive and
-    the machines its reach names (「Owners」), the storage and the quotas answer it 403 `forbidden` unless it is
-    the administrator's, and another owner's space is never named by a route at all.
+    routes (「Owners」), and the service reaches that key's places alone: its own drive and the machines its reach
+    names, the storage and the quotas as its relations allow (「Owners」), and another owner's space is never
+    named by a route at all. Before an entry runs, the tool reads `GET /owner` for that key, whose `thisMachine`
+    says whether the key reaches this machine's node.
   - Where the turn is not one person's own, where the receiver answers nothing of the turn, where the holder
     stands for no account of its own, or where the record names no holder at all, the call is refused before
     anything of a place is touched. A turn holding several people's words therefore reads nothing, in a private
@@ -550,8 +558,8 @@ one changes its own file, its manifest block and its schemas alone.
     of their own.
   - No entry's schema offers a person, an account, a node ownership or an owner key, and one refuses what it
     does not name, so a caller cannot choose whose data it reads. The owner of the deployment goes the same road
-    as anyone else; nothing here reads the settings' `owners.administrator`, which is the harness plugin's and
-    the command's key alone (「The harness plugin」, 「The command」).
+    as anyone else; nothing here reads the settings' `owners.command`, which is the harness plugin's and the
+    command's key alone (「The harness plugin」, 「The command」).
 - **Its executable is this service's binary,** run as `bmo-drive tool`. It reads the call and its session record
   on standard input and writes one tool result on standard output. It opens no store and holds no place of its
   own: what it reads of a person it reads through the service's own routes.
@@ -588,12 +596,13 @@ one changes its own file, its manifest block and its schemas alone.
   road is `readFrom`, by which `drive_write` reads one file of this machine, held to 64 MiB for one call, and
   writes its bytes into a place. A file on the person's own PC is out of reach from here, and the entry says so.
 - **A path of this machine is opened within the acting account's own ground.** The tool's executable runs on the
-  host's own hands, which are those of the machine's owner user, while every account but the platform
-  administrator's works within an isolation home of its own (bmo-agency's `docs/account-isolation.md`, 「A hosted
+  host's own hands, which are those of the machine's owner user, while every account not reaching this machine's
+  node works within an isolation home of its own (bmo-agency's `docs/account-isolation.md`, 「A hosted
   entry's path」). `drive_read`'s `saveTo` and `drive_write`'s `readFrom` are the tool's two paths of this machine,
   and each is opened by the base library's one opening (bmo-app-transport's `docs/transport.md`, 「What a caller
-  may open on this machine」), handed the ground the receiver answered for the acting account and nothing the call
-  can set: the whole machine for the platform administrator's account, and for every other account the folders
+  may open on this machine」), handed the ground the service and the receiver answered for the acting account and
+  nothing the call can set: the whole machine for an account whose `GET /owner` answers `thisMachine`, and for
+  every other account the folders
   of its own ground the receiver names — its isolation home, the work folders of its own agents and what its rooms
   keep — one it names none of reaching nothing. The path is opened beneath the folder it stands under, nothing
   outward is followed, and a path outside is refused in the one sentence that tells nothing of the file, whether
@@ -627,18 +636,16 @@ one changes its own file, its manifest block and its schemas alone.
 
 | Reached | How |
 |---|---|
-| this service | its routes, at `http://` and the settings' `server.listen`, under the settings' `server.token`, with `Owner-Key` the acting account's id and `Owner-Role` `member` |
+| this service | its routes, at `http://` and the settings' `server.listen`, under the settings' `server.token`, with `Owner-Key` the acting account's id |
 | the receiver | `GET /acting-account?supervisor=`, with the session's own holder, for the account that supervisor acts as, whose words the turn it is answering holds, and the ground a path it names is opened within |
 
 ## The client
 
 `bmo_drive::client` is the service's own Rust client: one method for each route, sending and reading the
 types of `bmo_drive::wire`, which the routes answer with and the OpenAPI document is generated from. It
-acts for the owner key and the role it is given and sends both on every route that takes them, the role
-`member` where none is given; the client of the settings acts for the administrator's key in the role
-`administrator`, and so does the MCP server unless `--owner` names another key, which it acts for as a
-`member`. The hosted tool takes the key the receiver answered for the session's holder and the role `member`
-(「The hosted tool」). The command, the MCP server and the hosted tool call the service through it, and the console
+acts for the owner key it is given and sends it on every route that takes one; the client of the settings acts
+for the key `owners.command` names, and so does the MCP server unless `--owner` names another key. The hosted tool
+takes the key the receiver answered for the session's holder (「The hosted tool」). The command, the MCP server and the hosted tool call the service through it, and the console
 plugin bundle reads the TypeScript
 types generated from `docs/openapi.json`.
 
@@ -674,17 +681,36 @@ states it.
 
 | Call | Route | Why |
 |---|---|---|
-| an owner's reach | `GET /nodes/reach?account=<key>` | the names of the nodes the asking owner reaches: its records' nodes, and the platform's shared nodes where the key is the administrator's, in the node list's own order |
+| an owner's reach | `GET /nodes/reach?account=<key>` | the names of the nodes the asking owner reaches, as agency judges them by its records and the account service's relations, in the node list's own order |
 
 - **One read answers the whole machine rule,** so the reach stands in agency alone and this service never
-  reckons ownership of its own. The owner key is sent as the account it is: agency reads a key it will not
+  reckons ownership of a machine of its own. The owner key is sent as the account it is: agency reads a key it will not
   read as an account as reaching nothing, which leaves the owner its drive and no machine.
 - **One owner's answer is kept a quarter-minute at most,** so walking one folder over many pages asks once,
   and a record changed is taken up within that while.
 - **An agency that cannot be answered** fails a machine asked for with 502 `upstream-failed`, while the
-  listing is left its drive; where agency answers that it holds no such read at all, no record can be had and
-  machines stand as the administrator's alone. The drive's own space needs no reach read and goes on
+  listing is left its drive; where agency answers that it holds no such read at all, no key reaches any machine.
+  The drive's own space needs no reach read and goes on
   untouched in every case.
+
+### The account service
+
+Each to the account service's address with the token the settings' `accounts.token_file` holds, as the account
+service's `docs/accounts.md` states its relations.
+
+| Call | Route | Why |
+|---|---|---|
+| checks | `POST /relations/checks` | whether each asked key holds a relation on an object of this service: `viewer` and `admin` on a space for the quotas, `admin` on `drive/service:root` for the storage, `member` on a share for what is shared |
+| a relation written | `PUT /relations` | that a key owns its space, and that a member holds a member share |
+| a relation taken off | `DELETE /relations` | a member share ended, or one made and taken back |
+
+- **The objects are this service's own names:** `drive/space:<key>`, `drive/share:<id>` and
+  `drive/service:root`; the subjects are `user:<key>`. The account service's own rules decide what implies what
+  and who governs whom; this service keeps none of them.
+- **An account service that cannot be asked** refuses the route that needs it 503 `access-unchecked`; a
+  relation of ownership not written is tried again on the key's next call and at the next start. Where the
+  settings name no account service, no relation is written, and a route that needs one is refused 503
+  `access-unchecked` alike.
 
 ### What it reaches beside the units
 
@@ -711,7 +737,8 @@ token lets no caller in with it.
 | `store` | `path` | the SQLite file the share links and the kept events stand in |
 | `share` | `address` | the address a link's page stands under; a link's `url` is it, a `/` and the token |
 | `share` | `actor` | who the command records as a link's `actorName`; none where empty |
-| `owners` | `administrator` | the administrator's owner key (「Owners」); none where empty |
+| `owners` | `command` | the owner key the command and the harness plugin act for (「The command」, 「The harness plugin」); none where empty |
+| `accounts` | `address`, `token_file` | the account service's base address and the file holding its token, asked for every relation (「The account service」); none where the address is empty |
 | `console` | `token` | the console's token, the console's credential (「The console face」); none where empty, which stands no face |
 | `console` | `folder` | the console bundle's built folder (「The console face」), `client/dist` where none is set; a relative one is read from where the process starts |
 | `storage` | `kind` | where the BMO drive stands: `local` where none is set, `node` or `s3` (`docs/files.md`, 「The BMO drive」) |
@@ -721,7 +748,7 @@ token lets no caller in with it.
 | `storage` | `backup` | how the storage is backed up, as the owner decided it: a sentence `GET /storage` answers; none where empty |
 | `quota` | `default_bytes` | the quota of a space no quota was set for, 5 GiB where none is set |
 | `node` | `address`, `token` | the node service's base address and its token |
-| `agency` | `address`, `token_file` | agency's control address and the file holding its control token, read for whose each node is; an empty address leaves every machine the administrator's alone (「Owners」) |
+| `agency` | `address`, `token_file` | agency's control address and the file holding its control token, read for whose each node is; an empty address leaves every machine unreached (「Owners」) |
 | `receiver` | `address`, `token` | the receiver's base address and its token, which the hosted tool asks for the account a supervisor acts as (「The hosted tool」); where either stands empty no call of the hosted tool reaches a person, and nothing else this service does reads them |
 | `garage` | `config` | Garage's configuration file, `/etc/garage.toml` where none is set |
 | `garage` | `profile` | the AWS profile Garage is reached through, `garage` where none is set |

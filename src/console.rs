@@ -8,14 +8,9 @@ use bmo_console_face::{BundleFolder, ConsoleFace, ConsoleFaceError};
 use serde_json::{Value, json};
 
 use crate::settings::Settings;
-use crate::wire::ConsoleRole;
 
 /// The manifest fields the drive decides, as bmo-ui's console plugin contract names them.
 pub const DECLARATION: &str = include_str!("console.json");
-
-/// The role the declaration names: the least role a reader holds to open the screen, and the floor of every
-/// route that takes the owner key (`docs/api.md`, 「Owners」).
-pub const ROLE: ConsoleRole = ConsoleRole::Member;
 
 // What the bundle's build writes into its folder.
 const MODULE_FILE: &str = "bundle.js";

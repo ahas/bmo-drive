@@ -295,13 +295,13 @@ export function isSpace(places: FilePlaces | null, place: string): boolean {
   return places?.space?.place === place;
 }
 
-/** What the owner's drive holds, as its row says it: the usage, and the quota beside it where there is one. */
+/** What the owner's drive holds, as its row says it: the usage beside its quota. */
 export function spaceUsage(t: Translate, space: FileSpace): string | undefined {
   if (space.usedBytes === null) return undefined;
 
   const used = fileSizeText(space.usedBytes);
 
-  return space.quotaBytes === null ? used : t("drive.label.space_usage", { used, quota: fileSizeText(space.quotaBytes) });
+  return t("drive.label.space_usage", { used, quota: fileSizeText(space.quotaBytes) });
 }
 
 export function machineIcon(machine: FileMachine): string {

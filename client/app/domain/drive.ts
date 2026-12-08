@@ -74,7 +74,7 @@ function spaceOf(owner: Wire["Owner"], places: readonly Wire["Place"][]): FileSp
 
   return drive === undefined
     ? null
-    : { place: drive.name, usedBytes: owner.usedBytes ?? null, quotaBytes: owner.quotaBytes ?? null, error: drive.reason ?? null, errorCode: drive.reasonCode ?? null };
+    : { place: drive.name, usedBytes: owner.usedBytes ?? null, quotaBytes: owner.quotaBytes, error: drive.reason ?? null, errorCode: drive.reasonCode ?? null };
 }
 
 function sharedOf(share: Wire["Shared"]): FileSharedItem {
@@ -113,7 +113,7 @@ export async function readPlaces(): Promise<FilePlaces> {
 export async function readSpace(space: FileSpace): Promise<FileSpace> {
   const owner = await $fetch<Wire["Owner"]>(drivePath("/owner"));
 
-  return { ...space, usedBytes: owner.usedBytes ?? null, quotaBytes: owner.quotaBytes ?? null };
+  return { ...space, usedBytes: owner.usedBytes ?? null, quotaBytes: owner.quotaBytes };
 }
 
 /** One node's machine, read now. */

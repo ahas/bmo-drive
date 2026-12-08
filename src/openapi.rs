@@ -36,8 +36,7 @@ struct Operation {
   method: &'static str,
   path: &'static str,
   id: &'static str,
-  /// Whether the route acts for the owner `Owner-Key` names, held by a reader in the role `Owner-Role`
-  /// names; such a route can also refuse with `forbidden`.
+  /// Whether the route acts for the owner `Owner-Key` names; such a route can also refuse with `forbidden`.
   owned: bool,
   tag: &'static str,
   summary: &'static str,
@@ -81,7 +80,7 @@ impl Operation {
       "x-codes": codes,
     });
 
-    let owner = if self.owned { vec![owner_key(), owner_role()] } else { Vec::new() };
+    let owner = if self.owned { vec![owner_key()] } else { Vec::new() };
     let parameters: Vec<Value> = owner.into_iter().chain(self.parameters).collect();
 
     if !parameters.is_empty() {
@@ -159,17 +158,6 @@ fn owner_key() -> Value {
   })
 }
 
-/// The role the reader holds, the floor of every route that takes the owner key (`docs/api.md`, 「Owners」).
-fn owner_role() -> Value {
-  json!({
-    "name": "Owner-Role",
-    "in": "header",
-    "required": true,
-    "description": "The role the reader holds; either allows the console bundle's role, member.",
-    "schema": { "type": "string", "enum": ["administrator", "member"] },
-  })
-}
-
 fn owner_key_segment() -> Value {
   segment("ownerKey", "The owner key whose quota is read or set.")
 }
@@ -225,7 +213,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       id: "readOwner",
       owned: true,
       tag: "owners",
-      summary: "What the asking owner may reach: whether the machines are its, and its drive's usage and quota.",
+      summary: "What the asking owner may reach: whether it reaches this machine's node, and its drive's usage and quota.",
       parameters: Vec::new(),
       body: None,
       answers: vec![(200, json_answer::<Owner>(generator))],
@@ -241,7 +229,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       parameters: Vec::new(),
       body: None,
       answers: vec![(200, json_answer::<Storage>(generator))],
-      codes: &["unauthorized", "bad-request", "not-found"],
+      codes: &["unauthorized", "bad-request", "not-found", "access-unchecked"],
     },
     Operation {
       method: "get",
@@ -253,7 +241,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       parameters: vec![owner_key_segment()],
       body: None,
       answers: vec![(200, json_answer::<Quota>(generator))],
-      codes: &["unauthorized", "bad-request", "not-found", "failed"],
+      codes: &["unauthorized", "bad-request", "not-found", "access-unchecked", "failed"],
     },
     Operation {
       method: "put",
@@ -265,7 +253,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       parameters: vec![owner_key_segment()],
       body: json_body::<QuotaRequest>(generator),
       answers: vec![(200, json_answer::<Quota>(generator))],
-      codes: &["unauthorized", "bad-request", "not-found", "no-quota", "failed"],
+      codes: &["unauthorized", "bad-request", "not-found", "access-unchecked", "failed"],
     },
     Operation {
       method: "get",
@@ -676,6 +664,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
         "garage-closed",
         "storage-unready",
         "upstream-failed",
+        "access-unchecked",
         "failed",
       ],
     },
@@ -701,7 +690,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       parameters: vec![member_share_id()],
       body: None,
       answers: vec![(204, None)],
-      codes: &["unauthorized", "bad-request", "not-found", "failed"],
+      codes: &["unauthorized", "bad-request", "not-found", "access-unchecked", "failed"],
     },
     Operation {
       method: "get",
@@ -713,7 +702,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       parameters: query::<SharedQuery>(generator),
       body: None,
       answers: vec![(200, json_answer::<SharedPage>(generator))],
-      codes: &["unauthorized", "bad-request", "failed"],
+      codes: &["unauthorized", "bad-request", "access-unchecked", "failed"],
     },
     Operation {
       method: "get",
@@ -737,6 +726,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
         "garage-closed",
         "storage-unready",
         "upstream-failed",
+        "access-unchecked",
         "failed",
       ],
     },
@@ -765,6 +755,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
         "garage-closed",
         "storage-unready",
         "upstream-failed",
+        "access-unchecked",
         "failed",
       ],
     },

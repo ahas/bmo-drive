@@ -14,7 +14,7 @@ decide the person afresh on every call.
 ## Places first
 
 Every tool but `drive_places` takes a `placeName`, so start with `drive_places`. It lists the owner's drive
-(`drive`), then, for the administrator, this machine's volumes (`volume:<mount>`) and its store (`garage`).
+(`drive`), then, where the owner reaches this machine, its volumes (`volume:<mount>`) and its store (`garage`).
 Pass `nodeName` to list that node's volumes (`node:<nodeName>:<mount>`) instead. A place whose `reason` is
 set cannot be opened now; its `reasonCode` says why.
 
