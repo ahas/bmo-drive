@@ -473,6 +473,9 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
 - **`bmo-drive console-reach`** prints how a console reaches the service, from the settings, as one JSON
   object: `address`, the base address `http://` and `server.listen`; `consoleToken`, the console's token; and
   `token`, the service's own. A deployment's console probe reads it (`testbed.toml`, `[deploy.console]`).
+- **`bmo-drive settle-settings [--file <path>]`** brings the deployment's settings file to what this release
+  reads and asks the account service it names whether it answers its token (「Settings an earlier install
+  wrote」); it ends 0 where both hold and 1, naming why, where either does not.
 - **`bmo-drive nouns`** prints the nouns the command carries, one a line, each marked `home` after a tab,
   since its links are of the files of the machine the service stands on: `file share` and `file-share`.
 - **`bmo-drive file share`**, also run as `bmo-drive file-share`, asks the service the settings name
@@ -722,7 +725,7 @@ token lets no caller in with it.
 | `share` | `address` | the address a link's page stands under; a link's `url` is it, a `/` and the token |
 | `share` | `actor` | who the command records as a link's `actorName`; none where empty |
 | `owners` | `command` | the owner key the command and the harness plugin act for (「The command」, 「The harness plugin」), which grants nothing: every call made under it is judged by that key's relations like any other; none where empty |
-| `accounts` | `address`, `token` | the account service's base address and its server token, asked for every relation (「The account service」); none where the address is empty |
+| `accounts` | `address`, `token`, `token_file` | the account service's base address and its server token, asked for every relation (「The account service」): the token itself, or the file holding it where the token stands empty; none where the address is empty |
 | `console` | `token` | the console's token, the console's credential (「The console face」); none where empty, which stands no face |
 | `console` | `folder` | the console bundle's built folder (「The console face」), `client/dist` where none is set; a relative one is read from where the process starts |
 | `storage` | `kind` | where the BMO drive stands: `local` where none is set, `node` or `s3` (`docs/files.md`, 「The BMO drive」) |
@@ -740,6 +743,18 @@ token lets no caller in with it.
 | `protect.windows` | `system`, `home` | the environment variables naming a Windows machine's protected folders, and folders under the user's profile |
 | `protect.garage` | `buckets_starting` | the words a protected bucket's name begins with |
 | `protect.local` | `extra` | further folders of this machine, protected with everything in them |
+
+### Settings an earlier install wrote
+
+The install writes `env/drive.toml` only where it does not stand, so an install made before this release read
+`[accounts]` holds none. Every deployment therefore runs `bmo-drive settle-settings` before the flip
+(`testbed.toml`, step `settle-settings`), and its failure stops the flip. It reads the file the release's
+`settings.local.toml` links to: where `[accounts]` names no address, it adds the `WEB_ADDRESS` of bmo-web's
+`web.env` beside it; where it holds neither a token nor a token's file, it adds `token_file`, the path of bmo-web's
+`web.token` beside it, never the token itself. Every other table and key stands as written. The changed file is
+written beside the old one with its mode and read back as this release's settings before it replaces it. The
+result must name the account service with a token that reads, and the account service must answer a check with
+that token.
 
 ## Versions
 

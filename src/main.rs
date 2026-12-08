@@ -43,6 +43,14 @@ enum Word {
   ConsoleReach,
   /// The nouns this command carries, one a line.
   Nouns,
+  /// Brings the deployment's settings file to what this release reads, and asks the account service it names
+  /// whether it answers; a deployment runs it before the flip.
+  SettleSettings {
+    /// The settings file; the settings folder's `settings.local.toml`, the deployment's link to its own file,
+    /// where none is given.
+    #[arg(long)]
+    file: Option<PathBuf>,
+  },
   /// Moves the old archive's share links from the item's export into this service's store (TODO #1923).
   Import {
     /// The export directory the item's export hand wrote.
@@ -116,6 +124,8 @@ async fn main() -> ExitCode {
         }
       };
     }
+    // The settle reads the deployment's file before this release's settings can be read from it.
+    Word::SettleSettings { file } => return settle_settings(file).await,
     _ => {}
   }
 
@@ -149,6 +159,7 @@ async fn main() -> ExitCode {
     Word::Nouns | Word::Openapi => Ok(()),
     Word::Tool => unreachable!("the hosted tool is answered before the settings are read"),
     Word::Import { .. } => unreachable!("the import is answered before the settings are read"),
+    Word::SettleSettings { .. } => unreachable!("the settle is answered before the settings are read"),
     Word::File {
       word: FileWord::Share(asked),
     }
@@ -177,6 +188,49 @@ fn shared(done: Result<Vec<String>, Failure>) -> ExitCode {
     }
     Err(Failure::Refused(why)) => {
       eprintln!("{why}");
+      ExitCode::FAILURE
+    }
+  }
+}
+
+/// The deployment's settings file settled and the account service asked through it (`docs/api.md`, 「Settings an
+/// earlier install wrote」): bmo-web's files read beside the file the link names, what was added said by key name
+/// alone, never a value.
+async fn settle_settings(file: Option<PathBuf>) -> ExitCode {
+  let file =
+    file.unwrap_or_else(|| bmo_drive::settings::folder().join(bmo_drive::settings::LOCAL_SETTINGS_FILE));
+  let settled = std::fs::canonicalize(&file)
+    .map_err(|why| format!("{} could not be found: {why}", file.display()))
+    .and_then(|target| {
+      let beside = target.parent().map(PathBuf::from).unwrap_or_default();
+      let settled = bmo_drive::settle::settle(
+        &target,
+        &beside.join(bmo_drive::settle::SERVICE_FILE),
+        &beside.join(bmo_drive::settle::TOKEN_FILE),
+      )?;
+
+      Ok((target, settled))
+    });
+  let (target, settled) = match settled {
+    Ok(settled) => settled,
+    Err(why) => {
+      eprintln!("bmo-drive: settings: {why}");
+      return ExitCode::FAILURE;
+    }
+  };
+
+  if settled.added.is_empty() {
+    println!("settings: {} names the account service already", target.display());
+  } else {
+    println!("settings: {} gained accounts.{}", target.display(), settled.added.join(", accounts."));
+  }
+  match bmo_drive::settle::answering(&target).await {
+    Ok(()) => {
+      println!("settings: the account service it names answers its token");
+      ExitCode::SUCCESS
+    }
+    Err(why) => {
+      eprintln!("bmo-drive: settings: {why}");
       ExitCode::FAILURE
     }
   }

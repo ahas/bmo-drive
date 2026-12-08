@@ -252,7 +252,11 @@ pub struct Standing {
 impl Standing {
   pub fn new(settings: Settings, store: Store) -> Self {
     let node = Node::new(&settings.node.address, &settings.node.token);
-    let web = Web::new(&settings.accounts.address, &settings.accounts.token);
+    let token = settings.accounts.bearer().unwrap_or_else(|why| {
+      eprintln!("bmo-drive: no relation is asked: {why}");
+      String::new()
+    });
+    let web = Web::new(&settings.accounts.address, &token);
     let events = Events::new(store.clone());
     let face = console::face_of(&settings);
 

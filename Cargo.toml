@@ -77,6 +77,8 @@ tokio = { version = "1.53.3", features = ["fs", "io-std", "io-util", "macros", "
 tokio-util = { version = "0.7.19", features = ["io"] }
 # Garage's own configuration file.
 toml = { version = "0.8.23", default-features = false, features = ["parse"] }
+# The deployment's settings file an earlier install wrote, given the keys this release reads and kept as written.
+toml_edit = "0.22.27"
 
 [[test]]
 name = "main"

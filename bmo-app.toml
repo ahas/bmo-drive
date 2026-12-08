@@ -18,6 +18,9 @@ extension = "bmo-extension.toml"
 base_libraries = ["bmo-app-transport", "bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"]
 shared_versions = "bmo-chat"
 korean_ledger = "korean-ledger.json"
+# An install written before a release read a key leaves it out of env/drive.toml, so each deployment settles
+# the file before the flip (docs/api.md, 「Settings an earlier install wrote」).
+settle = "settle-settings"
 personal_data_allowed = ["dev@ahas.io"]
 
 [console]

@@ -70,6 +70,21 @@ pub struct Accounts {
   pub address: String,
   /// The server's token, which the relation routes take as a bearer.
   pub token: String,
+  /// The file holding that token, read where `token` stands empty; none where empty.
+  pub token_file: PathBuf,
+}
+
+impl Accounts {
+  /// The bearer the relation routes take: `token` where it stands, else what `token_file` holds, else none.
+  pub fn bearer(&self) -> Result<String, String> {
+    if !self.token.trim().is_empty() || self.token_file.as_os_str().is_empty() {
+      return Ok(self.token.trim().to_owned());
+    }
+
+    std::fs::read_to_string(&self.token_file)
+      .map(|held| held.trim().to_owned())
+      .map_err(|why| format!("accounts.token_file {} could not be read: {why}", self.token_file.display()))
+  }
 }
 
 /// The receiver, which the hosted tool asks for the account a supervisor acts as (`docs/api.md`,
@@ -223,6 +238,12 @@ impl Settings {
     Self::layered(&[data_root.join(DEPLOYED_FOLDER).join(DEPLOYED_FILE)], Some(HashMap::new()))
   }
 
+  /// The settings `file` alone gives over the defaults, the environment passed over: how a deployment's own
+  /// settings file reads before a release starts on it.
+  pub fn of_file(file: &Path) -> Result<Self, SettingsError> {
+    Self::layered(&[file.to_path_buf()], Some(HashMap::new()))
+  }
+
   /// The defaults, then each of `files` that stands, in order, then the environment.
   fn layered(
     files: &[PathBuf],
@@ -244,7 +265,7 @@ impl Settings {
 
 /// The settings folder: the one the environment names, else the folder above the one holding the binary,
 /// a deployment's root.
-fn folder() -> PathBuf {
+pub fn folder() -> PathBuf {
   std::env::var_os(SETTINGS_FOLDER)
     .filter(|named| !named.is_empty())
     .map(PathBuf::from)

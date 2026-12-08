@@ -126,6 +126,14 @@ impl Web {
     Ok(answer.allowed)
   }
 
+  /// Whether it answers the token at all: `POST /relations/checks` asking nothing, which names no one.
+  pub async fn answers(&self) -> Result<(), RelationError> {
+    self
+      .send(Method::POST, "/relations/checks", &serde_json::json!({ "checks": [] }))
+      .await
+      .map(drop)
+  }
+
   /// Writes one relation; one that stands already changes nothing: `PUT /relations`.
   pub async fn write(&self, tuple: &Tuple) -> Result<(), RelationError> {
     self.send(Method::PUT, "/relations", tuple).await.map(drop)

@@ -16,12 +16,13 @@ path = "drive.db"
 address = "http://127.0.0.1:3310"
 token = ""
 
-# The account service, the platform's relation store, and the file holding its server's token (docs/api.md,
-# 「The account service」). A deployment names both; where the address is empty no relation is asked, and what
-# needs one is refused.
+# The account service, the platform's relation store, and its server's token (docs/api.md, 「The account
+# service」): the token itself, or the file holding it where the token stands empty. A deployment names the
+# address and one of them; where the address is empty no relation is asked, and what needs one is refused.
 [accounts]
 address = ""
 token = ""
+token_file = ""
 
 # The receiver, which the hosted tool asks for the account a supervisor acts for (docs/api.md,
 # 「The hosted tool」). Where either stands empty, no call of the hosted tool reaches a person.
