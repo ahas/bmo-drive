@@ -256,7 +256,7 @@ impl Standing {
   pub fn new(settings: Settings, store: Store) -> Self {
     let node = Node::new(&settings.node.address, &settings.node.token);
     let agency = Agency::new(&settings.agency.address, settings.agency.token_file.clone());
-    let web = Web::new(&settings.accounts.address, settings.accounts.token_file.clone());
+    let web = Web::new(&settings.accounts.address, &settings.accounts.token);
     let events = Events::new(store.clone());
     let face = console::face_of(&settings);
 

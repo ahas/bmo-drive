@@ -344,6 +344,7 @@ async fn where_the_account_service_cannot_be_asked_nothing_is_shared_and_nothing
     .expect("the owner lists the file's members");
   assert!(listed.items.is_empty(), "the share refused leaves no row: {listed:?}");
   assert_eq!(status(owner.quota(OWNER).await.unwrap_err()), (503, "access-unchecked".into()));
+  assert_eq!(status(owner.storage().await.unwrap_err()), (503, "access-unchecked".into()));
 }
 
 #[tokio::test]

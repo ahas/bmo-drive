@@ -695,7 +695,7 @@ states it.
 
 ### The account service
 
-Each to the account service's address with the token the settings' `accounts.token_file` holds, as the account
+Each to the account service's address with the settings' `accounts.token` as a bearer, as the account
 service's `docs/accounts.md` states its relations.
 
 | Call | Route | Why |
@@ -738,7 +738,7 @@ token lets no caller in with it.
 | `share` | `address` | the address a link's page stands under; a link's `url` is it, a `/` and the token |
 | `share` | `actor` | who the command records as a link's `actorName`; none where empty |
 | `owners` | `command` | the owner key the command and the harness plugin act for (「The command」, 「The harness plugin」); none where empty |
-| `accounts` | `address`, `token_file` | the account service's base address and the file holding its token, asked for every relation (「The account service」); none where the address is empty |
+| `accounts` | `address`, `token` | the account service's base address and its server token, asked for every relation (「The account service」); none where the address is empty |
 | `console` | `token` | the console's token, the console's credential (「The console face」); none where empty, which stands no face |
 | `console` | `folder` | the console bundle's built folder (「The console face」), `client/dist` where none is set; a relative one is read from where the process starts |
 | `storage` | `kind` | where the BMO drive stands: `local` where none is set, `node` or `s3` (`docs/files.md`, 「The BMO drive」) |

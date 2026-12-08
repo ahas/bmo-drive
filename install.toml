@@ -45,7 +45,7 @@ token_file = "{{data_root}}/env/drive-agency.token"
 
 [accounts]
 address = "{{value.web.address}}"
-token_file = "{{data_root}}/env/web.token"
+token = "{{token.web.server}}"
 
 [receiver]
 address = "http://127.0.0.1:{{port.receiver.server}}"

@@ -77,8 +77,8 @@ pub struct Agency {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Accounts {
   pub address: String,
-  /// The file holding the server's token, read again for each ask.
-  pub token_file: PathBuf,
+  /// The server's token, which the relation routes take as a bearer.
+  pub token: String,
 }
 
 /// The receiver, which the hosted tool asks for the account a supervisor acts as (`docs/api.md`,

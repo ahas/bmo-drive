@@ -197,13 +197,9 @@ pub(crate) async fn stand_relations(administrators: &[&str]) -> (String, Held) {
   (serve_standin(app).await, held)
 }
 
-/// The settings lines naming the account service at `address`, its token written into `folder`.
-pub(crate) fn accounts_settings(folder: &std::path::Path, address: &str) -> String {
-  let token_file = folder.join("web.token");
-
-  std::fs::write(&token_file, format!("{WEB_TOKEN}\n")).expect("the token file is written");
-
-  format!("[accounts]\naddress = \"{address}\"\ntoken_file = \"{}\"\n", token_file.display())
+/// The settings lines naming the account service at `address` with its token.
+pub(crate) fn accounts_settings(_folder: &std::path::Path, address: &str) -> String {
+  format!("[accounts]\naddress = \"{address}\"\ntoken = \"{WEB_TOKEN}\"\n")
 }
 
 /// The settings lines naming agency at `address`, its token written into `folder`.

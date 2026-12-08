@@ -127,7 +127,6 @@ pub fn space_object(key: &str) -> String {
   format!("drive/space:{key}")
 }
 
-/// The keys whose space this process has written the owner of.
 /// Writes that `key` owns its space, once in a service's life: the space is the key's whatever the account
 /// service answers, and the relation lets whoever governs the key govern its quota. One the account service does
 /// not take is tried again on the key's next call.
@@ -246,7 +245,8 @@ impl Space {
 
     let (quota, _) = quota_of(standing, owner).await?;
 
-    own_space(standing, &owner.key).await;
+    let (standing_now, key) = (standing.clone(), owner.key.clone());
+    tokio::spawn(async move { own_space(&standing_now, &key).await });
 
     Ok(Self {
       volume: Ok(Volume {

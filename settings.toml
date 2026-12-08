@@ -28,7 +28,7 @@ token_file = ""
 # needs one is refused.
 [accounts]
 address = ""
-token_file = ""
+token = ""
 
 # The receiver, which the hosted tool asks for the account a supervisor acts for (docs/api.md,
 # 「The hosted tool」). Where either stands empty, no call of the hosted tool reaches a person.

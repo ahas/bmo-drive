@@ -1,19 +1,23 @@
 //! The account service, bmo-web (`docs/api.md`, 「The account service」): the platform's one relation store, asked
 //! whether a person holds a relation on something this service keeps, and told who owns it and who it is shared
-//! with. Every route is under the server's bearer token, read from the file the settings name.
+//! with. Every route is under the server's bearer token the settings name.
 
-use std::path::PathBuf;
+use std::time::Duration;
 
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
-/// The account service at the address the settings name, asked with the token the settings' file holds.
+/// The account service at the address the settings name, asked with the token the settings hold.
 #[derive(Clone, Debug)]
 pub struct Web {
   http: reqwest::Client,
   address: String,
-  token_file: PathBuf,
+  token: String,
 }
+
+/// How long one ask may take before it counts as unanswered, so a stalled account service refuses rather than
+/// holds a request.
+const ASK_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Why a relation was neither answered nor written.
 #[derive(Debug, thiserror::Error)]
@@ -49,27 +53,29 @@ impl Tuple {
 }
 
 impl Web {
-  pub fn new(address: &str, token_file: PathBuf) -> Self {
+  pub fn new(address: &str, token: &str) -> Self {
     let address = address.trim_end_matches('/').to_owned();
 
     Self {
-      http: bmo_app_transport::apply(reqwest::Client::builder(), &address)
+      http: bmo_app_transport::apply(reqwest::Client::builder().timeout(ASK_TIMEOUT), &address)
         .build()
         .unwrap_or_default(),
       address,
-      token_file,
+      token: token.trim().to_owned(),
     }
   }
 
-  /// The server's token, read again for each ask so a rotated file is taken up without a restart.
-  fn token(&self) -> Result<String, RelationError> {
+  /// The server's token, where the settings name an account service at all.
+  fn token(&self) -> Result<&str, RelationError> {
     if self.address.is_empty() {
       return Err(RelationError::Unnamed);
     }
 
-    std::fs::read_to_string(&self.token_file)
-      .map(|token| token.trim().to_owned())
-      .map_err(|why| RelationError::Unreachable(format!("{}: {why}", self.token_file.display())))
+    if self.token.is_empty() {
+      return Err(RelationError::Unreachable("the settings hold no accounts.token".to_owned()));
+    }
+
+    Ok(&self.token)
   }
 
   /// One call to `path` with `body`, its answer's body where it was a success.

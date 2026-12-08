@@ -35,7 +35,7 @@ command = "1"
 
 [accounts]
 address = "http://127.0.0.1:8080"
-token_file = "/srv/bmo-data/env/web.token"
+token = "web-server-token"
 
 [console]
 token = "drive-console-token"
