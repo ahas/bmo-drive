@@ -440,9 +440,6 @@ struct Machine {
   garage: Option<Garage>,
 }
 
-/// The key this machine is known by among the machines.
-const LOCAL: &str = "local";
-
 // How long one reading of the machine serves the requests after it. A folder of pictures asks for
 // many at once, and each would otherwise list the drives again.
 const MACHINE_FOR: Duration = Duration::from_secs(5);
@@ -452,13 +449,20 @@ type Reading = (Instant, Arc<Machine>);
 
 static MACHINE: LazyLock<Mutex<Option<Reading>>> = LazyLock::new(|| Mutex::new(None));
 
-/// This machine's host name.
-fn host_name() -> String {
-  std::fs::read_to_string("/proc/sys/kernel/hostname")
-    .map(|name| name.trim().to_owned())
-    .ok()
-    .filter(|name| !name.is_empty())
-    .unwrap_or_else(|| LOCAL.to_owned())
+const HOSTNAME_FILE: &str = "/proc/sys/kernel/hostname";
+
+/// This machine's host name, or a refusal naming the file it is read from.
+fn host_name() -> Result<String, Refused> {
+  let unread =
+    |why: String| Refused::failed(format!("the host name could not be read from {HOSTNAME_FILE}: {why}"));
+  let name = std::fs::read_to_string(HOSTNAME_FILE).map_err(|why| unread(why.to_string()))?;
+  let name = name.trim();
+
+  if name.is_empty() {
+    return Err(unread("it is empty".to_owned()));
+  }
+
+  Ok(name.to_owned())
 }
 
 impl Machine {
@@ -497,9 +501,9 @@ impl Machine {
   }
 
   /// The machine as a caller is told of it.
-  fn machine(&self) -> wire::Machine {
-    wire::Machine {
-      name: host_name(),
+  fn machine(&self) -> Result<wire::Machine, Refused> {
+    Ok(wire::Machine {
+      name: host_name()?,
       node_name: None,
       drives: self
         .drives
@@ -512,7 +516,7 @@ impl Machine {
           })
         })
         .collect(),
-    }
+    })
   }
 
   /// The machine's places as a caller is told of them: its volumes, each with its free space, then its
@@ -679,7 +683,7 @@ impl Route for MachineRead {
       None => {
         reach.here()?;
 
-        Machine::current(true, call.standing()).await?.machine()
+        Machine::current(true, call.standing()).await?.machine()?
       }
     };
 

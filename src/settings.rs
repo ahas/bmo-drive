@@ -2,6 +2,7 @@
 //! settings folder's `settings.toml` and `settings.local.toml` where they stand, then the environment.
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
@@ -265,12 +266,16 @@ impl Settings {
 /// The settings folder: the one the environment names, else the folder above the one holding the binary,
 /// a deployment's root; a refusal naming `BMO_DRIVE_SETTINGS` where neither is found.
 pub fn folder() -> Result<PathBuf, SettingsError> {
-  if let Some(named) = std::env::var_os(SETTINGS_FOLDER).filter(|named| !named.is_empty()) {
+  folder_of(std::env::var_os(SETTINGS_FOLDER), std::env::current_exe().ok())
+}
+
+/// The settings folder `named` gives where it is not empty, else the folder above the one holding `binary`.
+pub fn folder_of(named: Option<OsString>, binary: Option<PathBuf>) -> Result<PathBuf, SettingsError> {
+  if let Some(named) = named.filter(|named| !named.is_empty()) {
     return Ok(PathBuf::from(named));
   }
 
-  std::env::current_exe()
-    .ok()
+  binary
     .and_then(|binary| Some(binary.parent()?.parent()?.to_path_buf()))
     .ok_or(SettingsError::Folder)
 }

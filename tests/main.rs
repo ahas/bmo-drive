@@ -11,6 +11,7 @@ mod owners;
 mod reach;
 mod road;
 mod screen;
+mod settings;
 mod settle;
 mod source;
 mod standins;

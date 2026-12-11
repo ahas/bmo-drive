@@ -249,11 +249,7 @@ pub fn read_drives(blocks: &str, mounts: &str) -> Result<Vec<Drive>, String> {
 
     seen.push(source.clone());
 
-    let last = source.rsplit('/').next().unwrap_or_default();
-    let block = blocks
-      .iter()
-      .find(|one| one.path.as_deref() == Some(source.as_str()))
-      .or_else(|| blocks.iter().find(|one| one.name == last));
+    let block = blocks.iter().find(|one| one.path.as_deref() == Some(source.as_str()));
 
     match block.and_then(|block| disk_of(block, &blocks)) {
       Some(disk) => {

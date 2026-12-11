@@ -57,7 +57,9 @@ flowchart TD
   the nodes as the list names them within that reach, and knows a node it is asked for by its name there.
   One owner's reach is read again within a quarter-minute at most, so one folder walking many pages asks
   once.
-- **This machine is named by its host name, a node by its label.**
+- **This machine is named by its host name, a node by its label.** The host name is read from
+  `/proc/sys/kernel/hostname`, and where that does not read, or holds nothing, the machine's reading is refused
+  naming the file. A node's label, where absent, is the node's name.
 - **This machine is read whenever it is asked for;** a node's drives are read only when that node is asked
   for, since each reading is a login over the network and a node that does not answer would otherwise hold
   up every other machine. A node that cannot be read is refused, saying why.
@@ -88,7 +90,8 @@ flowchart TD
     is not listed again.
   - A network share (NFS, SMB, an rclone or sshfs mount) is a drive of its own, named by its source.
   - A disk connected with nothing mounted is still listed, with no volume to open.
-- **A drive is named by its model** (a disk whose model reads Tech stands as Tech) and carries its kind
+- **A drive is named by its model** (a disk whose model reads Tech stands as Tech; a drive's model, where
+  absent, is the kernel's name for it) and carries its kind
   (NVMe, SSD, HDD, USB, a network share, virtual) and its size.
 - **Each mounted volume is a place of its own,** named by where it is mounted. A volume holding other
   volumes' mount points shows them as the folders they are; walking into one walks onto the other drive.
@@ -142,7 +145,7 @@ flowchart TD
   - `s3`: a key prefix in a bucket of an S3 store, reached through an AWS profile.
   The service serves the `local` kind. A `node` or an `s3` location is a declared kind whose adapter is
   still to land: its place is listed carrying the reason it cannot be opened, and every reading and change
-  of it is refused `storage-unready`; a `local` location with no root set is refused the same way. What
+  of it is refused `storage-unready`; a `local` location whose `storage.root` is empty is refused the same way, naming that setting. What
   follows holds for every kind.
 - **Each owner's space is one folder under the root,** named by the owner key percent-encoded: every byte
   but an ASCII letter, a digit, `-` and `_` written as `%` and two hex digits. The folder is that key's
@@ -488,7 +491,8 @@ flowchart TD
     place holding that one file, chosen in the preview at once, and downloaded the same way.
   - **The sharer is named** beside the share's row, in the read-only mark and among an entry's properties,
     by the name the console's people directory answers for the share's owner key. A key it answers no
-    person for, or a console that offers no directory, leaves the key standing as the name.
+    person for, or a console that offers no directory, leaves the key standing as the name: a sharer's name,
+    where the directory answers none, is the owner key.
   - **A read-only place offers nothing that writes:** no create button, no new folder, upload, paste,
     cut, copy, rename, delete or share in its toolbar, its menus or its keys, and nothing dragged into it,
     out of it or dropped on it. Its toolbar carries the read-only mark, which names the sharer as its hint.
@@ -505,7 +509,10 @@ flowchart TD
   nothing on it changes the permission. Who an entry is shared with, and each share and removal, are calls to
   this service. A permission the service refuses, or a member share it cannot store, is said inside the
   dialog in the screen's own words. Under a console that offers no people directory, the dialog shares
-  by link alone.
+  by link alone. A person's name there, where the directory answers none, is the key, with no company or job
+  title.
+- **A copied link goes to the clipboard** through the browser's clipboard interface, and where that is
+  absent or refuses, through a selected text field the screen holds out of sight.
 - **A new folder and an upload start from the screen's one create button,** bmo-ui's `CreateButton`
   (bmo-ui's `docs/components.md`, 「Creating」), named for a new folder or an upload. It opens a menu of a new
   folder, uploading files and uploading a folder, and its key is `n`. On a wide screen it stands as the last

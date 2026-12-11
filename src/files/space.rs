@@ -52,7 +52,7 @@ fn root(settings: &Settings) -> Result<PathBuf, String> {
 
   match storage.kind {
     StorageKind::Local if storage.root.is_empty() => {
-      Err("no root folder is set for the drive's storage".into())
+      Err("the setting storage.root is empty, so the drive's storage has no root folder".into())
     }
     StorageKind::Local => Ok(PathBuf::from(&storage.root)),
     StorageKind::Node => Err("a node location for the drive's storage has no adapter yet".into()),

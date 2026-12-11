@@ -45,6 +45,11 @@ pub(crate) async fn served(folder: &Path, holder: &str) -> String {
 
 /// The same, the account service stood in holding `written` alone; with what it holds.
 pub(crate) async fn served_holding(folder: &Path, written: &[Tuple]) -> (String, Held) {
+  served_rooted(folder, written, &folder.join("spaces").display().to_string()).await
+}
+
+/// The same, the spaces' root folder being `root`, which may be empty.
+async fn served_rooted(folder: &Path, written: &[Tuple], root: &str) -> (String, Held) {
   let (relations, held) = stand_relations(written).await;
   let accounts = accounts_settings(folder, &relations);
   let node = stand_nodes().await;
@@ -67,7 +72,6 @@ root = "{root}"
 backup = "A test's storage, kept nowhere."
 "#,
     store = folder.join("drive.db").display(),
-    root = folder.join("spaces").display(),
   );
   std::fs::write(folder.join("settings.local.toml"), settings).expect("the settings are written");
 
@@ -322,6 +326,22 @@ async fn the_machine_is_whoever_reaches_its_node_and_the_storage_whoever_views_d
     panic!("a member's read of the storage is refused 403");
   };
   assert!(refusal.who_may.is_some_and(|who| who.contains("viewer on drive/service:root")));
+}
+
+#[tokio::test]
+async fn a_storage_with_no_root_says_the_setting_that_is_empty() {
+  let folder = scratch("no-root");
+  let keeper = format!("user:{KEEPER}");
+  let (address, _held) = served_rooted(
+    &folder,
+    &[reaching_here(KEEPER), Tuple::of(&keeper, "viewer", "drive/service:root")],
+    "",
+  )
+  .await;
+  let storage = client(&address, KEEPER).storage().await.expect("the keeper reads the storage");
+
+  assert_eq!(storage.reason_code.as_deref(), Some("storage-unready"));
+  assert!(storage.reason.is_some_and(|reason| reason.contains("storage.root")));
 }
 
 #[tokio::test]
