@@ -23,6 +23,7 @@ use crate::callers;
 use crate::clients::node::Node;
 use crate::clients::web::Web;
 use crate::console;
+use crate::declared;
 use crate::events::Events;
 use crate::owner::{OWNER_KEY, Owner};
 use crate::settings::Settings;
@@ -272,12 +273,13 @@ pub struct Standing {
 
 impl Standing {
   pub fn new(settings: Settings, store: Store) -> Self {
-    let node = Node::new(&settings.node.address, &settings.node.token);
+    let key = declared::own_key(&settings).ok();
+    let node = Node::new(&settings.node.address, &settings.node.token).with_key(key.clone());
     let token = settings.accounts.bearer().unwrap_or_else(|why| {
       eprintln!("bmo-drive: no relation is asked: {why}");
       String::new()
     });
-    let web = Web::new(&settings.accounts.address, &token);
+    let web = Web::new(&settings.accounts.address, &token).with_key(key);
     let events = Events::new(store.clone());
     let face = console::face_of(&settings, &web);
 

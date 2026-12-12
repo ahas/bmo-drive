@@ -8,6 +8,7 @@ use reqwest::{Method, RequestBuilder, Response, StatusCode, header};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::clients::under_key;
 use crate::owner::OWNER_KEY;
 use crate::settings::Settings;
 use crate::wire::{
@@ -99,11 +100,13 @@ impl Content {
   }
 }
 
-/// The service at one address, asked with one token, acting for one owner.
+/// The service at one address, asked with one token or a unit's key before it, acting for one owner.
 #[derive(Clone, Debug)]
 pub struct DriveClient {
   address: String,
   token: String,
+  /// The key of the unit calling, the bearer tried before the token.
+  key: Option<String>,
   /// The owner key sent as `Owner-Key`; none is sent where it is empty.
   owner: String,
   http: reqwest::Client,
@@ -117,6 +120,7 @@ impl DriveClient {
     let address = address.into().trim_end_matches('/').to_owned();
     Self {
       token: token.into(),
+      key: None,
       owner: String::new(),
       http: bmo_app_transport::apply(reqwest::Client::builder(), &address)
         .build()
@@ -138,8 +142,14 @@ impl DriveClient {
     self
   }
 
+  /// The client calling first under the unit's `key`.
+  pub fn with_key(mut self, key: Option<String>) -> Self {
+    self.key = key;
+    self
+  }
+
   fn request(&self, method: Method, path: &str) -> RequestBuilder {
-    let mut request = self.http.request(method, format!("{}{path}", self.address)).bearer_auth(&self.token);
+    let mut request = self.http.request(method, format!("{}{path}", self.address));
 
     if !self.owner.is_empty() {
       request = request.header(OWNER_KEY, &self.owner);
@@ -149,8 +159,10 @@ impl DriveClient {
   }
 
   /// A request sent, its answer refused where its status is no success.
-  async fn sent(request: RequestBuilder) -> Result<Response, ClientFailure> {
-    let response = request.send().await.map_err(|why| ClientFailure::Unreached(why.to_string()))?;
+  async fn sent(&self, request: RequestBuilder) -> Result<Response, ClientFailure> {
+    let response = under_key("the drive service", request, self.key.as_deref(), &self.token)
+      .await
+      .map_err(|why| ClientFailure::Unreached(why.to_string()))?;
     let status = response.status();
 
     if status.is_success() || status == StatusCode::RANGE_NOT_SATISFIABLE {
@@ -167,8 +179,9 @@ impl DriveClient {
   }
 
   /// A request sent and its answer read as `T`.
-  async fn read<T: DeserializeOwned>(request: RequestBuilder) -> Result<T, ClientFailure> {
-    Self::sent(request)
+  async fn read<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T, ClientFailure> {
+    self
+      .sent(request)
       .await?
       .json()
       .await
@@ -185,61 +198,63 @@ impl DriveClient {
 
   /// `GET /health`.
   pub async fn health(&self) -> Result<Health, ClientFailure> {
-    Self::read(self.request(Method::GET, "/health")).await
+    self.read(self.request(Method::GET, "/health")).await
   }
 
   /// `GET /events`, as a page.
   pub async fn events(&self, query: &EventsQuery) -> Result<EventPage, ClientFailure> {
     let request = self.request(Method::GET, "/events").header(header::ACCEPT, "application/json");
 
-    Self::read(Self::with_query(request, query)).await
+    self.read(Self::with_query(request, query)).await
   }
 
   /// `GET /owner`.
   pub async fn owner(&self) -> Result<Owner, ClientFailure> {
-    Self::read(self.request(Method::GET, "/owner")).await
+    self.read(self.request(Method::GET, "/owner")).await
   }
 
   /// `GET /storage`.
   pub async fn storage(&self) -> Result<Storage, ClientFailure> {
-    Self::read(self.request(Method::GET, "/storage")).await
+    self.read(self.request(Method::GET, "/storage")).await
   }
 
   /// `GET /quotas/{ownerKey}`.
   pub async fn quota(&self, owner_key: &str) -> Result<Quota, ClientFailure> {
-    Self::read(self.request(Method::GET, &format!("/quotas/{}", segment(owner_key)))).await
+    self.read(self.request(Method::GET, &format!("/quotas/{}", segment(owner_key)))).await
   }
 
   /// `PUT /quotas/{ownerKey}`.
   pub async fn set_quota(&self, owner_key: &str, quota: &QuotaRequest) -> Result<Quota, ClientFailure> {
-    Self::read(self.request(Method::PUT, &format!("/quotas/{}", segment(owner_key))).json(quota)).await
+    self
+      .read(self.request(Method::PUT, &format!("/quotas/{}", segment(owner_key))).json(quota))
+      .await
   }
 
   /// `GET /places`.
   pub async fn places(&self, query: &PlacesQuery) -> Result<PlacePage, ClientFailure> {
-    Self::read(Self::with_query(self.request(Method::GET, "/places"), query)).await
+    self.read(Self::with_query(self.request(Method::GET, "/places"), query)).await
   }
 
   /// `GET /machine`.
   pub async fn machine(&self, query: &MachineQuery) -> Result<Machine, ClientFailure> {
-    Self::read(Self::with_query(self.request(Method::GET, "/machine"), query)).await
+    self.read(Self::with_query(self.request(Method::GET, "/machine"), query)).await
   }
 
   /// `GET /nodes`.
   pub async fn nodes(&self, query: &NodesQuery) -> Result<NodePage, ClientFailure> {
-    Self::read(Self::with_query(self.request(Method::GET, "/nodes"), query)).await
+    self.read(Self::with_query(self.request(Method::GET, "/nodes"), query)).await
   }
 
   /// `GET /places/{placeName}/entries`.
   pub async fn entries(&self, place_name: &str, query: &EntriesQuery) -> Result<EntryPage, ClientFailure> {
     let path = format!("/places/{}/entries", segment(place_name));
 
-    Self::read(Self::with_query(self.request(Method::GET, &path), query)).await
+    self.read(Self::with_query(self.request(Method::GET, &path), query)).await
   }
 
   /// `GET /places/{placeName}/entries/{entryPath}`.
   pub async fn entry(&self, place_name: &str, entry_path: &str) -> Result<Entry, ClientFailure> {
-    Self::read(self.request(Method::GET, &Self::entry_path(place_name, entry_path))).await
+    self.read(self.request(Method::GET, &Self::entry_path(place_name, entry_path))).await
   }
 
   /// `PATCH /places/{placeName}/entries/{entryPath}`.
@@ -249,12 +264,15 @@ impl DriveClient {
     entry_path: &str,
     moved: &EntryMove,
   ) -> Result<Entry, ClientFailure> {
-    Self::read(self.request(Method::PATCH, &Self::entry_path(place_name, entry_path)).json(moved)).await
+    self
+      .read(self.request(Method::PATCH, &Self::entry_path(place_name, entry_path)).json(moved))
+      .await
   }
 
   /// `DELETE /places/{placeName}/entries/{entryPath}`.
   pub async fn delete_entry(&self, place_name: &str, entry_path: &str) -> Result<(), ClientFailure> {
-    Self::sent(self.request(Method::DELETE, &Self::entry_path(place_name, entry_path)))
+    self
+      .sent(self.request(Method::DELETE, &Self::entry_path(place_name, entry_path)))
       .await
       .map(|_| ())
   }
@@ -269,7 +287,7 @@ impl DriveClient {
   ) -> Result<Content, ClientFailure> {
     let path = format!("{}/content", Self::entry_path(place_name, entry_path));
 
-    Self::content_of(Self::with_query(self.request(Method::GET, &path), query), range).await
+    self.content_of(Self::with_query(self.request(Method::GET, &path), query), range).await
   }
 
   /// `PUT /places/{placeName}/entries/{entryPath}/content`, `bytes` the file's whole content.
@@ -285,7 +303,7 @@ impl DriveClient {
       .header(header::CONTENT_TYPE, "application/octet-stream")
       .body(bytes);
 
-    Self::read(request).await
+    self.read(request).await
   }
 
   /// `POST /places/{placeName}/folders`.
@@ -296,14 +314,14 @@ impl DriveClient {
   ) -> Result<Entry, ClientFailure> {
     let path = format!("/places/{}/folders", segment(place_name));
 
-    Self::read(self.request(Method::POST, &path).json(folder)).await
+    self.read(self.request(Method::POST, &path).json(folder)).await
   }
 
   /// `POST /places/{placeName}/copies`.
   pub async fn copy(&self, place_name: &str, copy: &CopyRequest) -> Result<EntryPage, ClientFailure> {
     let path = format!("/places/{}/copies", segment(place_name));
 
-    Self::read(self.request(Method::POST, &path).json(copy)).await
+    self.read(self.request(Method::POST, &path).json(copy)).await
   }
 
   /// `POST /places/{placeName}/archives`: the zip, still to be read as it streams.
@@ -314,27 +332,28 @@ impl DriveClient {
   ) -> Result<Response, ClientFailure> {
     let path = format!("/places/{}/archives", segment(place_name));
 
-    Self::sent(self.request(Method::POST, &path).json(archive)).await
+    self.sent(self.request(Method::POST, &path).json(archive)).await
   }
 
   /// `GET /shares`.
   pub async fn shares(&self, query: &SharesQuery) -> Result<SharePage, ClientFailure> {
-    Self::read(Self::with_query(self.request(Method::GET, "/shares"), query)).await
+    self.read(Self::with_query(self.request(Method::GET, "/shares"), query)).await
   }
 
   /// `POST /shares`: the link made, or the live one already standing for the entry.
   pub async fn create_share(&self, share: &ShareRequest) -> Result<Share, ClientFailure> {
-    Self::read(self.request(Method::POST, "/shares").json(share)).await
+    self.read(self.request(Method::POST, "/shares").json(share)).await
   }
 
   /// `GET /shares/{token}`.
   pub async fn share(&self, token: &str) -> Result<Share, ClientFailure> {
-    Self::read(self.request(Method::GET, &format!("/shares/{}", segment(token)))).await
+    self.read(self.request(Method::GET, &format!("/shares/{}", segment(token)))).await
   }
 
   /// `DELETE /shares/{token}`.
   pub async fn delete_share(&self, token: &str) -> Result<(), ClientFailure> {
-    Self::sent(self.request(Method::DELETE, &format!("/shares/{}", segment(token))))
+    self
+      .sent(self.request(Method::DELETE, &format!("/shares/{}", segment(token))))
       .await
       .map(|_| ())
   }
@@ -347,12 +366,12 @@ impl DriveClient {
   ) -> Result<Content, ClientFailure> {
     let request = self.request(Method::GET, &format!("/shares/{}/content", segment(token)));
 
-    Self::content_of(request, range).await
+    self.content_of(request, range).await
   }
 
   /// `GET /member-shares`.
   pub async fn member_shares(&self, query: &MemberSharesQuery) -> Result<MemberSharePage, ClientFailure> {
-    Self::read(Self::with_query(self.request(Method::GET, "/member-shares"), query)).await
+    self.read(Self::with_query(self.request(Method::GET, "/member-shares"), query)).await
   }
 
   /// `POST /member-shares`: the member shares of the users asked, made now or already standing.
@@ -360,7 +379,7 @@ impl DriveClient {
     &self,
     shares: &MemberShareRequest,
   ) -> Result<MemberSharePage, ClientFailure> {
-    Self::read(self.request(Method::POST, "/member-shares").json(shares)).await
+    self.read(self.request(Method::POST, "/member-shares").json(shares)).await
   }
 
   /// `PATCH /member-shares/{id}`.
@@ -369,24 +388,29 @@ impl DriveClient {
     id: i64,
     change: &MemberShareChange,
   ) -> Result<MemberShare, ClientFailure> {
-    Self::read(self.request(Method::PATCH, &format!("/member-shares/{id}")).json(change)).await
+    self
+      .read(self.request(Method::PATCH, &format!("/member-shares/{id}")).json(change))
+      .await
   }
 
   /// `DELETE /member-shares/{id}`.
   pub async fn delete_member_share(&self, id: i64) -> Result<(), ClientFailure> {
-    Self::sent(self.request(Method::DELETE, &format!("/member-shares/{id}")))
+    self
+      .sent(self.request(Method::DELETE, &format!("/member-shares/{id}")))
       .await
       .map(|_| ())
   }
 
   /// `GET /shared`.
   pub async fn shared(&self, query: &SharedQuery) -> Result<SharedPage, ClientFailure> {
-    Self::read(Self::with_query(self.request(Method::GET, "/shared"), query)).await
+    self.read(Self::with_query(self.request(Method::GET, "/shared"), query)).await
   }
 
   /// `GET /shared/{id}/entries`.
   pub async fn shared_entries(&self, id: i64, query: &EntriesQuery) -> Result<EntryPage, ClientFailure> {
-    Self::read(Self::with_query(self.request(Method::GET, &format!("/shared/{id}/entries")), query)).await
+    self
+      .read(Self::with_query(self.request(Method::GET, &format!("/shared/{id}/entries")), query))
+      .await
   }
 
   /// `GET /shared/{id}/content`, the bytes `range` names where it is given.
@@ -398,15 +422,19 @@ impl DriveClient {
   ) -> Result<Content, ClientFailure> {
     let request = Self::with_query(self.request(Method::GET, &format!("/shared/{id}/content")), query);
 
-    Self::content_of(request, range).await
+    self.content_of(request, range).await
   }
 
-  async fn content_of(request: RequestBuilder, range: Option<ByteRange>) -> Result<Content, ClientFailure> {
+  async fn content_of(
+    &self,
+    request: RequestBuilder,
+    range: Option<ByteRange>,
+  ) -> Result<Content, ClientFailure> {
     let request = match range {
       Some(range) => request.header(header::RANGE, range.header()),
       None => request,
     };
-    let response = Self::sent(request).await?;
+    let response = self.sent(request).await?;
     let status = response.status();
     let headers = response.headers();
     let text = |name: &str| headers.get(name).and_then(|value| value.to_str().ok()).map(str::to_owned);

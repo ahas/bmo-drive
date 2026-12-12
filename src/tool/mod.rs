@@ -24,6 +24,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::client::{ClientFailure, DriveClient};
+use crate::declared;
 use crate::settings::Settings;
 
 pub use inventory;
@@ -132,6 +133,7 @@ impl Calling {
   /// The drive service, acting for the person this call answers for.
   pub fn drive(&self) -> DriveClient {
     DriveClient::new(format!("http://{}", self.settings.server.listen), &self.settings.server.token)
+      .with_key(declared::unit_key(&self.settings, "agency").ok())
       .with_owner(self.person.account.clone())
   }
 

@@ -9,6 +9,7 @@ use bmo_app_transport::Ground;
 
 use crate::client::DriveClient;
 use crate::clients::receiver::{Receiver, ReceiverError};
+use crate::declared;
 use crate::settings::Settings;
 
 /// The person one call acts for, as the receiver stated them.
@@ -43,6 +44,7 @@ pub async fn decide(settings: &Settings, supervisor: &str) -> Result<Person, Str
   match acting.personal_turn {
     Some(true) => {
       let owner = DriveClient::of_settings(settings)
+        .with_key(declared::unit_key(settings, "agency").ok())
         .with_owner(acting.account.clone())
         .owner()
         .await

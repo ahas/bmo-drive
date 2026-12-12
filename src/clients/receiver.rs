@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::clients::under_key;
+use crate::declared;
 use crate::settings::Settings;
 
 /// The unit's name in a sentence.
@@ -59,6 +61,8 @@ pub struct Receiver {
   http: reqwest::Client,
   address: String,
   token: String,
+  /// The tool host's key, the bearer tried before the token: the hosted tool alone asks the receiver.
+  key: Option<String>,
 }
 
 impl Receiver {
@@ -83,6 +87,7 @@ impl Receiver {
         .unwrap_or_default(),
       address: address.to_owned(),
       token: token.to_owned(),
+      key: declared::unit_key(settings, "agency").ok(),
     })
   }
 
@@ -93,10 +98,11 @@ impl Receiver {
     let asked = self
       .http
       .get(format!("{}/acting-account", self.address))
-      .bearer_auth(&self.token)
       .query(&[("supervisor", supervisor)]);
     let unreachable = |why: String| ReceiverError::Unreached(why);
-    let answer = asked.send().await.map_err(|why| unreachable(why.to_string()))?;
+    let answer = under_key("the receiver", asked, self.key.as_deref(), &self.token)
+      .await
+      .map_err(|why| unreachable(why.to_string()))?;
     let status = answer.status();
     let read: Value = answer.json().await.map_err(|why| unreachable(why.to_string()))?;
 

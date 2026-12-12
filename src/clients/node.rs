@@ -6,12 +6,16 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-/// The node service at the address the settings name, with its token.
+use crate::clients::under_key;
+
+/// The node service at the address the settings name, with the drive's key and its token.
 #[derive(Clone, Debug)]
 pub struct Node {
   http: reqwest::Client,
   address: String,
   token: String,
+  /// The drive's own key, the bearer tried before the token.
+  key: Option<String>,
 }
 
 /// One node of the list, as the node service answers it; only what this service reads.
@@ -78,7 +82,14 @@ impl Node {
         .unwrap_or_default(),
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
+      key: None,
     }
+  }
+
+  /// The same, asked first under the drive's own `key`.
+  pub fn with_key(mut self, key: Option<String>) -> Self {
+    self.key = key;
+    self
   }
 
   /// The whole node list, in its order: `GET /nodes`, read page after page until nothing stands past the
@@ -119,13 +130,15 @@ impl Node {
   }
 
   fn asked(&self, path: &str) -> reqwest::RequestBuilder {
-    self.http.get(format!("{}{path}", self.address)).bearer_auth(&self.token)
+    self.http.get(format!("{}{path}", self.address))
   }
 
   /// What the node service answered a request with: its body, or why there was none to read.
   async fn answered<T: DeserializeOwned>(&self, asked: reqwest::RequestBuilder) -> Result<T, NodeError> {
     let unreachable = |why: String| NodeError::Unreachable(why);
-    let answer = asked.send().await.map_err(|why| unreachable(why.to_string()))?;
+    let answer = under_key("the node service", asked, self.key.as_deref(), &self.token)
+      .await
+      .map_err(|why| unreachable(why.to_string()))?;
     let status = answer.status();
     let read: Value = answer.json().await.map_err(|why| unreachable(why.to_string()))?;
 

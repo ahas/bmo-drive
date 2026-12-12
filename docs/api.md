@@ -674,6 +674,12 @@ types generated from `docs/openapi.json`.
 
 ## Calls this service makes
 
+- **The unit's own key goes first** (`<data root>/env/identity/drive.token`): as the bearer to the node service,
+  as `Caller-Key` beside the token to the account service. A callee that answers 401 or 403 is asked the same
+  once more under the token alone, said once in the journal for each callee.
+- **The hosted tool calls under the tool host's key** (`agency.token`) first, the receiver and this service
+  alike, and under the token the settings hold where that is refused.
+
 ### The node service
 
 Each to the node service's address with its token as a bearer, as bmo-node's `docs/api.md` states it.

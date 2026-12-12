@@ -1,11 +1,14 @@
 //! The account service, bmo-web (`docs/api.md`, 「The account service」): the platform's one relation store, asked
 //! whether a person holds a relation on something this service keeps, and told who owns it and who it is shared
-//! with. Every route is under the server's bearer token the settings name.
+//! with. Every route is under the server's bearer token the settings name, beside the drive's own key as
+//! `Caller-Key`.
 
 use std::time::Duration;
 
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
+
+use crate::clients::{refused, said_retry};
 
 /// The account service at the address the settings name, asked with the token the settings hold.
 #[derive(Clone, Debug)]
@@ -13,6 +16,8 @@ pub struct Web {
   http: reqwest::Client,
   address: String,
   token: String,
+  /// The drive's own key, sent as `Caller-Key`.
+  key: Option<String>,
 }
 
 /// How long one ask may take before it counts as unanswered, so a stalled account service refuses rather than
@@ -71,7 +76,14 @@ impl Web {
         .unwrap_or_default(),
       address,
       token: token.trim().to_owned(),
+      key: None,
     }
+  }
+
+  /// The same, naming its own unit by `key`.
+  pub fn with_key(mut self, key: Option<String>) -> Self {
+    self.key = key;
+    self
   }
 
   /// The server's token, where the settings name an account service at all.
@@ -92,18 +104,21 @@ impl Web {
     let token = self.token()?;
     let unreachable = |why: reqwest::Error| RelationError::Unreachable(why.to_string());
 
-    self
-      .http
-      .request(method, format!("{}{path}", self.address))
-      .bearer_auth(token)
-      .json(body)
-      .send()
-      .await
-      .and_then(reqwest::Response::error_for_status)
-      .map_err(unreachable)?
-      .text()
-      .await
-      .map_err(unreachable)
+    let url = format!("{}{path}", self.address);
+    let asked = || self.http.request(method.clone(), &url).bearer_auth(token).json(body);
+    let named = match &self.key {
+      Some(key) => asked().header("caller-key", key),
+      None => asked(),
+    };
+    let mut answer = named.send().await.map_err(unreachable)?;
+
+    // A release of the account service that does not know the key takes the token alone.
+    if self.key.is_some() && refused(answer.status()) {
+      said_retry("the account service");
+      answer = asked().send().await.map_err(unreachable)?;
+    }
+
+    answer.error_for_status().map_err(unreachable)?.text().await.map_err(unreachable)
   }
 
   /// Whether each relation holds, in the order asked: `POST /relations/checks`.
