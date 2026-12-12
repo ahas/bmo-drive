@@ -1,12 +1,17 @@
 //! The console face the service serves (`docs/api.md`, 「The console face」), through bmo-chat's
 //! `bmo-console-face`: the drive's declaration of the manifest fields it decides, over the bundle build's folder,
-//! guarded by the console's credential.
+//! guarded by the console's credential or the key of the console the account service answers for.
 
 use std::path::Path;
+use std::sync::Arc;
 
-use bmo_console_face::{BundleFolder, ConsoleFace, ConsoleFaceError};
+use async_trait::async_trait;
+use bmo_console_face::{BundleFolder, Call, Console, ConsoleCredential, ConsoleFace, ConsoleFaceError};
 use serde_json::{Value, json};
 
+use crate::access::EDITOR;
+use crate::callers::CONSOLE;
+use crate::clients::web::Web;
 use crate::settings::Settings;
 
 /// The manifest fields the drive decides, as bmo-ui's console plugin contract names them.
@@ -17,20 +22,33 @@ const MODULE_FILE: &str = "bundle.js";
 const STYLESHEET_FILE: &str = "bundle.css";
 const WORDS_FILE: &str = "words.json";
 
+/// The console calling under a key of its own: the unit whose key holds `editor` on the console's standing.
+struct KeyedConsole(Web);
+
+#[async_trait]
+impl Console for KeyedConsole {
+  async fn admits(&self, key: &str, _call: &Call<'_>) -> bool {
+    self.0.caller_holds(key, EDITOR, CONSOLE, None).await.unwrap_or(false)
+  }
+}
+
 /// The face over the bundle built into `folder`, guarded by `credential`, or why it cannot be served.
-pub fn face(folder: &Path, credential: &str) -> Result<ConsoleFace, ConsoleFaceError> {
+pub fn face(folder: &Path, credential: ConsoleCredential) -> Result<ConsoleFace, ConsoleFaceError> {
   let bundle = BundleFolder::new(folder, MODULE_FILE, WORDS_FILE).with_stylesheet(STYLESHEET_FILE);
 
   ConsoleFace::new(DECLARATION, &bundle, credential)
 }
 
 /// The face the settings stand, or why none stands: no console credential set, or a bundle the face refuses.
-pub fn face_of(settings: &Settings) -> Result<ConsoleFace, String> {
+pub fn face_of(settings: &Settings, web: &Web) -> Result<ConsoleFace, String> {
   if settings.console.token.is_empty() {
     return Err("no console credential is set".to_owned());
   }
 
-  face(&settings.console.folder, &settings.console.token).map_err(|why| why.to_string())
+  let credential =
+    ConsoleCredential::new(&settings.console.token).with_console(Arc::new(KeyedConsole(web.clone())));
+
+  face(&settings.console.folder, credential).map_err(|why| why.to_string())
 }
 
 /// How a console reaches the service, as a deployment's console probe asks for it (`docs/api.md`, 「The command」):

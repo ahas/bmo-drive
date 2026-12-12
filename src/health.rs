@@ -4,7 +4,7 @@ use axum::http::{Method, StatusCode};
 use axum::response::Response;
 
 use crate::client::DriveClient;
-use crate::http::{Call, Refused, Route, answer};
+use crate::http::{Call, Class, Refused, Route, answer};
 use crate::settings::Settings;
 use crate::wire::Health;
 
@@ -15,6 +15,7 @@ pub struct HealthRead;
 impl Route for HealthRead {
   const METHOD: Method = Method::GET;
   const PATH: &'static str = "/health";
+  const CLASS: Class = Class::Health;
 
   async fn answer(&self, _call: Call) -> Result<Response, Refused> {
     Ok(answer(

@@ -20,6 +20,8 @@ path = "src/main.rs"
 test = false
 
 [dependencies]
+# The console's key, answered for by the account service, as the console face's trait takes it.
+async-trait = "0.1.92"
 # A folder's zip, written as it streams.
 async_zip = { version = "0.0.19", default-features = false, features = ["tokio"] }
 # Garage, reached as any S3 client reaches it, through a profile of the account's AWS configuration.
@@ -66,6 +68,8 @@ rustix = { version = "1.1.5", default-features = false, features = ["fs", "std"]
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
+# A share link's token, as the account service knows the link.
+sha2 = "0.11.1"
 # A word of a POSIX node's script, quoted as the shell reads it back whole.
 shlex = "2.0.1"
 # A hub's answer, a stream of server-sent events.

@@ -36,18 +36,27 @@ pub struct Tuple {
   pub subject: String,
   pub relation: &'static str,
   pub object: String,
+  /// When the relation ends, in epoch milliseconds; none for one with no end.
+  #[serde(rename = "expiresAt", skip_serializing_if = "Option::is_none")]
+  pub expires_at: Option<i64>,
+}
+
+/// The subject an owner key names, where it is an account's id; any other key names no person.
+pub fn account_subject(key: &str) -> Option<String> {
+  let id: i32 = key.parse().ok().filter(|id| *id > 0 && key.bytes().all(|byte| byte.is_ascii_digit()))?;
+
+  Some(format!("user:{id}"))
 }
 
 impl Tuple {
   /// The person of owner `key` in `relation` to `object`, where the key is an account's id; a key that names
   /// no account is no subject the account service takes, and holds nothing.
   pub fn person(key: &str, relation: &'static str, object: String) -> Option<Self> {
-    let id: i32 = key.parse().ok().filter(|id| *id > 0 && key.bytes().all(|byte| byte.is_ascii_digit()))?;
-
     Some(Self {
-      subject: format!("user:{id}"),
+      subject: account_subject(key)?,
       relation,
       object,
+      expires_at: None,
     })
   }
 }
@@ -124,6 +133,42 @@ impl Web {
     }
 
     Ok(answer.allowed)
+  }
+
+  /// Whether the unit `key` belongs to holds `relation` on `object`, and for `acting_for`, a person `user:<id>`,
+  /// also whether it acts for them and they hold it: `POST /callers/check`. A key it does not know holds nothing.
+  pub async fn caller_holds(
+    &self,
+    key: &str,
+    relation: &str,
+    object: &str,
+    acting_for: Option<&str>,
+  ) -> Result<bool, RelationError> {
+    #[derive(Serialize)]
+    struct Asked<'a> {
+      key: &'a str,
+      relation: &'a str,
+      object: &'a str,
+      #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
+      acting_for: Option<&'a str>,
+    }
+
+    #[derive(Deserialize)]
+    struct Verdict {
+      holds: bool,
+    }
+
+    let asked = Asked {
+      key,
+      relation,
+      object,
+      acting_for,
+    };
+    let text = self.send(Method::POST, "/callers/check", &asked).await?;
+
+    serde_json::from_str::<Verdict>(&text)
+      .map(|verdict| verdict.holds)
+      .map_err(|why| RelationError::Unreachable(why.to_string()))
   }
 
   /// Whether it answers the token at all: `POST /relations/checks` asking nothing, which names no one.

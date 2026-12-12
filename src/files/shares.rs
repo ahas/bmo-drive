@@ -11,14 +11,17 @@ use axum::response::{IntoResponse, Response};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::RngCore;
+use sha2::{Digest, Sha256};
 use sqlx::sqlite::{SqliteArguments, SqliteRow};
 use sqlx::{Row, Sqlite, SqlitePool};
 
 use super::change::kind_of;
 use super::zip::{entry_name, zip_answer};
 use super::{Kind, Place, Span, Within, asked_range, is_folder, places_of, read_answer};
+use crate::access::{VIEWER, unchecked};
+use crate::clients::web::Tuple;
 use crate::events::now_ms;
-use crate::http::{Call, Refused, Route, Standing, answer};
+use crate::http::{Call, Class, Refused, Route, Standing, answer};
 use crate::owner::Owner;
 use crate::wire::{Share, ShareKey, ShareKind, SharePage, ShareRequest, SharesQuery};
 
@@ -57,6 +60,8 @@ struct Link {
   actor: String,
   created_at: i64,
   expires_at: Option<i64>,
+  /// Whether its own relation was written to the account service.
+  related: bool,
 }
 
 impl Link {
@@ -73,6 +78,7 @@ impl Link {
       actor: row.try_get("created_by")?,
       created_at: row.try_get("created_at")?,
       expires_at: row.try_get("expires_at")?,
+      related: row.try_get("related")?,
     })
   }
 
@@ -101,7 +107,8 @@ impl Link {
 macro_rules! select {
   ($rest:literal) => {
     concat!(
-      "SELECT share_token AS token, owner, place, path, kind, created_by, created_at, expires_at FROM file_shares ",
+      "SELECT share_token AS token, owner, place, path, kind, created_by, created_at, expires_at, related \
+       FROM file_shares ",
       $rest
     )
   };
@@ -215,6 +222,37 @@ async fn kept_or_made(store: &SqlitePool, link: Link) -> Result<(Link, bool), Re
   Ok((standing, made))
 }
 
+/// The relation a link is judged by: the subject `link:` and the SHA-256 of its token in lowercase hex, `viewer`
+/// on the object of the same digest, ending where the link ends.
+fn link_relation(token: &str, expires_at: Option<i64>) -> Tuple {
+  let digest: String = Sha256::digest(token.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect();
+
+  Tuple {
+    subject: format!("link:{digest}"),
+    relation: VIEWER,
+    object: format!("drive/link:{digest}"),
+    expires_at,
+  }
+}
+
+/// The link's relation written where it has not been yet, and marked so: once, so that one taken away in the
+/// account service stays away.
+async fn relate(standing: &Standing, link: &Link) -> Result<(), Refused> {
+  if link.related {
+    return Ok(());
+  }
+
+  let relation = link_relation(&link.token, link.expires_at);
+
+  standing.web.write(&relation).await.map_err(|why| unchecked(&why))?;
+  write(
+    standing.store.pool(),
+    sqlx::query("UPDATE file_shares SET related = 1 WHERE share_token = $1").bind(link.token.clone()),
+  )
+  .await
+  .map(drop)
+}
+
 /// The link a holder's token names, refused where it opens nothing: never named, or its time passed.
 async fn opened(store: &SqlitePool, token: String) -> Result<Link, Refused> {
   let link = if token.is_empty() { None } else { of_token(store, token).await? };
@@ -248,6 +286,19 @@ pub(super) async fn standing_entry(place: &dyn Place, within: &Within) -> Result
 /// places of the owner it was made for.
 async fn holding(standing: &Standing, token: String) -> Result<(Link, Owner), Refused> {
   let link = opened(standing.store.pool(), token).await?;
+
+  relate(standing, &link).await?;
+
+  let held = standing
+    .web
+    .checks(&[link_relation(&link.token, None)])
+    .await
+    .map_err(|why| unchecked(&why))?;
+
+  if held.first() != Some(&true) {
+    return Err(Refused::not_found("no such share link"));
+  }
+
   let owner = Owner::of_key(link.owner.clone());
   let within = Within::read(&link.path)?;
   let places = places_of(&link.place, &owner, standing, false).await?;
@@ -337,9 +388,16 @@ impl Route for SharesCreate {
         actor: asked.actor_name.unwrap_or_default(),
         created_at: at,
         expires_at: asked.expires_at,
+        related: false,
       },
     )
     .await?;
+
+    // A link whose relation is not written yet is written at its first opening.
+    if let Err(why) = relate(standing, &link).await {
+      eprintln!("bmo-drive: the relation of a share link was not written: {}", why.error);
+    }
+
     let share = link.share(&standing.settings.share.address);
 
     if made {
@@ -358,6 +416,7 @@ pub struct ShareRead;
 impl Route for ShareRead {
   const METHOD: Method = Method::GET;
   const PATH: &'static str = "/shares/{token}";
+  const CLASS: Class = Class::Link;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let token = call.path_param("token").await?;
@@ -387,6 +446,11 @@ impl Route for ShareDelete {
       return Err(Refused::not_found("no such share link"));
     }
 
+    // The row is gone, so the link opens nothing whether or not its relation could be taken off.
+    if let Err(why) = call.standing().web.remove(&link_relation(&token, None)).await {
+      eprintln!("bmo-drive: the relation of a share link taken away was not removed: {why}");
+    }
+
     call.standing().events.publish(&owner.key, "share.deleted", ShareKey { token }).await;
 
     Ok(StatusCode::NO_CONTENT.into_response())
@@ -402,6 +466,7 @@ pub struct ShareContent;
 impl Route for ShareContent {
   const METHOD: Method = Method::GET;
   const PATH: &'static str = "/shares/{token}/content";
+  const CLASS: Class = Class::Link;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let token = call.path_param("token").await?;

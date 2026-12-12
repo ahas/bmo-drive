@@ -333,6 +333,9 @@ flowchart TD
 - **This service keeps the links:** it alone reads and writes their rows in its own store, judges a link's
   expiry and hands out what it opens. Whatever draws a page for a link's holder reads the link and its
   content from this service.
+- **A link opens by its own relation:** `viewer` on `drive/link:<digest>` for the subject `link:<digest>`, the
+  SHA-256 of its token, ending where the link ends. It is written when the link is made, or at its first opening
+  where it was not, and removed with the link; one taken away in the account service closes the link.
 
 ```mermaid
 flowchart TD

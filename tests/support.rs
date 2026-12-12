@@ -26,6 +26,9 @@ pub(crate) const KEY_TESTBED: &str = "key-testbed";
 /// A unit the account service knows and the drive's design gives nothing.
 pub(crate) const KEY_OTHER: &str = "key-other";
 
+/// A key the account service does not know.
+pub(crate) const KEY_UNKNOWN: &str = "key-unknown";
+
 /// What the stand-in holds and was asked.
 #[derive(Default)]
 pub(crate) struct Accounts {
@@ -48,6 +51,17 @@ pub(crate) struct Accounts {
 }
 
 impl Accounts {
+  /// Lays the drive's own declaration down as the account service holds it, as a start would have declared it.
+  pub(crate) fn take_design(&mut self) {
+    let lines = bmo_drive::declared::lines()
+      .expect("relations.toml reads")
+      .into_iter()
+      .map(|line| json!({ "subject": line.subject, "relation": line.relation, "object": line.object }))
+      .collect();
+
+    self.declared.push(("drive".to_owned(), lines));
+  }
+
   /// Whether a declared line or a written relation gives `subject` `relation` on `object`, or on its whole kind.
   fn gives(&self, subject: &str, relation: &str, object: &str) -> bool {
     let kind = object.split_once(':').map(|(kind, _)| format!("{kind}:*")).unwrap_or_default();
@@ -261,6 +275,7 @@ token = "{WEB_TOKEN}"
 
 [console]
 token = "{CONSOLE_TOKEN}"
+folder = "{bundle}"
 
 [share]
 address = "http://files.invalid/share"
@@ -272,6 +287,7 @@ root = "{root}"
     data = folder.join("data").display(),
     store = folder.join("drive.db").display(),
     root = folder.join("spaces").display(),
+    bundle = folder.join("dist").display(),
   );
   std::fs::write(folder.join("settings.local.toml"), written).expect("the settings are written");
 

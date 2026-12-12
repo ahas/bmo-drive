@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Kind, Span, Within, entry_at, places_of};
-use crate::http::{Call, Refused, Route, answer};
+use crate::http::{Call, Class, Refused, Route, answer};
 use crate::owner::Owner;
 
 use super::space::SPACE;
@@ -62,6 +62,7 @@ pub struct SourceFind;
 impl Route for SourceFind {
   const METHOD: Method = Method::GET;
   const PATH: &'static str = "/project-source/find";
+  const CLASS: Class = Class::Source;
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let owner = reader(&call)?;
@@ -104,6 +105,7 @@ pub struct SourceResolve;
 impl Route for SourceResolve {
   const METHOD: Method = Method::POST;
   const PATH: &'static str = "/project-source/resolve";
+  const CLASS: Class = Class::Source;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let owner = reader(&call)?;
@@ -148,6 +150,7 @@ pub struct SourceRead;
 impl Route for SourceRead {
   const METHOD: Method = Method::GET;
   const PATH: &'static str = "/project-source/read";
+  const CLASS: Class = Class::Source;
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let owner = reader(&call)?;

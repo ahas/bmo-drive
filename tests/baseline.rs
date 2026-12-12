@@ -5,6 +5,7 @@
 use bmo_drive::store::{BEFORE, Store};
 
 const SCHEMA: &str = include_str!("../migrations/0001_baseline.sql");
+const LATER: &str = include_str!("../migrations/0002_link_relations.sql");
 
 // The record's table as the migrator makes it.
 const RECORD: &str = "CREATE TABLE _sqlx_migrations (version BIGINT PRIMARY KEY, description TEXT NOT NULL, \
@@ -67,6 +68,11 @@ async fn installed(path: &std::path::Path, through: usize) {
   pool.close().await;
 }
 
+/// The record of a store migrated to this release.
+fn latest() -> [(i64, String); 2] {
+  [(1, "baseline".to_owned()), (2, "link relations".to_owned())]
+}
+
 #[tokio::test]
 async fn a_new_file_takes_the_baseline_whole() {
   let folder = scratch("new");
@@ -74,29 +80,35 @@ async fn a_new_file_takes_the_baseline_whole() {
   let opened = pool(&folder.join("opened.db")).await;
   let laid = pool(&folder.join("laid.db")).await;
   sqlx::raw_sql(SCHEMA).execute(&laid).await.expect("the schema");
+  sqlx::raw_sql(LATER).execute(&laid).await.expect("the later migration");
 
   assert_eq!(shape(&opened).await, shape(&laid).await);
-  assert_eq!(recorded(&opened).await, [(1, "baseline".to_owned())]);
+  assert_eq!(recorded(&opened).await, latest());
 }
 
 #[tokio::test]
 async fn an_install_at_the_last_release_before_the_baseline_only_has_its_record_rewritten() {
   let path = scratch("rewritten").join("drive.db");
   installed(&path, BEFORE.len()).await;
-  let before = shape(&pool(&path).await).await;
+  let expected = {
+    let laid = pool(&path.with_file_name("expected.db")).await;
+    sqlx::raw_sql(SCHEMA).execute(&laid).await.expect("the schema");
+    sqlx::raw_sql(LATER).execute(&laid).await.expect("the later migration");
+    shape(&laid).await
+  };
 
   drop(Store::open(&path).await.expect("the store opens"));
   let opened = pool(&path).await;
-  assert_eq!(recorded(&opened).await, [(1, "baseline".to_owned())]);
-  assert_eq!(shape(&opened).await, before);
+  assert_eq!(recorded(&opened).await, latest());
+  assert_eq!(shape(&opened).await, expected);
   let owners: Vec<String> =
     sqlx::query_scalar("SELECT owner FROM quotas").fetch_all(&opened).await.unwrap();
   assert_eq!(owners, ["owner-a"]);
 
-  // A second opening finds the baseline recorded and changes nothing.
+  // A second opening finds the record as it stands and changes nothing.
   drop(Store::open(&path).await.expect("the store opens again"));
-  assert_eq!(recorded(&opened).await, [(1, "baseline".to_owned())]);
-  assert_eq!(shape(&opened).await, before);
+  assert_eq!(recorded(&opened).await, latest());
+  assert_eq!(shape(&opened).await, expected);
 }
 
 #[tokio::test]

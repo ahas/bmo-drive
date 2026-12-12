@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+use crate::callers;
 use crate::clients::node::Node;
 use crate::clients::web::Web;
 use crate::console;
@@ -34,8 +35,23 @@ pub trait Route: Send + Sync + 'static {
   const METHOD: Method;
   /// The path, in the router's own syntax: `/shares/{token}`.
   const PATH: &'static str;
+  /// What a unit's key must hold to reach the route.
+  const CLASS: Class = Class::Screens;
 
   fn answer(&self, call: Call) -> impl Future<Output = Result<Response, Refused>> + Send;
+}
+
+/// What a unit's key is judged on at a route (`docs/api.md`, 「Who calls」).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+  /// A route of the screens and the tool, reached as the person `Owner-Key` names.
+  Screens,
+  /// A read of a project's source, reached as the person `Owner-Key` names.
+  Source,
+  /// A read a share link's holder makes, for no person.
+  Link,
+  /// The health route.
+  Health,
 }
 
 type Answering<'a> = Pin<Box<dyn Future<Output = Result<Response, Refused>> + Send + 'a>>;
@@ -44,6 +60,7 @@ type Answering<'a> = Pin<Box<dyn Future<Output = Result<Response, Refused>> + Se
 pub trait Answers: Send + Sync {
   fn method(&self) -> Method;
   fn path(&self) -> &'static str;
+  fn class(&self) -> Class;
   fn answer(&self, call: Call) -> Answering<'_>;
 }
 
@@ -54,6 +71,10 @@ impl<R: Route> Answers for R {
 
   fn path(&self) -> &'static str {
     R::PATH
+  }
+
+  fn class(&self) -> Class {
+    R::CLASS
   }
 
   fn answer(&self, call: Call) -> Answering<'_> {
@@ -258,7 +279,7 @@ impl Standing {
     });
     let web = Web::new(&settings.accounts.address, &token);
     let events = Events::new(store.clone());
-    let face = console::face_of(&settings);
+    let face = console::face_of(&settings, &web);
 
     Self {
       settings: Arc::new(settings),
@@ -368,23 +389,42 @@ fn unauthorized(error: &str) -> Refused {
   Refused::new(StatusCode::UNAUTHORIZED, "unauthorized", error)
 }
 
-/// Every registered route is let in only with one of the settings' tokens as its bearer.
-async fn require_token(State(standing): State<Arc<Standing>>, request: Request, next: Next) -> Response {
-  let let_in = request
+/// The bearer of a call that is no token: a unit's key, which the route it reaches has the account service
+/// answer for.
+#[derive(Clone)]
+struct Keyed(Arc<str>);
+
+/// Every registered route is let in with one of the settings' tokens as its bearer, or with another bearer to be
+/// judged as a unit's key, which takes an account service to answer for it.
+async fn require_token(
+  State(standing): State<Arc<Standing>>,
+  mut request: Request,
+  next: Next,
+) -> Response {
+  let presented = request
     .headers()
     .get(header::AUTHORIZATION)
     .and_then(|value| value.to_str().ok())
     .and_then(|value| value.strip_prefix("Bearer "))
-    .is_some_and(|presented| accepted(presented, &standing.settings));
+    .filter(|presented| !presented.is_empty());
 
-  if let_in {
-    next.run(request).await
-  } else {
-    unauthorized("a missing or wrong token").into_response()
+  match presented {
+    Some(presented) if accepted(presented, &standing.settings) => next.run(request).await,
+    Some(presented) if !standing.settings.accounts.address.is_empty() => {
+      let key = Keyed(presented.into());
+
+      request.extensions_mut().insert(key);
+      next.run(request).await
+    }
+    _ => unauthorized("a missing or wrong token").into_response(),
   }
 }
 
 async fn no_route(request: Request) -> Response {
+  if request.extensions().get::<Keyed>().is_some() {
+    return unauthorized("a missing or wrong token").into_response();
+  }
+
   Refused::new(
     StatusCode::NOT_FOUND,
     "no-route",
@@ -411,6 +451,21 @@ pub fn router(standing: Standing) -> Result<Router, Vec<String>> {
       continue;
     };
     let handler = move |State(standing): State<Arc<Standing>>, request: Request| async move {
+      if let Some(Keyed(key)) = request.extensions().get::<Keyed>().cloned() {
+        let method = request.method().clone();
+        let owner = request
+          .headers()
+          .get(OWNER_KEY)
+          .and_then(|value| value.to_str().ok())
+          .map(str::to_owned);
+
+        if let Err(refused) =
+          callers::admit(&standing, &key, route.class(), &method, owner.as_deref()).await
+        {
+          return refused.into_response();
+        }
+      }
+
       route
         .answer(Call::new(request, standing))
         .await

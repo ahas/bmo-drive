@@ -727,6 +727,7 @@ dependencies = [
 name = "bmo-drive"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "async_zip",
  "aws-runtime",
  "aws-sdk-s3",
@@ -754,6 +755,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "shlex",
  "sqlx",
  "sse-stream",

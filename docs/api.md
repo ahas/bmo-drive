@@ -9,10 +9,10 @@ in the same commit and follows the version rule (「Versions」).
 
 ## Conventions
 
-- **Every route needs `Authorization: Bearer <token>`,** the service's token or the console's, both of the
-  settings (「Settings」); a missing or wrong token is answered 401 `unauthorized`. The console face's
-  routes take the console's token alone, and answer the service's token 401 `unauthorized` (「The console
-  face」); every other route takes either.
+- **Every route needs `Authorization: Bearer <…>`,** the service's token or the console's, both of the
+  settings (「Settings」), or a unit's own key (「Who calls」); a missing bearer is answered 401 `unauthorized`,
+  and so is a wrong one where no account service is named. The console face's routes take the console's token
+  or the console's key, and answer every other bearer 403 `forbidden` (「The console face」).
 - **Every route but `GET /health`, the console face's (「The console face」), `GET /shares/{token}` and
   `GET /shares/{token}/content` needs `Owner-Key: <key>`:** the opaque key of the owner the caller acts for
   (「Owners」). One asked without the key or with an empty one is refused 403 `forbidden`; one asked with a key
@@ -30,6 +30,26 @@ in the same commit and follows the version rule (「Versions」).
   what its cursor is.
 - **A switch in a query** is on where it is `true`.
 - **Only the parameters and fields named below are read;** any other a request carries is passed over.
+
+## Who calls
+
+A bearer that is neither token is a unit's key, and the account service answers for it (`POST /callers/check`)
+with what the drive's design (`relations.toml`, declared at start) gives the unit:
+
+| routes | the key's unit holds | the person |
+|---|---|---|
+| `/project-source/*` | `viewer` on `drive/source:*` | named by `Owner-Key` |
+| `GET /shares/{token}` and its content | `viewer` on `drive/link:*` | none |
+| `GET /health` | `viewer` on `drive/health:root` | none |
+| the console face | `editor` on `drive/console:root` | the face's own reading of the call |
+| every other route | on `drive/screen:*`, `viewer` to read and `editor` to change | named by `Owner-Key` |
+
+- **The person** is the account id in `Owner-Key`: the unit must act for them (`act_for`) and they must hold the
+  relation too. A key that is no account id is refused 403.
+- **A key naming no person is never the platform:** it passes only where its unit holds the object itself, and a
+  route that needs an owner still refuses it.
+- **A refusal** is 403 `forbidden`, for a key unknown to the account service or without the relation; 503
+  `access-unchecked` where the account service gives no answer.
 
 ## Health
 
@@ -383,7 +403,7 @@ them as the contract names. This section names only what the drive hands the cra
   the link and its content through the two share reads. Since the manifest names share reads, the module and
   the stylesheet are answered with no owner key.
 - **Its credential** is the console's token, the setting `console.token` (「Settings」), which the face's routes
-  take alone: the service's own token on one of them is 401 `unauthorized`. Every other route takes the
+  take, and the console's own key (「Who calls」): the service's own token on one of them is 403 `forbidden`. Every other route takes the
   console's token as well as the service's, so the console relays the screens' calls with the one credential
   it holds, and the service's own guard holds them to the owner key (「Owners」). A deployment
   gives the two tokens apart.

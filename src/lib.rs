@@ -3,6 +3,7 @@
 //! and its hosted tool (`docs/files.md`, `docs/api.md`).
 
 pub mod access;
+pub mod callers;
 pub mod client;
 pub mod clients;
 pub mod command;

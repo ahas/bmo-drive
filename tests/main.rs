@@ -5,6 +5,7 @@ mod baseline;
 mod console;
 mod declared;
 mod import;
+mod keys;
 mod links;
 mod members;
 mod nodes;

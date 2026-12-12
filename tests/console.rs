@@ -57,7 +57,7 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 /// A bundle folder under `folder` as the bundle's build writes it, built on the vendored release's layer.
-fn built(folder: &Path) -> PathBuf {
+pub(crate) fn built(folder: &Path) -> PathBuf {
   let dist = folder.join("dist");
 
   std::fs::create_dir_all(&dist).expect("the bundle folder is made");
@@ -155,7 +155,7 @@ async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
 
   // The face is guarded by the console's credential, never by the service's own token.
   let service = get(&address, "/console-manifest", Some(TOKEN), Some("1")).await;
-  assert_eq!(service.status().as_u16(), 401);
+  assert_eq!(service.status().as_u16(), 403);
 
   // The words are the bundle's, and the module is answered with no key, since the manifest names share reads.
   let words: Value =
