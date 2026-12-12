@@ -193,6 +193,10 @@ async fn the_consoles_key_reaches_the_face_and_no_other_units_does() {
   assert_eq!(service.status(Method::GET, "/console-manifest", KEY_WEB, None).await, 200);
   assert_eq!(service.status(Method::GET, "/console-manifest", KEY_AGENCY, None).await, 403);
   assert_eq!(service.status(Method::GET, "/console-manifest", CONSOLE_TOKEN, None).await, 200);
+  // The service's own token is refused without being asked about.
+  service.accounts.lock().unwrap().seen.clear();
+  assert_eq!(service.status(Method::GET, "/console-manifest", TOKEN, None).await, 403);
+  assert!(service.accounts.lock().unwrap().seen.is_empty());
 }
 
 #[tokio::test]

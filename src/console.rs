@@ -23,12 +23,16 @@ const STYLESHEET_FILE: &str = "bundle.css";
 const WORDS_FILE: &str = "words.json";
 
 /// The console calling under a key of its own: the unit whose key holds `editor` on the console's standing.
-struct KeyedConsole(Web);
+struct KeyedConsole {
+  web: Web,
+  /// The service's own token, which is no unit's key and is never asked about.
+  token: String,
+}
 
 #[async_trait]
 impl Console for KeyedConsole {
   async fn admits(&self, key: &str, _call: &Call<'_>) -> bool {
-    self.0.caller_holds(key, EDITOR, CONSOLE, None).await.unwrap_or(false)
+    key != self.token && self.web.caller_holds(key, EDITOR, CONSOLE, None).await.unwrap_or(false)
   }
 }
 
@@ -45,8 +49,11 @@ pub fn face_of(settings: &Settings, web: &Web) -> Result<ConsoleFace, String> {
     return Err("no console credential is set".to_owned());
   }
 
-  let credential =
-    ConsoleCredential::new(&settings.console.token).with_console(Arc::new(KeyedConsole(web.clone())));
+  let keyed = KeyedConsole {
+    web: web.clone(),
+    token: settings.server.token.clone(),
+  };
+  let credential = ConsoleCredential::new(&settings.console.token).with_console(Arc::new(keyed));
 
   face(&settings.console.folder, credential).map_err(|why| why.to_string())
 }
