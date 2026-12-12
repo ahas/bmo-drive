@@ -5,6 +5,8 @@
 
 app = 1
 name = "bmo-drive"
+# The namespace the unit's objects and its key stand in at the account service.
+namespace = "drive"
 description = "the file viewer and its share links"
 env_prefix = "BMO_DRIVE"
 deploy_root = "~/.local/share/bmo-drive"

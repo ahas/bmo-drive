@@ -48,6 +48,9 @@ pub struct Server {
   pub listen: SocketAddr,
   /// The bearer token every caller presents; an empty one lets no caller in.
   pub token: String,
+  /// The deployment's data root, where the unit's key and the other units' files stand; where empty,
+  /// `BMO_DATA_DIR`, else the conventional one under the home.
+  pub data_root: PathBuf,
 }
 
 /// The store the share links and the kept events stand in.
@@ -235,7 +238,12 @@ impl Settings {
   /// over: the host starts a tool with a clean one, and only the session record's variable names the data
   /// root.
   pub fn deployed(data_root: &Path) -> Result<Self, SettingsError> {
-    Self::layered(&[data_root.join(DEPLOYED_FOLDER).join(DEPLOYED_FILE)], Some(HashMap::new()))
+    let mut settings =
+      Self::layered(&[data_root.join(DEPLOYED_FOLDER).join(DEPLOYED_FILE)], Some(HashMap::new()))?;
+
+    settings.server.data_root = data_root.to_path_buf();
+
+    Ok(settings)
   }
 
   /// The settings `file` alone gives over the defaults, the environment passed over: how a deployment's own
@@ -249,6 +257,17 @@ impl Settings {
     files: &[PathBuf],
     environment: Option<HashMap<String, String>>,
   ) -> Result<Self, SettingsError> {
+    // What the data root is read from: the environment given, else the process's own.
+    let named = |name: &str| {
+      match &environment {
+        Some(given) => given.get(name).cloned(),
+        None => std::env::var(name).ok(),
+      }
+      .filter(|value| !value.is_empty())
+    };
+    let data_root = named("BMO_DATA_DIR")
+      .map(PathBuf::from)
+      .or_else(|| named("HOME").map(|home| PathBuf::from(home).join(".local/share/bmo/data")));
     let environment = Environment::with_prefix(ENVIRONMENT_PREFIX)
       .prefix_separator("_")
       .separator("__")
@@ -259,7 +278,13 @@ impl Settings {
       |layers, file| layers.add_source(File::from(file.as_path()).format(FileFormat::Toml).required(false)),
     );
 
-    Ok(layers.add_source(environment).build()?.try_deserialize()?)
+    let mut settings: Self = layers.add_source(environment).build()?.try_deserialize()?;
+
+    if settings.server.data_root.as_os_str().is_empty() {
+      settings.server.data_root = data_root.unwrap_or_default();
+    }
+
+    Ok(settings)
   }
 }
 

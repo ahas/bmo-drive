@@ -1,0 +1,279 @@
+//! The account service as the tests of keys stand it in: the relations written, the units' keys and what each
+//! declared, answering `POST /callers/check` from them as the account service does.
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{post, put};
+use axum::{Json, Router};
+use bmo_drive::settings::Settings;
+use serde_json::{Value, json};
+
+use crate::standins::{Tuple, WEB_TOKEN, holds, serve_standin};
+
+pub(crate) const TOKEN: &str = "drive-token";
+pub(crate) const CONSOLE_TOKEN: &str = "drive-console-token";
+
+pub(crate) const KEY_OWN: &str = "key-drive";
+pub(crate) const KEY_WEB: &str = "key-web";
+pub(crate) const KEY_AGENCY: &str = "key-agency";
+pub(crate) const KEY_PROJECT: &str = "key-project";
+pub(crate) const KEY_TESTBED: &str = "key-testbed";
+/// A unit the account service knows and the drive's design gives nothing.
+pub(crate) const KEY_OTHER: &str = "key-other";
+
+/// What the stand-in holds and was asked.
+#[derive(Default)]
+pub(crate) struct Accounts {
+  pub written: BTreeSet<Tuple>,
+  /// The end each written relation was given, in epoch milliseconds.
+  pub ends: BTreeMap<Tuple, i64>,
+  /// The keys known, each the namespace of the unit it belongs to.
+  pub keys: BTreeMap<String, String>,
+  /// What units declared: each the namespace of the key it was made under, and its lines.
+  pub declared: Vec<(String, Vec<Value>)>,
+  /// The statuses the next declarations are answered with, in order, before one is taken.
+  pub declare_answers: VecDeque<u16>,
+  pub declare_calls: usize,
+  /// Every request's method and path, and the `Caller-Key` it carried.
+  pub seen: Vec<(String, Option<String>)>,
+  /// Whether a request carrying `Caller-Key` is refused, as a service that does not take the key does.
+  pub refuses_keys: bool,
+  /// Whether every caller check fails.
+  pub callers_fail: bool,
+}
+
+impl Accounts {
+  /// Whether a declared line or a written relation gives `subject` `relation` on `object`, or on its whole kind.
+  fn gives(&self, subject: &str, relation: &str, object: &str) -> bool {
+    let kind = object.split_once(':').map(|(kind, _)| format!("{kind}:*")).unwrap_or_default();
+    let mut held = self.written.clone();
+
+    for (_, lines) in &self.declared {
+      for line in lines {
+        let text = |name: &str| line[name].as_str().unwrap_or_default();
+
+        held.insert(Tuple::of(text("subject"), text("relation"), text("object")));
+      }
+    }
+
+    [object, &kind].iter().any(|on| {
+      relation == "act_for" && held.contains(&Tuple::of(subject, relation, on))
+        || holds(&held, &Tuple::of(subject, relation, on))
+    })
+  }
+
+  fn caller(
+    &self,
+    key: &str,
+    relation: &str,
+    object: &str,
+    person: Option<&str>,
+  ) -> (Option<String>, bool) {
+    let Some(namespace) = self.keys.get(key) else { return (None, false) };
+    let unit = format!("service:{namespace}");
+    let own = object.split_once('/').map_or("", |(own, _)| own);
+    let held = self.gives(&unit, relation, object)
+      && person.is_none_or(|person| {
+        self.gives(&unit, "act_for", &format!("{own}/user:*"))
+          && (self.gives(person, relation, object) || self.gives("user:*", relation, object))
+      });
+
+    (Some(namespace.clone()), held)
+  }
+}
+
+pub(crate) type Stood = Arc<Mutex<Accounts>>;
+
+fn text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+  headers.get(name).and_then(|value| value.to_str().ok())
+}
+
+fn refused(status: StatusCode) -> Response {
+  (status, Json(json!({ "code": "refused", "error": "refused" }))).into_response()
+}
+
+/// Records the request and answers the refusal it meets before its route, if any: no server token, or a key at a
+/// stand-in that refuses keys.
+fn barred(accounts: &mut Accounts, line: &str, headers: &HeaderMap) -> Option<Response> {
+  let key = text(headers, "caller-key").map(str::to_owned);
+
+  accounts.seen.push((line.to_owned(), key.clone()));
+
+  if text(headers, header::AUTHORIZATION.as_str()) != Some(&format!("Bearer {WEB_TOKEN}")) {
+    return Some(refused(StatusCode::UNAUTHORIZED));
+  }
+
+  (key.is_some() && accounts.refuses_keys).then(|| refused(StatusCode::FORBIDDEN))
+}
+
+async fn checks(State(stood): State<Stood>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
+  let mut accounts = stood.lock().expect("the stand-in opens");
+
+  if let Some(refusal) = barred(&mut accounts, "POST /relations/checks", &headers) {
+    return refusal;
+  }
+
+  let asked: Vec<Tuple> = serde_json::from_value(body["checks"].clone()).expect("checks read");
+  let allowed: Vec<bool> = asked.iter().map(|one| holds(&accounts.written, one)).collect();
+
+  Json(json!({ "allowed": allowed })).into_response()
+}
+
+async fn write(State(stood): State<Stood>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
+  let mut accounts = stood.lock().expect("the stand-in opens");
+
+  if let Some(refusal) = barred(&mut accounts, "PUT /relations", &headers) {
+    return refusal;
+  }
+
+  let tuple: Tuple = serde_json::from_value(body.clone()).expect("the relation reads");
+
+  if let Some(end) = body["expiresAt"].as_i64() {
+    accounts.ends.insert(tuple.clone(), end);
+  }
+  accounts.written.insert(tuple);
+
+  StatusCode::NO_CONTENT.into_response()
+}
+
+async fn remove(State(stood): State<Stood>, headers: HeaderMap, Json(tuple): Json<Tuple>) -> Response {
+  let mut accounts = stood.lock().expect("the stand-in opens");
+
+  if let Some(refusal) = barred(&mut accounts, "DELETE /relations", &headers) {
+    return refusal;
+  }
+
+  accounts.ends.remove(&tuple);
+  accounts.written.remove(&tuple);
+
+  StatusCode::NO_CONTENT.into_response()
+}
+
+async fn callers_check(
+  State(stood): State<Stood>,
+  headers: HeaderMap,
+  Json(body): Json<Value>,
+) -> Response {
+  let mut accounts = stood.lock().expect("the stand-in opens");
+
+  if let Some(refusal) = barred(&mut accounts, "POST /callers/check", &headers) {
+    return refusal;
+  }
+  if accounts.callers_fail {
+    return refused(StatusCode::INTERNAL_SERVER_ERROR);
+  }
+
+  let field = |name: &str| body[name].as_str().unwrap_or_default();
+  let (caller, held) =
+    accounts.caller(field("key"), field("relation"), field("object"), body["for"].as_str());
+
+  Json(json!({ "caller": caller, "holds": held })).into_response()
+}
+
+async fn declared(State(stood): State<Stood>, headers: HeaderMap, Json(body): Json<Value>) -> Response {
+  let mut accounts = stood.lock().expect("the stand-in opens");
+
+  accounts.declare_calls += 1;
+
+  if let Some(status) = accounts.declare_answers.pop_front() {
+    return refused(StatusCode::from_u16(status).expect("a status"));
+  }
+
+  let Some(namespace) = text(&headers, "caller-key").and_then(|key| accounts.keys.get(key)).cloned() else {
+    return refused(StatusCode::UNAUTHORIZED);
+  };
+  let lines = body["relations"].as_array().cloned().unwrap_or_default();
+
+  accounts.declared.retain(|(held, _)| *held != namespace);
+  accounts.declared.push((namespace, lines));
+
+  StatusCode::OK.into_response()
+}
+
+/// The stand-in, knowing the tests' keys; its address and what it holds.
+pub(crate) async fn stand_accounts() -> (String, Stood) {
+  let stood = Stood::default();
+
+  stood.lock().expect("the stand-in opens").keys = [
+    (KEY_OWN, "drive"),
+    (KEY_WEB, "web"),
+    (KEY_AGENCY, "agency"),
+    (KEY_PROJECT, "project"),
+    (KEY_TESTBED, "testbed"),
+    (KEY_OTHER, "other"),
+  ]
+  .into_iter()
+  .map(|(key, unit)| (key.to_owned(), unit.to_owned()))
+  .collect();
+
+  let app = Router::new()
+    .route("/relations/checks", post(checks))
+    .route("/relations", put(write).delete(remove))
+    .route("/relations/designed", put(declared))
+    .route("/callers/check", post(callers_check))
+    .with_state(stood.clone());
+
+  (serve_standin(app).await, stood)
+}
+
+/// A folder of its own for one test, on the disk the build stands on.
+pub(crate) fn scratch(name: &str) -> std::path::PathBuf {
+  let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("keys-{}-{name}", std::process::id()));
+  let _ = std::fs::remove_dir_all(&folder);
+  std::fs::create_dir_all(&folder).expect("the scratch folder is made");
+
+  folder
+}
+
+/// The drive's own key, kept in `folder`'s data root as the deployment's identity step leaves it.
+pub(crate) fn keep_key(folder: &Path, key: &str) {
+  let identity = folder.join("data/env/identity");
+
+  std::fs::create_dir_all(&identity).expect("the identity folder is made");
+  std::fs::write(identity.join("drive.token"), format!("{key}\n")).expect("the key is written");
+}
+
+/// The settings of a service under `folder` with the account service at `accounts` and the node service at
+/// `node`, its data root `folder`'s own.
+pub(crate) fn settings(folder: &Path, accounts: &str, node: &str) -> Settings {
+  let written = format!(
+    r#"
+[server]
+listen = "127.0.0.1:0"
+token = "{TOKEN}"
+data_root = "{data}"
+
+[store]
+path = "{store}"
+
+[node]
+address = "{node}"
+token = "node-token"
+
+[accounts]
+address = "{accounts}"
+token = "{WEB_TOKEN}"
+
+[console]
+token = "{CONSOLE_TOKEN}"
+
+[share]
+address = "http://files.invalid/share"
+
+[storage]
+kind = "local"
+root = "{root}"
+"#,
+    data = folder.join("data").display(),
+    store = folder.join("drive.db").display(),
+    root = folder.join("spaces").display(),
+  );
+  std::fs::write(folder.join("settings.local.toml"), written).expect("the settings are written");
+
+  Settings::read(folder, Some(Default::default())).expect("the settings are read")
+}

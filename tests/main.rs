@@ -3,6 +3,7 @@
 
 mod baseline;
 mod console;
+mod declared;
 mod import;
 mod links;
 mod members;
@@ -15,4 +16,5 @@ mod settings;
 mod settle;
 mod source;
 mod standins;
+mod support;
 mod tool;

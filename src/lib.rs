@@ -7,6 +7,7 @@ pub mod client;
 pub mod clients;
 pub mod command;
 pub mod console;
+pub mod declared;
 pub mod events;
 pub mod files;
 pub mod health;
@@ -20,6 +21,8 @@ pub mod settle;
 pub mod store;
 pub mod tool;
 pub mod wire;
+
+use std::time::Duration;
 
 use tokio::net::TcpListener;
 
@@ -56,6 +59,8 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
       Err(why) => eprintln!("bmo-drive: the relations to stand could not be read: {}", why.error),
     }
   });
+
+  declared::start(standing.settings.clone(), Duration::from_secs(5));
 
   let events = standing.events.clone();
   let router = http::router(standing).map_err(|faults| faults.join("; "))?;

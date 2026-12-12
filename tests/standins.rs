@@ -84,7 +84,7 @@ impl Tuple {
 /// Whether `asked` holds by the relations written alone (the account service's `docs/accounts.md`, 「Relations」):
 /// a relation written holds; owning and governing are also editing and viewing, and editing is also viewing; and
 /// `member` stands alone. No subject holds anything it was not written.
-fn holds(held: &BTreeSet<Tuple>, asked: &Tuple) -> bool {
+pub(crate) fn holds(held: &BTreeSet<Tuple>, asked: &Tuple) -> bool {
   let written = |relation: &str| {
     held.contains(&Tuple {
       subject: asked.subject.clone(),
