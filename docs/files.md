@@ -8,7 +8,8 @@
 - **It does what a file explorer does,** on every place alike: reading, and making a folder, uploading,
   renaming, copying, moving and deleting (「Changing files」). The locations the deployment and the machines
   stand on are never changed (「Protected locations」).
-- **It is for whoever holds the token, acting for an owner.** The token opens every route, and each request
+- **It is for a caller the service lets in, acting for an owner.** The service's token opens every route and a
+  unit's key the routes the account service holds it for (`docs/api.md`, 「Who calls」), and each request
   names the owner it acts for (「Owners and the two branches」): each machine is reached by the people
   whose node records name it, and the BMO drive is every owner's own space. Two roads lead out to anyone else: a share link, which hands
   one file or folder to whoever holds it as a download and nothing else (「Share links」), and sharing with

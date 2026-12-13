@@ -77,6 +77,8 @@ why = "The testbed probes the unit's health."
 
 # no relation: the operator's `health`, `console-reach`, `mcp`, `file share` and `file-share` commands run on this
 #   machine and use the service token of the deployment's settings.
+# no relation: the deployment's `settle-settings` step (`src/settle.rs`) asks the account service once under the
+#   settings' server token alone, to prove the settings name one that answers it.
 # no relation: a hub's control token (`src/files/node/road.rs`): the hub is a program outside the platform that
 #   does not tell its callers apart.
 # no relation: the node service's list and connections, the receiver's acting-account read and the account

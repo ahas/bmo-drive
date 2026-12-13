@@ -826,7 +826,7 @@ pub fn openapi() -> Value {
         "bearer": {
           "type": "http",
           "scheme": "bearer",
-          "description": "The service's token or the console's, both of its settings; the console face's routes, which bmo-ui's console plugin contract states, take the console's alone.",
+          "description": "The service's token or the console's, both of its settings, or a unit's key the account service holds the route's relation for (docs/api.md, Who calls); the console face's routes, which bmo-ui's console plugin contract states, take the console's credential or its key.",
         },
       },
     },

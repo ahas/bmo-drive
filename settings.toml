@@ -4,7 +4,7 @@
 [server]
 # Where the service answers, as host:port.
 listen = "127.0.0.1:3300"
-# The bearer token every caller presents. A deployment names its own.
+# The service's bearer token, taken beside each unit's own key. A deployment names its own.
 token = ""
 # The deployment's data root, where the unit's key stands (env/identity/drive.token); empty reads BMO_DATA_DIR,
 # else .local/share/bmo/data under the home.

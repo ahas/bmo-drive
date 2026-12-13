@@ -103,8 +103,8 @@ export type FileSortKey = "name" | "size" | "modified";
 // What a share link hands out: one file, or one folder as its zip (docs/files.md, "Share links").
 export type FileShareKind = "file" | "folder";
 
-// One live share link of an entry. The token is the link itself, so this shape goes to a screen that
-// holds the service's token and nowhere else.
+// One live share link of an entry. The token is the link itself, so this shape goes to a screen of a
+// caller the service lets in and nowhere else.
 export interface FileShareView {
   token: string;
   place: string;

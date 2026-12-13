@@ -60,8 +60,9 @@ with what the drive's design (`relations.toml`, declared at start) gives the uni
 - **The console checks the person.** It signs the person in, decides which owner key stands for their login
   (the login's user on the account service, its id written as a decimal number) and sets `Owner-Key` on every
   request it hands on, replacing any the browser sent, so a browser never chooses its own key.
-- **The service checks its bearer token, and nothing of the person.** It takes the owner key as given: an
-  opaque string of 1 to 200 characters, compared exactly. A caller holding either token may act for any key,
+- **Under a token the service checks its bearer, and nothing of the person.** It takes the owner key as given: an
+  opaque string of 1 to 200 characters, compared exactly. A caller holding either token may act for any key (a
+  unit's own key is judged for the person it names, 「Who calls」),
   so the console's token is the console's alone and the service's token the harness's, the command's and the
   hosted tool's (「The hosted tool」). Of those, the console and the hosted tool each decide the person before
   setting the key: the console from the sign-in, the hosted tool from the session's holder asked of the
@@ -597,7 +598,8 @@ one changes its own file, its manifest block and its schemas alone.
 - **Its settings** are the deployment's: the defaults built into the binary, then the data root's
   `env/drive.toml`, the data root read from the record's variable `BMO_DATA_DIR`; the process's own environment
   is passed over, since the host starts a tool with a clean one. The address and token it calls its own routes
-  with are the settings' `server.listen` and `server.token`, and the receiver is the settings' `receiver`. A call
+  with are the settings' `server.listen` and `server.token`, the tool host's key going first (「Calls this service
+  makes」), and the receiver is the settings' `receiver`. A call
   whose record names no data root, whose settings do not read, or whose settings name no receiver, is refused
   saying so.
 - **The answer** is the route's own object, field for field, as structured content, beside lines a person reads
@@ -659,7 +661,7 @@ one changes its own file, its manifest block and its schemas alone.
 
 | Reached | How |
 |---|---|
-| this service | its routes, at `http://` and the settings' `server.listen`, under the settings' `server.token`, with `Owner-Key` the acting account's id |
+| this service | its routes, at `http://` and the settings' `server.listen`, under the tool host's key and, where that is refused or none stands, the settings' `server.token`, with `Owner-Key` the acting account's id |
 | the receiver | `GET /acting-account?supervisor=`, with the session's own holder, for the account that supervisor acts as, whose words the turn it is answering holds, and the ground a path it names is opened within |
 
 ## The client
@@ -682,7 +684,8 @@ types generated from `docs/openapi.json`.
 
 ### The node service
 
-Each to the node service's address with its token as a bearer, as bmo-node's `docs/api.md` states it.
+Each to the node service's address under the drive's key and, where that is refused or none stands, the
+service's token, as bmo-node's `docs/api.md` states it.
 
 | Call | Route | Why |
 |---|---|---|
