@@ -44,8 +44,8 @@ with what the drive's design (`relations.toml`, declared at start) gives the uni
 | the console face | `editor` on `drive/console:root` | the face's own reading of the call |
 | every other route | on `drive/screen:*`, `viewer` to read and `editor` to change | named by `Owner-Key` |
 
-- **The person** is the account id in `Owner-Key`: the unit must act for them (`act_for`) and they must hold the
-  relation too. A key that is no account id is refused 403.
+- **The person** is the account id in `Owner-Key`: beside its own line above, the unit must act for them
+  (`act_for`) and they must hold the relation too. A key that is no account id is refused 403.
 - **A key naming no person is never the platform:** it passes only where its unit holds the object itself, and a
   route that needs an owner still refuses it.
 - **A refusal** is 403 `forbidden`, for a key unknown to the account service or without the relation; 503

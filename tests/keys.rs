@@ -156,6 +156,7 @@ async fn each_unit_reaches_its_own_class_of_routes_alone() {
 
   assert_eq!(service.status(Method::GET, find, KEY_PROJECT, Some(OWNER)).await, 200);
   assert_eq!(service.status(Method::GET, find, KEY_WEB, Some(OWNER)).await, 403);
+  // It acts for the person, who holds the screens, and holds no line on them of its own.
   assert_eq!(service.status(Method::GET, "/owner", KEY_PROJECT, Some(OWNER)).await, 403);
 
   assert_eq!(service.status(Method::GET, "/health", KEY_TESTBED, None).await, 200);

@@ -91,11 +91,14 @@ impl Accounts {
     let Some(namespace) = self.keys.get(key) else { return (None, false) };
     let unit = format!("service:{namespace}");
     let own = object.split_once('/').map_or("", |(own, _)| own);
-    let held = self.gives(&unit, relation, object)
-      && person.is_none_or(|person| {
+    // As the account service answers: with a person, the unit's own line on the object is not read.
+    let held = match person {
+      None => self.gives(&unit, relation, object),
+      Some(person) => {
         self.gives(&unit, "act_for", &format!("{own}/user:*"))
           && (self.gives(person, relation, object) || self.gives("user:*", relation, object))
-      });
+      }
+    };
 
     (Some(namespace.clone()), held)
   }

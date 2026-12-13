@@ -38,11 +38,17 @@ pub async fn admit(
     .filter(|owner| !owner.is_empty())
     .map(|owner| account_subject(owner).ok_or_else(|| refused("an owner key that is an account's id")))
     .transpose()?;
-  let held = standing
-    .web
-    .caller_holds(key, relation, object, person.as_deref())
-    .await
-    .map_err(|why| access::unchecked(&why))?;
+  let asked = |person| standing.web.caller_holds(key, relation, object, person);
+  let held = match person.as_deref() {
+    None => asked(None).await,
+    // The person's own check never reads the unit's line, so the unit's is asked beside it.
+    Some(person) => {
+      let (own, theirs) = tokio::join!(asked(None), asked(Some(person)));
+
+      own.and_then(|own| Ok(theirs? && own))
+    }
+  }
+  .map_err(|why| access::unchecked(&why))?;
 
   if held { Ok(()) } else { Err(refused(&format!("{relation} on {object}"))) }
 }
