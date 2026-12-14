@@ -976,8 +976,11 @@ async function loadFolders(at: FolderAt, fresh = false): Promise<void> {
   known.value = new Map(known.value).set(key, children);
 }
 
-// The tree unfolds down to the open folder and reads what each step holds; a node the address names
-// is read first.
+// The rows already unfolded down to the open folder: one the viewer folds after stays folded.
+let unfolded = new Set<string>();
+
+// The tree unfolds down to the open folder, each row once, and reads what each step holds; a node the address
+// names is read first, and only then is its drive's row known.
 function revealOpen(): void {
   const at = open.value;
 
@@ -987,8 +990,10 @@ function revealOpen(): void {
 
   if (machine !== undefined && machine.disks === null && machine.error === null) void readMachine(machine.key);
 
-  const keys = keysTo(places.value, at);
+  const keys = keysTo(places.value, at).filter((key) => !unfolded.has(key));
   const missing = keys.filter((key) => !expanded.value.includes(key));
+
+  for (const key of keys) unfolded.add(key);
 
   if (missing.length > 0) expanded.value = [...expanded.value, ...missing];
 }
@@ -1642,6 +1647,7 @@ watch(
     }
 
     void loadListing();
+    unfolded = new Set();
     revealOpen();
   }
 );

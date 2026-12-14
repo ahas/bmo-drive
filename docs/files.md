@@ -475,6 +475,8 @@ flowchart TD
 
 - **The console plugin bundle's Files screen** (README.md, 「The console plugin bundle」) walks the places
   as a file explorer does: a tree of places and folders, the open folder's list, and a preview.
+- **The tree unfolds down to a folder once, as it is opened:** a row folded after stays folded while other rows are
+  unfolded and while the screen is read again.
 - **Its title bar is the console's** where the console offers one (bmo-web's `docs/web.md`, 「The title bar」): the
   route asks for it, the console draws it with the manifest's title and icon, the desktop app's window buttons among
   what it holds, and the screen draws no bar of its own; a host that offers none gets the screen's own.

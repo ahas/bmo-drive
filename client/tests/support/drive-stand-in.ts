@@ -10,7 +10,9 @@ type Wire = components["schemas"];
 // choosing a file, the upload's content route and the copy route, which it records and answers as done; any other
 // is answered 404 and counted, so a test sees a route the screen began asking that the stand-in does not hold. The
 // length a request goes with is the browser's network's own, set below where a test's interception reads it, so
-// what the stand-in keeps of an upload is the bytes that came.
+// what the stand-in keeps of an upload is the bytes that came. Where it is asked for nodes, the owner also reaches
+// two: `alpha`, one drive of two volumes, and `beta`, one of one, each volume holding the folders
+// `projects/deep/end`.
 
 export const DRIVE = "drive";
 
@@ -34,16 +36,30 @@ export interface StandIn {
   copies: Copy[];
   // The routes asked that the stand-in does not answer, as `METHOD path`.
   unanswered: string[];
+  // Whether the owner reaches the two nodes.
+  nodes: boolean;
+  // While set, the node `alpha` is not answered for until it settles.
+  held: Promise<void> | null;
 }
 
-export function standIn(): StandIn {
-  return { uploads: [], copies: [], unanswered: [] };
+export function standIn(options: { nodes?: boolean } = {}): StandIn {
+  return { uploads: [], copies: [], unanswered: [], nodes: options.nodes ?? false, held: null };
+}
+
+const NODE_MOUNTS: Record<string, string[]> = { alpha: ["/", "/data"], beta: ["/"] };
+
+const NODE_FOLDERS: Record<string, string> = { "": "projects", projects: "deep", "projects/deep": "end" };
+
+function machine(nodeName: string): Wire["Machine"] {
+  const volumes = (NODE_MOUNTS[nodeName] ?? []).map((mount) => ({ fsType: "ext4", mount, placeName: `node:${nodeName}:${mount}` }));
+
+  return { name: nodeName, nodeName, drives: [{ byteCount: null, key: "disk", kind: "ssd", name: `${nodeName} disk`, volumes }] };
 }
 
 const NOW = Date.UTC(2026, 10, 1, 9);
 
-function entry(folder: string, name: string, kind: Wire["EntryKind"], bytes: number | null): Wire["Entry"] {
-  return { name, kind, path: folder === "" ? name : `${folder}/${name}`, placeName: DRIVE, byteCount: bytes, changedAt: NOW, linkTarget: null };
+function entry(folder: string, name: string, kind: Wire["EntryKind"], bytes: number | null, place = DRIVE): Wire["Entry"] {
+  return { name, kind, path: folder === "" ? name : `${folder}/${name}`, placeName: place, byteCount: bytes, changedAt: NOW, linkTarget: null };
 }
 
 // What stands in a folder: the folder `docs` at the top, the file `readme.txt` in it, and every file uploaded
@@ -77,8 +93,14 @@ function answer(state: StandIn, method: string, path: string, query: URLSearchPa
 
   if (method === "GET" && path === "/owner") return { status: 200, body: OWNER };
   if (method === "GET" && path === "/places") return { status: 200, body: { items: [PLACE], more: false } };
-  // The screen reads the node list beside the places: this owner reaches no node.
-  if (method === "GET" && path === "/nodes") return { status: 200, body: { items: [], more: false } };
+  // The screen reads the node list beside the places.
+  if (method === "GET" && path === "/nodes") {
+    const items = state.nodes ? Object.keys(NODE_MOUNTS).map((name) => ({ name, label: name })) : [];
+
+    return { status: 200, body: { items, more: false } };
+  }
+
+  if (state.nodes && method === "GET" && path === "/machine") return { status: 200, body: machine(query.get("nodeName") ?? "") };
   if (method === "GET" && path === "/shared") return { status: 200, body: { items: [], more: false } };
 
   if (method === "POST" && path === `/places/${DRIVE}/copies`) {
@@ -86,6 +108,14 @@ function answer(state: StandIn, method: string, path: string, query: URLSearchPa
     const items = asked.paths.map((one) => entry(asked.to, `copied ${one.slice(one.lastIndexOf("/") + 1)}`, "file", 6));
 
     state.copies.push({ paths: asked.paths, to: asked.to });
+
+    return { status: 200, body: { items, more: false, totalCount: items.length } };
+  }
+
+  if (state.nodes && method === "GET" && parts[0] === "places" && parts[1]?.startsWith("node:") === true && parts[2] === "entries" && parts.length === 3) {
+    const folder = query.get("path") ?? "";
+    const inner = NODE_FOLDERS[folder];
+    const items = inner === undefined ? [] : [entry(folder, inner, "folder", null, parts[1])];
 
     return { status: 200, body: { items, more: false, totalCount: items.length } };
   }
@@ -129,6 +159,9 @@ export async function standBehind(context: BrowserContext, state: StandIn): Prom
 
       const url = new URL(request.url());
       const path = url.pathname.slice(`/${DRIVE}`.length);
+
+      if (path === "/machine" && url.searchParams.get("nodeName") === "alpha") await state.held;
+
       const given = answer(state, request.method(), path, url.searchParams, request.postDataBuffer());
 
       if (given === null) {
