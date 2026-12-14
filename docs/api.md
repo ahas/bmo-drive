@@ -63,8 +63,8 @@ with what the drive's design (`relations.toml`, declared at start) gives the uni
 - **Under a token the service checks its bearer, and nothing of the person.** It takes the owner key as given: an
   opaque string of 1 to 200 characters, compared exactly. A caller holding either token may act for any key (a
   unit's own key is judged for the person it names, 「Who calls」),
-  so the console's token is the console's alone and the service's token the harness's, the command's and the
-  hosted tool's (「The hosted tool」). Of those, the console and the hosted tool each decide the person before
+  so the console's token is the console's alone and the service's token the harness's and the command's, and the
+  hosted tool's where agency's key is refused (「The hosted tool」). Of those, the console and the hosted tool each decide the person before
   setting the key: the console from the sign-in, the hosted tool from the session's holder asked of the
   receiver. Only the harness and the command go by a key the settings name.
 - **Who may reach what is judged by relations alone.** The service keeps no rule of its own about any account:
