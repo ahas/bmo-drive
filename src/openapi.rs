@@ -11,12 +11,12 @@ use crate::events::KINDS;
 use crate::http::{Admission, routes};
 use crate::mcp::tools;
 use crate::wire::{
-  ArchiveRequest, ContentQuery, CopyRequest, EntriesQuery, Entry, EntryMove, EntryPage, EventPage,
-  EventsQuery, FolderRequest, Health, Machine, MachineQuery, MemberShare, MemberShareChange,
-  MemberSharePage, MemberShareRequest, MemberSharesQuery, NodePage, NodesQuery, OfficeAccessQuery,
-  OfficeFileInfo, OfficeOpening, OfficeSaved, OfficeSession, Owner, PlacePage, PlacesQuery, Quota,
-  QuotaRequest, Share, SharePage, ShareRequest, SharedContentQuery, SharedOfficeOpening, SharedPage,
-  SharedQuery, SharesQuery, Storage, WireError, WriteQuery,
+  ArchiveRequest, Bookmark, BookmarkPage, BookmarkRequest, BookmarksQuery, ContentQuery, CopyRequest,
+  EntriesQuery, Entry, EntryMove, EntryPage, EventPage, EventsQuery, FolderRequest, Health, Machine,
+  MachineQuery, MemberShare, MemberShareChange, MemberSharePage, MemberShareRequest, MemberSharesQuery,
+  NodePage, NodesQuery, OfficeAccessQuery, OfficeFileInfo, OfficeOpening, OfficeSaved, OfficeSession,
+  Owner, PlacePage, PlacesQuery, Quota, QuotaRequest, Share, SharePage, ShareRequest, SharedContentQuery,
+  SharedOfficeOpening, SharedPage, SharedQuery, SharesQuery, Storage, WireError, WriteQuery,
 };
 
 /// Where the schemas the routes refer to stand in the document.
@@ -147,6 +147,10 @@ fn token() -> Value {
 
 fn member_share_id() -> Value {
   segment("id", "The member share's number.")
+}
+
+fn bookmark_id() -> Value {
+  segment("id", "The bookmark's number.")
 }
 
 fn file_id() -> Value {
@@ -713,6 +717,53 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       body: None,
       answers: vec![(204, None)],
       codes: &["unauthorized", "bad-request", "not-found", "access-unchecked", "failed"],
+    },
+    Operation {
+      method: "get",
+      path: "/bookmarks",
+      id: "listBookmarks",
+      owned: true,
+      tag: "bookmarks",
+      summary: "The bookmarks, the newest first.",
+      parameters: query::<BookmarksQuery>(generator),
+      body: None,
+      answers: vec![(200, json_answer::<BookmarkPage>(generator))],
+      codes: &["unauthorized", "bad-request", "failed"],
+    },
+    Operation {
+      method: "post",
+      path: "/bookmarks",
+      id: "createBookmark",
+      owned: true,
+      tag: "bookmarks",
+      summary: "Bookmark a file or a folder.",
+      parameters: Vec::new(),
+      body: json_body::<BookmarkRequest>(generator),
+      answers: vec![(201, json_answer::<Bookmark>(generator)), (200, json_answer::<Bookmark>(generator))],
+      codes: &[
+        "unauthorized",
+        "bad-request",
+        "not-found",
+        "outside-place",
+        "not-bookmarkable",
+        "no-permission",
+        "garage-closed",
+        "storage-unready",
+        "upstream-failed",
+        "failed",
+      ],
+    },
+    Operation {
+      method: "delete",
+      path: "/bookmarks/{id}",
+      id: "deleteBookmark",
+      owned: true,
+      tag: "bookmarks",
+      summary: "Take a bookmark away.",
+      parameters: vec![bookmark_id()],
+      body: None,
+      answers: vec![(204, None)],
+      codes: &["unauthorized", "bad-request", "not-found", "failed"],
     },
     Operation {
       method: "get",

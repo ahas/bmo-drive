@@ -471,6 +471,17 @@ flowchart TD
 - **Everything else answers as it does without member shares:** every route over `places` reads the asking
   owner's own places, and the share links are untouched.
 
+## Bookmarks
+
+- **A bookmark keeps the way to one file or folder** for its owner, a row of the service's store, so it stands
+  on every device the owner signs in on. It gives nobody any access.
+- **It is of the owner's own places alone,** the BMO drive and the machines the owner reaches; an entry shared
+  with the owner is not bookmarked. One bookmark stands per entry of an owner.
+- **It follows the path, not the file,** as a link does: an entry renamed, moved or deleted leaves its bookmark
+  leading nowhere, and opening it says what reading that path says.
+- **Listing and removing read no entry,** so the bookmarks of a far machine's entries cost it no reading, and a
+  bookmark of an entry gone is still listed and removed (`docs/api.md`, 「Bookmarks」).
+
 ## Office files
 
 - **A file opens to the office engine through a session,** a token that opens that one file to one reader for
@@ -506,6 +517,8 @@ flowchart TD
 - **The machines stand below it only where the service answers that they are the owner's:** this machine
   with its drives and Garage, then each node of the node list. The screen reads no name and no node list to
   decide it; for any other owner it reads neither the machines nor the node list.
+- **The owner's bookmarks stand as a Bookmarks branch,** after the owner's drive and before the branch of what is
+  shared with the owner.
 - **What is shared with the signed-in owner stands as a branch of its own,** after the owner's drive and
   before the machines, for every owner alike (「Sharing with members」). The branch itself opens nothing: it
   holds one row for each entry shared with the owner, the newest first, and a row saying none is shared

@@ -345,6 +345,25 @@ starts; an entry that fails once the zip has started ends the answer as broken.
   - `content` reads a shared file at the empty path, or a file under a shared folder; a folder asked to be
     read as a file is refused 422 `is-folder`, and a path under a shared file 404 `not-found`.
 
+## Bookmarks
+
+| Method and path | Sends | Answers |
+|---|---|---|
+| `GET /bookmarks` | query `after?`, `limit?` | 200, a page of the asking owner's bookmarks, the newest first |
+| `POST /bookmarks` | `placeName`, `path` | 201, the bookmark made; 200, the one that already stands for that entry |
+| `DELETE /bookmarks/{id}` | | 204 |
+
+- **A bookmark** is `id` (its number), `placeName`, `path`, `name` (its entry's name, at a place's top the
+  place's last name), `kind` (`file` or `folder`) and `createdAt`.
+- **A bookmark is its owner's** (`docs/files.md`, 「Bookmarks」): `GET /bookmarks` lists the asking owner's
+  alone, and `DELETE /bookmarks/{id}` answers another owner's `id` 404 `not-found`.
+- **`GET /bookmarks`** reads no entry, so an entry gone is still listed. Its cursor `after` is an `id`: the
+  page holds the bookmarks made before it. `limit` is 1 to 1000, 100 where none is asked.
+- **`POST /bookmarks`** reads the entry in the asking owner's places, so a member share's `shared:<id>` place
+  is refused, and judges it a file or a folder there; anything else is refused 422 `not-bookmarkable`,
+  nothing there 404 `not-found`.
+- **`DELETE /bookmarks/{id}`** reads no entry.
+
 ## Office files
 
 | Method and path | Sends | Answers |
@@ -483,6 +502,7 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
 | `garage-closed` | Garage was asked for while it cannot be opened; the sentence gives its place's reason |
 | `bad-expiry` | an `expiresAt` already passed |
 | `not-shareable` | a share link or a member share asked for what is neither a file nor a folder |
+| `not-bookmarkable` | a bookmark asked for what is neither a file nor a folder |
 | `read-only` | a member share asked at a permission other than `read` |
 | `own-share` | a member share naming the asking owner's own key |
 | `quota-exceeded` | a write into the drive that would take its usage past its quota; answered 413 with `usedBytes` and `quotaBytes` |
@@ -501,16 +521,16 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
 - **`access-unchecked`** (503) covers a route that needs a relation asked while the account service cannot be
   asked or does not take a relation written; nothing was changed but what the sentence names.
 - **`not-found`** covers nothing at a path, a place the current reading does not list, a node the node list
-  does not hold, a share link as above, and a member share asked by any key but its owner's or, for a reading,
-  its member's.
+  does not hold, a share link as above, a bookmark asked by any key but its owner's, and a member share asked
+  by any key but its owner's or, for a reading, its member's.
 - **`conflict`** covers a name already taken (with `names`) and a bucket asked to be deleted that still
   holds objects.
 - **`upstream-failed`** covers the node service not answering, a node that could not be reached or whose
   script failed, an upload that could not be put onto a node, and Garage not answering as asked or
   refusing the profile's key; the sentence says which, with the login's or the script's last line where
   there is one, and never a credential.
-- **`failed`** covers this machine's drives not listed, a disk read that failed and the share store not
-  read or written.
+- **`failed`** covers this machine's drives not listed, a disk read that failed and the store's shares or
+  bookmarks not read or written.
 
 ## The command
 

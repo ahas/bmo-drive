@@ -342,6 +342,29 @@ pub struct SharePage {
   pub more: bool,
 }
 
+/// One entry its owner bookmarked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Bookmark {
+  /// Its number.
+  pub id: i64,
+  pub place_name: String,
+  pub path: String,
+  /// Its entry's name, at a place's top the place's last name.
+  pub name: String,
+  pub kind: ShareKind,
+  /// When it was made, in epoch milliseconds.
+  pub created_at: i64,
+}
+
+/// A page of bookmarks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BookmarkPage {
+  pub items: Vec<Bookmark>,
+  pub more: bool,
+}
+
 /// An entry moved to another path of its own place.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -397,6 +420,14 @@ pub struct ShareRequest {
   /// Who makes it.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub actor_name: Option<String>,
+}
+
+/// A bookmark asked for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BookmarkRequest {
+  pub place_name: String,
+  pub path: String,
 }
 
 /// What a member share lets its member do (`docs/files.md`, 「What a member share is」): the service keeps and
@@ -609,6 +640,17 @@ pub struct WriteQuery {
 #[serde(rename_all = "camelCase")]
 pub struct SharesQuery {
   /// A `createdAt`: the links made before it.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub after: Option<i64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub limit: Option<u64>,
+}
+
+/// The query of the bookmarks.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BookmarksQuery {
+  /// An `id`: the bookmarks made before it.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub after: Option<i64>,
   #[serde(default, skip_serializing_if = "Option::is_none")]

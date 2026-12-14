@@ -3,6 +3,7 @@
 //! and changes as a file explorer does, and the routes that read them (`docs/api.md`, 「Places」 and
 //! 「Entries」).
 
+mod bookmarks;
 mod change;
 mod drives;
 mod garage;

@@ -2,6 +2,7 @@
 //! module of it, sharing the process.
 
 mod baseline;
+mod bookmarks;
 mod console;
 mod declared;
 mod import;

@@ -12,12 +12,12 @@ use crate::clients::under_key;
 use crate::owner::OWNER_KEY;
 use crate::settings::Settings;
 use crate::wire::{
-  ArchiveRequest, ContentQuery, CopyRequest, EntriesQuery, Entry, EntryMove, EntryPage, EventPage,
-  EventsQuery, FolderRequest, Health, Machine, MachineQuery, MemberShare, MemberShareChange,
-  MemberSharePage, MemberShareRequest, MemberSharesQuery, NodePage, NodesQuery, OfficeOpening,
-  OfficeSession, Owner, PlacePage, PlacesQuery, Quota, QuotaRequest, Share, SharePage, ShareRequest,
-  SharedContentQuery, SharedOfficeOpening, SharedPage, SharedQuery, SharesQuery, Storage, WireError,
-  WriteQuery,
+  ArchiveRequest, Bookmark, BookmarkPage, BookmarkRequest, BookmarksQuery, ContentQuery, CopyRequest,
+  EntriesQuery, Entry, EntryMove, EntryPage, EventPage, EventsQuery, FolderRequest, Health, Machine,
+  MachineQuery, MemberShare, MemberShareChange, MemberSharePage, MemberShareRequest, MemberSharesQuery,
+  NodePage, NodesQuery, OfficeOpening, OfficeSession, Owner, PlacePage, PlacesQuery, Quota, QuotaRequest,
+  Share, SharePage, ShareRequest, SharedContentQuery, SharedOfficeOpening, SharedPage, SharedQuery,
+  SharesQuery, Storage, WireError, WriteQuery,
 };
 
 // Everything but the unreserved characters is written percent-encoded in a path segment, a `/` and a `:`
@@ -368,6 +368,21 @@ impl DriveClient {
     let request = self.request(Method::GET, &format!("/shares/{}/content", segment(token)));
 
     self.content_of(request, range).await
+  }
+
+  /// `GET /bookmarks`.
+  pub async fn bookmarks(&self, query: &BookmarksQuery) -> Result<BookmarkPage, ClientFailure> {
+    self.read(Self::with_query(self.request(Method::GET, "/bookmarks"), query)).await
+  }
+
+  /// `POST /bookmarks`: the bookmark made, or the one already standing for the entry.
+  pub async fn create_bookmark(&self, bookmark: &BookmarkRequest) -> Result<Bookmark, ClientFailure> {
+    self.read(self.request(Method::POST, "/bookmarks").json(bookmark)).await
+  }
+
+  /// `DELETE /bookmarks/{id}`.
+  pub async fn delete_bookmark(&self, id: i64) -> Result<(), ClientFailure> {
+    self.sent(self.request(Method::DELETE, &format!("/bookmarks/{id}"))).await.map(drop)
   }
 
   /// `GET /member-shares`.

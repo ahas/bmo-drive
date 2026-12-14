@@ -28,6 +28,78 @@
         ],
         "type": "object"
       },
+      "Bookmark": {
+        "description": "One entry its owner bookmarked.",
+        "properties": {
+          "createdAt": {
+            "description": "When it was made, in epoch milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Its number.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ShareKind"
+          },
+          "name": {
+            "description": "Its entry's name, at a place's top the place's last name.",
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "placeName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "placeName",
+          "path",
+          "name",
+          "kind",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "BookmarkPage": {
+        "description": "A page of bookmarks.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Bookmark"
+            },
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "type": "object"
+      },
+      "BookmarkRequest": {
+        "description": "A bookmark asked for.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "placeName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "placeName",
+          "path"
+        ],
+        "type": "object"
+      },
       "Conflict": {
         "description": "How a name already taken where an entry lands is settled.",
         "oneOf": [
@@ -1220,6 +1292,190 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/bookmarks": {
+      "get": {
+        "operationId": "listBookmarks",
+        "parameters": [
+          {
+            "description": "The opaque key of the owner the caller acts for, 1 to 200 characters.",
+            "in": "header",
+            "name": "Owner-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "An `id`: the bookmarks made before it.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "description": "An `id`: the bookmarks made before it.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkPage"
+                }
+              }
+            },
+            "description": "The bookmarks, the newest first."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The bookmarks, the newest first.",
+        "tags": [
+          "bookmarks"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
+          "failed"
+        ]
+      },
+      "post": {
+        "operationId": "createBookmark",
+        "parameters": [
+          {
+            "description": "The opaque key of the owner the caller acts for, 1 to 200 characters.",
+            "in": "header",
+            "name": "Owner-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookmark"
+                }
+              }
+            },
+            "description": "Bookmark a file or a folder."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookmark"
+                }
+              }
+            },
+            "description": "Bookmark a file or a folder."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Bookmark a file or a folder.",
+        "tags": [
+          "bookmarks"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
+          "not-found",
+          "outside-place",
+          "not-bookmarkable",
+          "no-permission",
+          "garage-closed",
+          "storage-unready",
+          "upstream-failed",
+          "failed"
+        ]
+      }
+    },
+    "/bookmarks/{id}": {
+      "delete": {
+        "operationId": "deleteBookmark",
+        "parameters": [
+          {
+            "description": "The opaque key of the owner the caller acts for, 1 to 200 characters.",
+            "in": "header",
+            "name": "Owner-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The bookmark's number.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Take a bookmark away."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Take a bookmark away.",
+        "tags": [
+          "bookmarks"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
+          "not-found",
+          "failed"
+        ]
+      }
+    },
     "/events": {
       "get": {
         "operationId": "listEvents",
@@ -3874,6 +4130,9 @@
     },
     {
       "name": "member-shares"
+    },
+    {
+      "name": "bookmarks"
     },
     {
       "name": "office"

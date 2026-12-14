@@ -7,7 +7,8 @@ use bmo_drive::store::{BEFORE, Store};
 const SCHEMA: &str = include_str!("../migrations/0001_baseline.sql");
 const LATER: &str = concat!(
   include_str!("../migrations/0002_link_relations.sql"),
-  include_str!("../migrations/0003_office_tokens.sql")
+  include_str!("../migrations/0003_office_tokens.sql"),
+  include_str!("../migrations/0004_bookmarks.sql")
 );
 
 // The record's table as the migrator makes it.
@@ -72,11 +73,12 @@ async fn installed(path: &std::path::Path, through: usize) {
 }
 
 /// The record of a store migrated to this release.
-fn latest() -> [(i64, String); 3] {
+fn latest() -> [(i64, String); 4] {
   [
     (1, "baseline".to_owned()),
     (2, "link relations".to_owned()),
     (3, "office tokens".to_owned()),
+    (4, "bookmarks".to_owned()),
   ]
 }
 
