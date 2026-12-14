@@ -17,6 +17,12 @@
       <p class="text-sm text-muted">{{ typeLabel }}</p>
     </div>
 
+    <!-- An office file opens in the office engine, on a screen of its own. -->
+    <div v-else-if="office" class="flex flex-1 flex-col items-center justify-center gap-3 p-4">
+      <UIcon :name="entryIcon(props.chosen.entry)" class="size-16" />
+      <UButton size="sm" icon="i-material-symbols-file-open-outline" :label="$t('drive.action.open')" :to="officeRoute(props.chosen.place, joinPath(props.chosen.path, props.chosen.entry.name))" data-office-open />
+    </div>
+
     <!-- A picture stands fitted, and opens in the console's own picture viewer, which zooms, moves and
          goes on to the folder's other pictures. -->
     <button
@@ -79,11 +85,13 @@ import { useI18n } from "vue-i18n";
 import { refusalText } from "../domain/refusals";
 import { contentUrl } from "../domain/drive";
 import { saveFrom } from "../domain/save";
-import { TEXT_HEAD_BYTES, entryIcon, entryProperties, isJson, laidOutJson, listSize, previewKind, textOf, typeLabel as typeOf } from "../domain/files";
+import { officeMode, officeRoute } from "../domain/office";
+import { TEXT_HEAD_BYTES, entryIcon, entryProperties, isJson, joinPath, laidOutJson, listSize, previewKind, textOf, typeLabel as typeOf } from "../domain/files";
 
 import type { FileEntry } from "../../shared/types";
 import type { FolderAt } from "../domain/files";
 import type { PlaceRoad } from "../domain/drive";
+import type { OfficeFormats } from "../domain/office";
 import type { BarAction, BarProperty } from "bmo-ui/app/domain/tabs";
 
 interface Props {
@@ -96,6 +104,8 @@ interface Props {
   road: PlaceRoad | null;
   // Who shared the place the entry stands in, where it stands in a share.
   sharer: string | null;
+  // The extensions the office engine reads; null until they are read.
+  formats: OfficeFormats | null;
 }
 
 const { t } = useI18n();
@@ -111,6 +121,7 @@ const video = ref<VideoState>({ state: "loading" });
 
 const at = computed(() => (props.chosen === null ? null : { place: props.chosen.place, path: props.chosen.path, name: props.chosen.entry.name }));
 const kind = computed(() => (props.chosen === null ? "none" : previewKind(props.chosen.entry.name)));
+const office = computed(() => props.chosen?.entry.kind === "file" && officeMode(props.formats, props.chosen.entry.name) !== null);
 const shownUrl = computed(() => (at.value === null || props.road === null ? "" : contentUrl(props.road, at.value)));
 const downloadUrl = computed(() => (at.value === null || props.road === null ? "" : contentUrl(props.road, at.value, { download: true })));
 
@@ -129,18 +140,16 @@ const properties = computed<BarProperty[]>(() => (props.chosen === null ? [] : e
 
 let asked = 0;
 
-// A text file's head, read once it is chosen; one that is not text after all stands as having no
-// preview.
+// A text file's head, read once it is chosen and the engine's extensions are known, since a file the engine
+// opens is not read here; one that is not text after all stands as having no preview.
 async function readText(): Promise<void> {
   const chosen = props.chosen;
   const road = props.road;
   const mine = ++asked;
 
-  if (!import.meta.client || chosen === null || road === null || at.value === null || chosen.entry.kind !== "file" || kind.value !== "text") {
+  if (!import.meta.client || chosen === null || road === null || at.value === null || chosen.entry.kind !== "file" || kind.value !== "text" || props.formats === null || office.value) {
     return;
   }
-
-  text.value = { state: "loading" };
 
   try {
     const response = await fetch(contentUrl(road, at.value, { head: TEXT_HEAD_BYTES }));
@@ -202,9 +211,10 @@ async function videoFailed(event: Event): Promise<void> {
 }
 
 watch(
-  () => at.value && `${at.value.place}\n${at.value.path}\n${at.value.name}`,
+  [() => at.value && `${at.value.place}\n${at.value.path}\n${at.value.name}`, () => props.formats],
   () => {
     video.value = { state: "loading" };
+    text.value = { state: "loading" };
     void readText();
   },
   { immediate: true }

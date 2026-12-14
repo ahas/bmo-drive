@@ -482,6 +482,13 @@ flowchart TD
   file renamed or deleted is not made again.
 - **A save never lands over a newer file:** the engine hands back the moment it was told the file was last
   written, and a save that read an older one is refused as WOPI's conflict.
+- **The engine is the artifact service's.** The Files screen reads from it which extensions the engine reads and
+  asks it the engine's page for the session's file (bmo-artifact's `docs/api.md`, 「Office files」); its settings
+  name this service under `office.hosts`, a line the install adds. Where no engine stands, an office file has no
+  preview.
+- **On the Files screen** a file the engine reads shows its opening in the preview, and a double press or the
+  menu's open leads to the same screen of its own: the engine's page under one row of the way back, the file's
+  name, its download, and a read-only mark where the file is not changed there.
 
 ## The Files screen
 

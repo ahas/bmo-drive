@@ -143,7 +143,7 @@ const BINARY_ENDS = new Set([
   "mp3", "wav", "ogg", "flac", "m4a", "aac", "opus",
   "exe", "dll", "so", "o", "a", "bin", "class", "jar", "wasm", "pyc",
   "db", "sqlite", "sqlite3", "lmdb", "mdb", "parquet", "arrow", "npy", "pt", "safetensors", "gguf", "onnx",
-  "ttf", "otf", "woff", "woff2", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "hwp", "psd"
+  "ttf", "otf", "woff", "woff2", "hwp", "psd"
 ]);
 
 export type PreviewKind = "image" | "pdf" | "video" | "text" | "none";

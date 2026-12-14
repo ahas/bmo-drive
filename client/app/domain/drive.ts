@@ -1,5 +1,5 @@
 import { relayAddress } from "bmo-ui/app/domain/relay";
-import { joinPath, lastName, parentPath, sharedItemOf, sharedPlace } from "./files";
+import { isSharedPlace, joinPath, lastName, parentPath, sharedItemOf, sharedPlace } from "./files";
 
 import type { components } from "../../shared/openapi";
 import type {
@@ -81,23 +81,26 @@ function sharedOf(share: Wire["Shared"]): FileSharedItem {
   return { id: share.id, place: sharedPlace(share.id), owner: share.ownerKey, name: share.name, kind: share.kind };
 }
 
+async function readShared(): Promise<FileSharedItem[]> {
+  return (await $fetch<Wire["SharedPage"]>(drivePath("/shared"), { query: { limit: "1000" } })).items.map(sharedOf);
+}
+
 /**
  * The signed-in owner's drive and what is shared with the owner, then the machines the owner reaches: this
  * machine, read now with its drives and Garage, where the places answer holds its volumes or its store, and
  * each node the owner holds, its drives unread until the owner opens one.
  */
 export async function readPlaces(): Promise<FilePlaces> {
-  const [owner, places, received, nodes] = await Promise.all([
+  const [owner, places, shared, nodes] = await Promise.all([
     $fetch<Wire["Owner"]>(drivePath("/owner")),
     $fetch<Wire["PlacePage"]>(drivePath("/places")),
     // What is shared with the owner is read with the places, and fails them where it fails: read as empty, it would
     // take every open share for one its owner ended.
-    $fetch<Wire["SharedPage"]>(drivePath("/shared"), { query: { limit: "1000" } }),
+    readShared(),
     // A node list that cannot be read leaves the screen with the machine the places answer already holds.
     $fetch<Wire["NodePage"]>(drivePath("/nodes")).catch((): Wire["NodePage"] => ({ items: [], more: false }))
   ]);
   const space = spaceOf(owner, places.items);
-  const shared = received.items.map(sharedOf);
   // The service lists this machine's volumes and its store only for an owner who reaches this machine.
   const here = places.items.some((one) => one.kind === "volume" || one.kind === "store");
   const machine = here ? await $fetch<Wire["Machine"]>(drivePath("/machine")) : null;
@@ -137,19 +140,25 @@ interface RoadPage {
 }
 
 /**
- * How the screen reaches one place: a page of a folder under it, the address a file in it is read at, and
- * whether anything may be written to it. Each kind of place answers these its own way.
+ * How the screen reaches one place: a page of a folder under it, the address a file in it is read at, the
+ * session a file in it is opened to the office engine under, and whether anything may be written to it. Each kind
+ * of place answers these its own way.
  */
 export interface PlaceRoad {
   writable: boolean;
   page: (path: string, query: Record<string, string>) => Promise<RoadPage>;
   content: (path: string, query: URLSearchParams) => string;
+  office: (path: string, name: string | undefined) => Promise<Wire["OfficeSession"]>;
 }
 
 function addressWith(route: string, query: URLSearchParams): string {
   const asked = query.toString();
 
   return drivePath(asked === "" ? route : `${route}?${asked}`);
+}
+
+function officeAt(route: string, body: Wire["OfficeOpening"] | Wire["SharedOfficeOpening"]): Promise<Wire["OfficeSession"]> {
+  return $fetch<Wire["OfficeSession"]>(drivePath(route), { method: "POST", body });
 }
 
 async function pageAt(route: string, path: string, query: Record<string, string>): Promise<RoadPage> {
@@ -163,7 +172,8 @@ function ownRoad(place: string): PlaceRoad {
   return {
     writable: true,
     page: (path, query) => pageAt(`/places/${segment(place)}/entries`, path, query),
-    content: (path, query) => addressWith(`${entryRoute(place, path)}/content`, query)
+    content: (path, query) => addressWith(`${entryRoute(place, path)}/content`, query),
+    office: (path, name) => officeAt(`${entryRoute(place, path)}/office`, { name })
   };
 }
 
@@ -178,7 +188,8 @@ function sharedFolderRoad(share: FileSharedItem): PlaceRoad {
       asked.set("path", path);
 
       return addressWith(`/shared/${share.id}/content`, asked);
-    }
+    },
+    office: (path, name) => officeAt(`/shared/${share.id}/office`, { path, name })
   };
 }
 
@@ -192,17 +203,27 @@ function sharedFileRoad(share: FileSharedItem): PlaceRoad {
   return {
     writable: false,
     page: async (_path, query) => (query.folders === "true" ? { total: 0, entries: [] } : { total: 1, entries: Number(query.after ?? 0) > 0 ? [] : [only] }),
-    content: (_path, query) => addressWith(`/shared/${share.id}/content`, query)
+    content: (_path, query) => addressWith(`/shared/${share.id}/content`, query),
+    office: (_path, name) => officeAt(`/shared/${share.id}/office`, { path: "", name })
   };
+}
+
+function shareRoad(share: FileSharedItem): PlaceRoad {
+  return share.kind === "folder" ? sharedFolderRoad(share) : sharedFileRoad(share);
 }
 
 /** The road a place is reached by: a share's where the place is one shared with the owner, else the owner's own. */
 export function roadOf(places: FilePlaces | null, place: string): PlaceRoad {
   const share = sharedItemOf(places, place);
 
-  if (share === null) return ownRoad(place);
+  return share === null ? ownRoad(place) : shareRoad(share);
+}
 
-  return share.kind === "folder" ? sharedFolderRoad(share) : sharedFileRoad(share);
+/** The road of a place an address names before the places are read: what is shared is read where it is a share's. */
+export async function readRoad(place: string): Promise<PlaceRoad> {
+  const share = isSharedPlace(place) ? (await readShared()).find((one) => one.place === place) : undefined;
+
+  return share === undefined ? ownRoad(place) : shareRoad(share);
 }
 
 // ---- Folders ------------------------------------------------------------------------------------

@@ -7,7 +7,8 @@ type Wire = components["schemas"];
 // A stand-in for the drive service behind the screen's relay address (docs/api.md): an owner who does not
 // reach this machine's node, with the drive, its one folder `docs` and the file `readme.txt` in it, and what is uploaded
 // kept, so a listing read again holds it. It answers only the routes the screen reads on opening a folder and on
-// choosing a file, the upload's content route and the copy route, which it records and answers as done; any other
+// choosing a file, the upload's content route, and the copy and office session routes, which it records and answers
+// as done; any other
 // is answered 404 and counted, so a test sees a route the screen began asking that the stand-in does not hold. The
 // length a request goes with is the browser's network's own, set below where a test's interception reads it, so
 // what the stand-in keeps of an upload is the bytes that came. Where it is asked for nodes, the owner also reaches
@@ -15,6 +16,9 @@ type Wire = components["schemas"];
 // `projects/deep/end`.
 
 export const DRIVE = "drive";
+
+export const OFFICE_TOKEN = "office-token";
+export const OFFICE_TOKEN_TTL = 1_790_000_000_000;
 
 /** One file written through the content route, as it arrived. */
 export interface Upload {
@@ -31,9 +35,18 @@ export interface Copy {
   to: string;
 }
 
+/** One office session asked for: its route past the relay and what was sent. */
+export interface OfficeAsked {
+  route: string;
+  body: unknown;
+}
+
 export interface StandIn {
   uploads: Upload[];
   copies: Copy[];
+  offices: OfficeAsked[];
+  // What is shared with the owner.
+  shared: Wire["Shared"][];
   // The routes asked that the stand-in does not answer, as `METHOD path`.
   unanswered: string[];
   // Whether the owner reaches the two nodes.
@@ -43,7 +56,7 @@ export interface StandIn {
 }
 
 export function standIn(options: { nodes?: boolean } = {}): StandIn {
-  return { uploads: [], copies: [], unanswered: [], nodes: options.nodes ?? false, held: null };
+  return { uploads: [], copies: [], offices: [], shared: [], unanswered: [], nodes: options.nodes ?? false, held: null };
 }
 
 const NODE_MOUNTS: Record<string, string[]> = { alpha: ["/", "/data"], beta: ["/"] };
@@ -101,7 +114,21 @@ function answer(state: StandIn, method: string, path: string, query: URLSearchPa
   }
 
   if (state.nodes && method === "GET" && path === "/machine") return { status: 200, body: machine(query.get("nodeName") ?? "") };
-  if (method === "GET" && path === "/shared") return { status: 200, body: { items: [], more: false } };
+  if (method === "GET" && path === "/shared") return { status: 200, body: { items: state.shared, more: false } };
+
+  // A file shared with the owner is opened to be shown alone, the owner's own to be changed.
+  if (method === "POST" && parts.at(-1) === "office") {
+    const session: Wire["OfficeSession"] = {
+      source: "http://drive.invalid/wopi/files/f",
+      accessToken: OFFICE_TOKEN,
+      accessTokenTtl: OFFICE_TOKEN_TTL,
+      editable: parts[0] !== "shared"
+    };
+
+    state.offices.push({ route: parts.join("/"), body: JSON.parse(body?.toString() ?? "{}") });
+
+    return { status: 200, body: session };
+  }
 
   if (method === "POST" && path === `/places/${DRIVE}/copies`) {
     const asked = JSON.parse(body?.toString() ?? "{}") as { paths: string[]; to: string };
@@ -128,7 +155,8 @@ function answer(state: StandIn, method: string, path: string, query: URLSearchPa
     return { status: 200, body: { items, more: false, totalCount: items.length } };
   }
 
-  if (method === "GET" && parts.length === 5 && parts[4] === "content") return { status: 200, text: "readme" };
+  // An office file is a zip, whose head is no text.
+  if (method === "GET" && parts.length === 5 && parts[4] === "content") return { status: 200, text: parts[3]?.endsWith(".docx") === true ? "PK\u0003\u0004\u0000\u0000" : "readme" };
 
   if (method === "PUT" && parts.length === 5 && parts[4] === "content") {
     const written = parts[3] ?? "";

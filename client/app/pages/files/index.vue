@@ -197,6 +197,7 @@ import {
 } from "../../domain/drive";
 import { CONSOLE_PEOPLE, personOf } from "../../domain/people";
 import { saveFrom } from "../../domain/save";
+import { officeMode, officeRoute, readOfficeFormats } from "../../domain/office";
 import {
   DEFAULT_SORT,
   DEFAULT_VIEW,
@@ -244,6 +245,7 @@ import { browserStore, forgetPlace, rememberPlace, rememberedPlace, startingPlac
 
 import type { FileConflict, FileEntry, FileMachine, FileMemberView, FilePlaces, FileShareView, FileSortKey } from "../../../shared/types";
 import type { ConsolePeople } from "../../domain/people";
+import type { OfficeFormats } from "../../domain/office";
 import type { ShareRoad, ShareSpan } from "bmo-ui/app/domain/share-links";
 import type { ShareMemberRoad } from "bmo-ui/app/domain/share-members";
 import type { Dropped, FilesClip, FilesSort, FilesView, FolderAt, FolderChildren, FilesTreeItem } from "../../domain/files";
@@ -309,6 +311,8 @@ const renaming = ref<string | null>(null);
 const uploading = ref<FilesUploading | null>(null);
 // Whether a change is under way, which holds the next one back.
 const changing = ref(false);
+// The extensions the office engine reads, by which a file is one it opens.
+const officeFormats = ref<OfficeFormats | null>(null);
 
 function queryText(value: unknown): string | null {
   return typeof value === "string" ? value : null;
@@ -392,7 +396,8 @@ const previewProps = computed(() => ({
   placeName: placeName.value,
   shownPath: chosen.value === null ? "" : pathOf(chosen.value, chosen.value.entry.name),
   road: road.value,
-  sharer: openSharer.value
+  sharer: openSharer.value,
+  formats: officeFormats.value
 }));
 
 // The path bar: the place, then each folder down to the open one, each a link to its folder.
@@ -572,6 +577,8 @@ function openEntry(entry: FileEntry): void {
 
   if (entry.kind === "folder") {
     openFolder({ place: at.place, path: joinPath(at.path, entry.name) });
+  } else if (entry.kind === "file" && officeMode(officeFormats.value, entry.name) !== null) {
+    void router.push(officeRoute(at.place, joinPath(at.path, entry.name)));
   } else if (entry.kind === "file" && previewKind(entry.name) === "image") {
     showInPreview(entry.name);
     pictureName.value = entry.name;
@@ -777,6 +784,10 @@ async function refreshSpace(): Promise<void> {
   } catch {
     // The usage stays as it was last read.
   }
+}
+
+async function loadFormats(): Promise<void> {
+  officeFormats.value = await readOfficeFormats();
 }
 
 async function loadPlaces(): Promise<void> {
@@ -1005,7 +1016,7 @@ async function reread(): Promise<void> {
     const at = open.value;
     const readNodes = (places.value?.machines ?? []).filter((one) => !one.local && one.disks !== null).map((one) => one.key);
 
-    await Promise.all([loadPlaces(), loadListing(true), ...(at === null ? [] : [loadFolders(at, true)]), ...readNodes.map((key) => readMachine(key))]);
+    await Promise.all([loadFormats(), loadPlaces(), loadListing(true), ...(at === null ? [] : [loadFolders(at, true)]), ...readNodes.map((key) => readMachine(key))]);
   } finally {
     rereading.value = false;
   }
@@ -1675,6 +1686,7 @@ watch(places, () => revealOpen());
 onMounted(async () => {
   const named = open.value !== null;
 
+  void loadFormats();
   await loadPlaces();
 
   openedAt = historyPlace();

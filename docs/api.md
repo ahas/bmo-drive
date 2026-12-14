@@ -417,7 +417,8 @@ them as the contract names. This section names only what the drive hands the cra
   | `role` | `member`, so every member of the console opens the screen; what each reaches is judged by relation (「Owners」) |
   | `ownerKey` | true |
   | `events`, `websocket` | false |
-  | `pushKinds`, `calls`, `relays` | none: the screens call the routes of this document alone, the node list among them (「Places」), and read no event stream |
+  | `calls` | `artifact`, which stands the office engine (「Office files」) |
+  | `pushKinds`, `relays` | none: the screens read no event stream |
   | `shareReads` | `/shares/{token}` and `/shares/{token}/content`, the two reads a link's holder makes (「Share links」) |
 
 - **The Files app.** The service name `drive` is the key of the app the screen is, which a person's settings
@@ -431,7 +432,9 @@ them as the contract names. This section names only what the drive hands the cra
   changes and takes back members through 「Member shares」; its branch of what is shared with the signed-in
   owner lists `GET /shared` and walks each share through `GET /shared/{id}/entries` and its content, naming
   the sharer by the directory's `person` (`docs/files.md`, 「The Files screen」). These are the bundle's own
-  service, so `calls` stays empty.
+  service.
+- **Its office file screen** under `/files/office` calls the drive's session routes (「Office files」) and, of the
+  artifact service, `GET /office/formats`, `POST /office/hosted` and the engine's relayed pages.
 - **Its share page** is the contract's share page: a link's page under `/files/share/` and the token, reading
   the link and its content through the two share reads. Since the manifest names share reads, the module and
   the stylesheet are answered with no owner key.

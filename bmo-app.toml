@@ -87,6 +87,11 @@ file = "env/web-console.env"
 key = "DRIVE_TOKEN"
 value = "{{token.drive.console}}"
 
+[[line]]
+file = "env/artifact.toml"
+key = "hosts.drive"
+value = '"http://127.0.0.1:{{port.drive.server}}"'
+
 # The service's standing line in every agent's brain, held by its holder: when to reach for it.
 [[memory]]
 key = "drive.when"
