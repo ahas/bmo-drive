@@ -8,8 +8,8 @@ type Wire = components["schemas"];
 // reach this machine's node, with the drive, its one folder `docs` and the file `readme.txt` in it, and what is uploaded
 // kept, so a listing read again holds it. It answers only the routes the screen reads on opening a folder and on
 // choosing a file, the upload's content route, and the copy and office session routes, which it records and answers
-// as done; any other
-// is answered 404 and counted, so a test sees a route the screen began asking that the stand-in does not hold. The
+// as done; any other is answered 404 and counted, so a test sees a route the screen began asking that the stand-in
+// does not hold. The artifact service's office formats are answered as no engine standing. The
 // length a request goes with is the browser's network's own, set below where a test's interception reads it, so
 // what the stand-in keeps of an upload is the bytes that came. Where it is asked for nodes, the owner also reaches
 // two: `alpha`, one drive of two volumes, and `beta`, one of one, each volume holding the folders
@@ -202,5 +202,11 @@ export async function standBehind(context: BrowserContext, state: StandIn): Prom
 
       return route.fulfill({ status: given.status, contentType: "application/json", body: JSON.stringify(given.body ?? null) });
     }
+  );
+  // The screen asks the artifact service which extensions its office engine reads; behind the stand-in no engine
+  // stands, and a test that stands one routes it after this.
+  await context.route(
+    (url) => url.pathname === "/artifact/office/formats",
+    (route: Route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ edit: [], view: [] }) })
   );
 }
