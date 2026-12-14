@@ -1,6 +1,7 @@
 // The Files screen's own view of what the service answers (docs/api.md): the signed-in owner's drive, the
-// machines with their drives and places, a folder's entries and the share links, as the screen draws them. The service's own shapes
-// are the generated `openapi.ts`; the screen's calls turn each answer into these (app/domain/drive.ts).
+// machines with their drives and places, a folder's entries, the bookmarks and the share links, as the screen
+// draws them. The service's own shapes are the generated `openapi.ts`; the screen's calls turn each answer into
+// these (app/domain/drive.ts).
 export type FileDriveKind = "nvme" | "ssd" | "hdd" | "usb" | "network" | "virtual";
 
 export interface FileVolume {
@@ -99,6 +100,16 @@ export interface FileListing {
 }
 
 export type FileSortKey = "name" | "size" | "modified";
+
+// One entry the owner bookmarked (docs/files.md, "Bookmarks"): the number its removal names, the place and
+// path it stands at, and the entry's name and kind.
+export interface FileBookmark {
+  id: number;
+  place: string;
+  path: string;
+  name: string;
+  kind: FileShareKind;
+}
 
 // What a share link hands out: one file, or one folder as its zip (docs/files.md, "Share links").
 export type FileShareKind = "file" | "folder";

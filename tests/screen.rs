@@ -2,7 +2,7 @@
 //! names, an address naming none opens at the folder the viewer last opened, each viewer's own, a remembered
 //! place the viewer no longer reaches, a share ended among them, gives way to the first place, and storage the
 //! browser refuses remembers nothing without failing. What is shared with the owner: one branch after the
-//! drive and before the machines, each share a read-only place named by its sharer, read through the member's
+//! drive and the bookmarks and before the machines, each share a read-only place named by its sharer, read through the member's
 //! own roads. The screen's own modules run with Bun in the bundle's project.
 
 use std::path::Path;
@@ -120,8 +120,8 @@ const file = drive.roadOf(places, "shared:2");
 
 const out = {
   tree: files.filesTree(t, places, known, new Map([["3", "Kim"]])).map((item) => item.value),
-  branch: row(files.filesTree(t, places, known, new Map([["3", "Kim"]]))[1]),
-  empty: row(files.filesTree(t, { ...places, shared: [] }, known)[1]),
+  branch: row(files.filesTree(t, places, known, new Map([["3", "Kim"]]))[2]),
+  empty: row(files.filesTree(t, { ...places, shared: [] }, known)[2]),
   writable: { own: drive.roadOf(places, "drive").writable, folder: folder.writable, file: file.writable },
   folderContent: drive.contentUrl(folder, { place: "shared:4", path: "2025", name: "a b.txt" }, { download: true }),
   fileContent: drive.contentUrl(file, { place: "shared:2", path: "", name: "report.pdf" }, { head: 16 }),
@@ -163,8 +163,8 @@ fn the_screen_opens_where_the_address_or_the_viewer_left_it() {
 fn what_is_shared_with_the_owner_stands_as_a_read_only_branch() {
   let out = run_checks(SHARED_CHECKS);
 
-  // The branch stands after the owner's drive and before the machines.
-  assert_eq!(out["tree"], json!(["drive\n", "shared", "machine:local"]));
+  // The branch stands after the owner's drive and the bookmarks and before the machines.
+  assert_eq!(out["tree"], json!(["drive\n", "bookmarks", "shared", "machine:local"]));
 
   // Each share is a read-only place named by its sharer once the name is known, and by nothing before. A
   // shared folder opens onto its own folders, read-only all the way down; a shared file stands alone.

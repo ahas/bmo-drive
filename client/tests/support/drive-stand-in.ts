@@ -7,10 +7,10 @@ type Wire = components["schemas"];
 // A stand-in for the drive service behind the screen's relay address (docs/api.md): an owner who does not
 // reach this machine's node, with the drive, its one folder `docs` and the file `readme.txt` in it, and what is uploaded
 // kept, so a listing read again holds it. It answers only the routes the screen reads on opening a folder and on
-// choosing a file, the upload's content route, and the copy and office session routes, which it records and answers
-// as done; any other is answered 404 and counted, so a test sees a route the screen began asking that the stand-in
-// does not hold. The artifact service's office formats are answered as no engine standing. The
-// length a request goes with is the browser's network's own, set below where a test's interception reads it, so
+// choosing a file, the upload's content route, the bookmark routes over what it keeps, and the copy and office
+// session routes, which it records and answers as done; any other is answered 404 and counted, so a test sees a
+// route the screen began asking that the stand-in does not hold. The artifact service's office formats are
+// answered as no engine standing. The length a request goes with is the browser's network's own, set below where a test's interception reads it, so
 // what the stand-in keeps of an upload is the bytes that came. Where it is asked for nodes, the owner also reaches
 // two: `alpha`, one drive of two volumes, and `beta`, one of one, each volume holding the folders
 // `projects/deep/end`.
@@ -47,6 +47,8 @@ export interface StandIn {
   offices: OfficeAsked[];
   // What is shared with the owner.
   shared: Wire["Shared"][];
+  // The owner's bookmarks, the newest first.
+  bookmarks: Wire["Bookmark"][];
   // The routes asked that the stand-in does not answer, as `METHOD path`.
   unanswered: string[];
   // Whether the owner reaches the two nodes.
@@ -56,7 +58,7 @@ export interface StandIn {
 }
 
 export function standIn(options: { nodes?: boolean } = {}): StandIn {
-  return { uploads: [], copies: [], offices: [], shared: [], unanswered: [], nodes: options.nodes ?? false, held: null };
+  return { uploads: [], copies: [], offices: [], shared: [], bookmarks: [], unanswered: [], nodes: options.nodes ?? false, held: null };
 }
 
 const NODE_MOUNTS: Record<string, string[]> = { alpha: ["/", "/data"], beta: ["/"] };
@@ -82,6 +84,29 @@ function listing(state: StandIn, folder: string): Wire["Entry"][] {
   const standing = folder === "" ? [entry("", "docs", "folder", null)] : folder === "docs" ? [entry("docs", "readme.txt", "file", 6)] : [];
 
   return [...standing, ...made];
+}
+
+// The bookmark of one entry, the standing one where it has one; an entry the drive's listing does not hold as a
+// file is taken for a folder, which is all a node holds.
+function bookmark(state: StandIn, asked: Wire["BookmarkRequest"]): Answer {
+  const standing = state.bookmarks.find((one) => one.placeName === asked.placeName && one.path === asked.path);
+
+  if (standing !== undefined) return { status: 200, body: standing };
+
+  const at = asked.path.lastIndexOf("/");
+  const held = asked.placeName === DRIVE ? listing(state, at === -1 ? "" : asked.path.slice(0, at)).find((one) => one.path === asked.path) : undefined;
+  const made: Wire["Bookmark"] = {
+    id: Math.max(0, ...state.bookmarks.map((one) => one.id)) + 1,
+    placeName: asked.placeName,
+    path: asked.path,
+    name: asked.path.slice(at + 1) || asked.placeName.slice(asked.placeName.lastIndexOf(":") + 1),
+    kind: held?.kind === "file" ? "file" : "folder",
+    createdAt: NOW
+  };
+
+  state.bookmarks.unshift(made);
+
+  return { status: 201, body: made };
 }
 
 const OWNER: Wire["Owner"] = { thisMachine: false, ownerKey: "owner-a", quotaBytes: 5 * 1024 ** 3, usedBytes: 0 };
@@ -115,6 +140,18 @@ function answer(state: StandIn, method: string, path: string, query: URLSearchPa
 
   if (state.nodes && method === "GET" && path === "/machine") return { status: 200, body: machine(query.get("nodeName") ?? "") };
   if (method === "GET" && path === "/shared") return { status: 200, body: { items: state.shared, more: false } };
+  if (method === "GET" && path === "/bookmarks") return { status: 200, body: { items: state.bookmarks, more: false } };
+  if (method === "POST" && path === "/bookmarks") return bookmark(state, JSON.parse(body?.toString() ?? "{}") as Wire["BookmarkRequest"]);
+
+  if (method === "DELETE" && parts[0] === "bookmarks" && parts.length === 2) {
+    const at = state.bookmarks.findIndex((one) => one.id === Number(parts[1]));
+
+    if (at === -1) return { status: 404, body: { code: "not-found", error: "no such bookmark" } };
+
+    state.bookmarks.splice(at, 1);
+
+    return { status: 204 };
+  }
 
   // A file shared with the owner is opened to be shown alone, the owner's own to be changed.
   if (method === "POST" && parts.at(-1) === "office") {
@@ -198,6 +235,7 @@ export async function standBehind(context: BrowserContext, state: StandIn): Prom
         return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ code: "not-found", error: "Not in the stand-in." }) });
       }
 
+      if (given.status === 204) return route.fulfill({ status: given.status });
       if (given.text !== undefined) return route.fulfill({ status: given.status, contentType: "text/plain", body: given.text });
 
       return route.fulfill({ status: given.status, contentType: "application/json", body: JSON.stringify(given.body ?? null) });

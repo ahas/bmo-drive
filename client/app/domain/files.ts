@@ -4,14 +4,14 @@ import { formatStamp } from "bmo-ui/app/domain/time";
 import { faultText } from "./refusals";
 import { fileSizeText } from "./sizes";
 
-import type { FileDrive, FileDriveKind, FileEntry, FileGarage, FileMachine, FilePlaces, FileSharedItem, FileSortKey, FileSpace, FileVolume } from "../../shared/types";
+import type { FileBookmark, FileDrive, FileDriveKind, FileEntry, FileGarage, FileMachine, FilePlaces, FileSharedItem, FileSortKey, FileSpace, FileVolume } from "../../shared/types";
 import type { BarProperty } from "bmo-ui/app/domain/tabs";
 import type { Translate } from "bmo-ui/shared/wording";
 
 // The Files screen's own reckoning: where a folder stands, how its list is ordered, paged and laid
 // out, what a file can be previewed as, what the clipboard holds, and the tree's roots — the owner's
-// drive, what is shared with the owner, then the machines, each with its drives — out of the places the
-// service reads (docs/files.md).
+// drive, the bookmarks, what is shared with the owner, then the machines, each with its drives — out of the
+// places and bookmarks the service reads (docs/files.md).
 
 /** How many entries a page of the list carries; the tree asks for its folders a larger page at once. */
 export const PAGE = 200;
@@ -267,6 +267,9 @@ export const SPACE_ICON = "i-material-symbols-folder-special-outline";
 
 export const SHARED_ICON = "i-material-symbols-folder-shared-outline";
 
+/** The icon of the bookmarks' branch. */
+export const BOOKMARKS_ICON = "i-material-symbols-bookmarks-outline";
+
 // How the service names the place a share is walked as: a prefix, then the share's number.
 const SHARED_PREFIX = "shared:";
 
@@ -402,7 +405,8 @@ export function withMachine(places: FilePlaces, read: FileMachine): FilePlaces {
 /** One row of the folder tree, as Nuxt UI's tree takes it. */
 export interface FilesTreeItem {
   // `machine:<key>` for a machine, `drive:<machine>\t<drive>` for a drive with several volumes,
-  // `shared` for the branch of what is shared with the owner, `<place>\n<path>` for a folder of a place.
+  // `bookmarks` for the branch of the bookmarks and `bookmark:<id>` for one of them, `shared` for the branch
+  // of what is shared with the owner, `<place>\n<path>` for a folder of a place.
   value: string;
   label: string;
   // What stands after the name: a mount point, where Garage stands, who shared it, why it cannot be opened.
@@ -417,6 +421,8 @@ export interface FilesTreeItem {
   folder?: FolderAt;
   // The machine the row is, where it is one.
   machine?: string;
+  // The bookmark the row is, where it is one.
+  bookmark?: FileBookmark;
   disabled?: boolean;
   // A row standing in for what is still being read.
   loading?: boolean;
@@ -430,6 +436,9 @@ export function folderKey(at: FolderAt): string {
 export function machineRowKey(key: string): string {
   return `machine:${key}`;
 }
+
+/** The key of the branch of the bookmarks. */
+export const BOOKMARKS_ROW = "bookmarks";
 
 /** The key of the branch of what is shared with the owner. */
 export const SHARED_ROW = "shared";
@@ -528,6 +537,30 @@ function spaceItem(t: Translate, space: FileSpace, context: TreeContext): FilesT
 }
 
 /**
+ * The bookmarks as one branch, each a row that unfolds to nothing and takes no drop, named by its entry with
+ * the folder it stands in beside it. It waits while the bookmarks are unread, says why where they could not be
+ * read, and says there is none where there is none.
+ */
+function bookmarksBranch(t: Translate, places: FilePlaces, bookmarks: readonly FileBookmark[] | null, failure: string | null): FilesTreeItem {
+  const branch: FilesTreeItem = { value: BOOKMARKS_ROW, label: t("drive.label.bookmarks"), icon: BOOKMARKS_ICON };
+
+  if (failure !== null) return { ...branch, children: [failedRow(BOOKMARKS_ROW, failure)] };
+  if (bookmarks === null) return { ...branch, children: [loadingRow(BOOKMARKS_ROW)] };
+
+  const children = bookmarks.map((bookmark): FilesTreeItem => ({
+    // Not the folder's own key: the folder stands in the tree too, and each row's key is its alone.
+    value: `bookmark:${bookmark.id}`,
+    label: bookmark.name,
+    note: shownPath(places, bookmark.place, parentPath(bookmark.path) ?? ""),
+    icon: bookmark.kind === "folder" ? folderIcon(bookmark.name, false) : fileIcon(bookmark.name),
+    bookmark
+  }));
+  const none: FilesTreeItem = { value: `${BOOKMARKS_ROW}\n-`, label: t("drive.label.no_bookmarks"), icon: "i-material-symbols-info-outline", muted: true, disabled: true };
+
+  return { ...branch, children: children.length === 0 ? [none] : children };
+}
+
+/**
  * What is shared with the owner, as one branch: each share a read-only place named by its sharer, a folder
  * opening onto its own folders and a file standing alone; a row saying none is shared where none is.
  */
@@ -546,15 +579,23 @@ function sharedBranch(t: Translate, shared: readonly FileSharedItem[], context: 
 }
 
 /**
- * The tree: the owner's drive, then what is shared with the owner, then each machine — this one first —
- * opening onto its drives and their volumes, and Garage. `sharers` holds the name each sharer's owner key is
- * shown by; a sharer not named yet stands with no name rather than a key the name then replaces.
+ * The tree: the owner's drive, then the bookmarks, then what is shared with the owner, then each machine —
+ * this one first — opening onto its drives and their volumes, and Garage. `sharers` holds the name each
+ * sharer's owner key is shown by; a sharer not named yet stands with no name rather than a key the name then
+ * replaces. `bookmarks` is null until they are read, and `bookmarksFailure` says why they could not be.
  */
-export function filesTree(t: Translate, places: FilePlaces, known: ReadonlyMap<string, FolderChildren>, sharers: ReadonlyMap<string, string> = new Map()): FilesTreeItem[] {
+export function filesTree(
+  t: Translate,
+  places: FilePlaces,
+  known: ReadonlyMap<string, FolderChildren>,
+  sharers: ReadonlyMap<string, string> = new Map(),
+  bookmarks: readonly FileBookmark[] | null = null,
+  bookmarksFailure: string | null = null
+): FilesTreeItem[] {
   const context: TreeContext = { known, more: (count) => t("drive.label.more_folders", { n: countText(count) }), sharer: (owner) => sharers.get(owner) };
   const space = places.space === null ? [] : [spaceItem(t, places.space, context)];
 
-  return [...space, sharedBranch(t, places.shared, context), ...machineItems(t, places, context)];
+  return [...space, bookmarksBranch(t, places, bookmarks, bookmarksFailure), sharedBranch(t, places.shared, context), ...machineItems(t, places, context)];
 }
 
 function machineItems(t: Translate, places: FilePlaces, context: TreeContext): FilesTreeItem[] {

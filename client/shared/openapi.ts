@@ -4,6 +4,41 @@
  */
 
 export interface paths {
+    "/bookmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The bookmarks, the newest first. */
+        get: operations["listBookmarks"];
+        put?: never;
+        /** Bookmark a file or a folder. */
+        post: operations["createBookmark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bookmarks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take a bookmark away. */
+        delete: operations["deleteBookmark"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -463,6 +498,34 @@ export interface components {
         ArchiveRequest: {
             paths: string[];
         };
+        /** @description One entry its owner bookmarked. */
+        Bookmark: {
+            /**
+             * Format: int64
+             * @description When it was made, in epoch milliseconds.
+             */
+            createdAt: number;
+            /**
+             * Format: int64
+             * @description Its number.
+             */
+            id: number;
+            kind: components["schemas"]["ShareKind"];
+            /** @description Its entry's name, at a place's top the place's last name. */
+            name: string;
+            path: string;
+            placeName: string;
+        };
+        /** @description A page of bookmarks. */
+        BookmarkPage: {
+            items: components["schemas"]["Bookmark"][];
+            more: boolean;
+        };
+        /** @description A bookmark asked for. */
+        BookmarkRequest: {
+            path: string;
+            placeName: string;
+        };
         /** @description How a name already taken where an entry lands is settled. */
         Conflict: "refuse" | "replace" | "rename" | "skip";
         /** @description Entries to be copied into a folder of this place or another. */
@@ -903,6 +966,96 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listBookmarks: {
+        parameters: {
+            query?: {
+                /** @description An `id`: the bookmarks made before it. */
+                after?: number | null;
+                limit?: number | null;
+            };
+            header: {
+                /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
+                "Owner-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bookmarks, the newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookmarkPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBookmark: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
+                "Owner-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookmarkRequest"];
+            };
+        };
+        responses: {
+            /** @description Bookmark a file or a folder. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bookmark"];
+                };
+            };
+            /** @description Bookmark a file or a folder. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bookmark"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBookmark: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
+                "Owner-Key": string;
+            };
+            path: {
+                /** @description The bookmark's number. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Take a bookmark away. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listEvents: {
         parameters: {
             query?: {

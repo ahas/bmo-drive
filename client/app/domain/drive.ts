@@ -3,6 +3,7 @@ import { isSharedPlace, joinPath, lastName, parentPath, sharedItemOf, sharedPlac
 
 import type { components } from "../../shared/openapi";
 import type {
+  FileBookmark,
   FileConflict,
   FileDrive,
   FileDriveKind,
@@ -22,8 +23,8 @@ import type { FolderAt } from "./files";
 
 // The Files screen's calls to the drive service, each through the console's relay at the path the
 // service's own API writes it (docs/api.md), and what each answer becomes in the screen's own view of the
-// owner's drive, machines, folders, links and what is shared with the owner. The node list is read from the
-// drive service too, and only where it answers that the machines are the signed-in owner's.
+// owner's drive, machines, folders, bookmarks, links and what is shared with the owner. The node list is read
+// from the drive service too, and only where it answers that the machines are the signed-in owner's.
 
 type Wire = components["schemas"];
 
@@ -377,6 +378,29 @@ export function sendFile(into: FolderAt, path: string, file: File, conflict: Fil
     request.onerror = () => failed(new Error(failure));
     request.send(file);
   });
+}
+
+// ---- Bookmarks ----------------------------------------------------------------------------------
+
+function bookmarkOf(bookmark: Wire["Bookmark"]): FileBookmark {
+  return { id: bookmark.id, place: bookmark.placeName, path: bookmark.path, name: bookmark.name, kind: bookmark.kind };
+}
+
+/** The owner's bookmarks, the newest first. */
+export async function readBookmarks(): Promise<FileBookmark[]> {
+  return (await $fetch<Wire["BookmarkPage"]>(drivePath("/bookmarks"), { query: { limit: "1000" } })).items.map(bookmarkOf);
+}
+
+/** The bookmark of one entry: made now, or the one already standing. */
+export async function makeBookmark(place: string, path: string): Promise<FileBookmark> {
+  const body: Wire["BookmarkRequest"] = { placeName: place, path };
+
+  return bookmarkOf(await $fetch<Wire["Bookmark"]>(drivePath("/bookmarks"), { method: "POST", body }));
+}
+
+/** One bookmark taken away. */
+export async function endBookmark(id: number): Promise<void> {
+  await $fetch(drivePath(`/bookmarks/${id}`), { method: "DELETE" });
 }
 
 // ---- Share links --------------------------------------------------------------------------------
