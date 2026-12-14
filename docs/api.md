@@ -12,9 +12,10 @@ in the same commit and follows the version rule (「Versions」).
 - **Every route needs `Authorization: Bearer <…>`,** the service's token or the console's, both of the
   settings (「Settings」), or a unit's own key (「Who calls」); a missing bearer is answered 401 `unauthorized`,
   and so is a wrong one where no account service is named. The console face's routes take the console's token
-  or the console's key, and answer every other bearer 403 `forbidden` (「The console face」).
-- **Every route but `GET /health`, the console face's (「The console face」), `GET /shares/{token}` and
-  `GET /shares/{token}/content` needs `Owner-Key: <key>`:** the opaque key of the owner the caller acts for
+  or the console's key, and answer every other bearer 403 `forbidden` (「The console face」). The office engine's
+  `/wopi/…` routes alone take no bearer: each reads a token of its own (「Office files」).
+- **Every route but `GET /health`, the console face's (「The console face」), `GET /shares/{token}`,
+  `GET /shares/{token}/content` and the `/wopi/…` routes (「Office files」) needs `Owner-Key: <key>`:** the opaque key of the owner the caller acts for
   (「Owners」). One asked without the key or with an empty one is refused 403 `forbidden`; one asked with a key
   longer than 200 characters is refused 400 `bad-request`. An `Owner-Role` a caller sends is passed over.
 - **Bodies are JSON both ways, keys in camelCase,** but for a file's bytes written or read and a zip's
@@ -344,6 +345,37 @@ starts; an entry that fails once the zip has started ends the answer as broken.
   - `content` reads a shared file at the empty path, or a file under a shared folder; a folder asked to be
     read as a file is refused 422 `is-folder`, and a path under a shared file 404 `not-found`.
 
+## Office files
+
+| Method and path | Sends | Answers |
+|---|---|---|
+| `POST /places/{placeName}/entries/{entryPath}/office` | `name?` | 200, a session |
+| `POST /shared/{id}/office` | `path`, `name?` | 200, a session |
+| `GET /wopi/files/{fileId}` | query `access_token` | 200, the file's facts (WOPI CheckFileInfo) |
+| `GET /wopi/files/{fileId}/contents` | query `access_token` | 200, the file's bytes (WOPI GetFile) |
+| `POST /wopi/files/{fileId}/contents` | query `access_token`; the header `X-COOL-WOPI-Timestamp`; the file's bytes as the body, with `Content-Length` | 200, `LastModifiedTime` (WOPI PutFile) |
+
+- **A session** is `source` (the file's WOPI address: the settings' `office.callback`, else `server.listen`, then
+  `/wopi/files/` and the file's id), `accessToken`, `accessTokenTtl` (when the token ends, in epoch
+  milliseconds, ten hours on) and `editable`. `name` is what the engine shows beside the reader's changes.
+- **`POST /places/…/office`** opens a file of the asking owner's places; it is `editable` where the file has a
+  `changedAt`. **`POST /shared/{id}/office`** opens a file of a member share, `path` read as
+  `GET /shared/{id}/content` reads it, and is never `editable`. A folder is refused 422 `is-folder`.
+- **A file's id** names the file, not the session: every session on one file, the owner's and a member's alike,
+  carries the same `source`.
+- **The `/wopi/…` routes are the office engine's,** called with no bearer and no `Owner-Key`. A token missing,
+  wrong, ended or opening another file is answered 401 `unauthorized`. Each call walks the reader's way to the
+  file again, so a reach taken away is answered as the session's route would answer it, and a share taken back or
+  a file no longer at its path 404 `not-found`.
+- **The facts** are `BaseFileName`, `Size`, `OwnerId`, `UserId`, `UserFriendlyName` (where the session was given a
+  name), `UserCanWrite`, `UserCanNotWriteRelative` (true), `LastModifiedTime` (drawn from the file's `changedAt`
+  and size) and `PostMessageOrigin` (the origin of `share.address`, the console's pages, to which the engine
+  sends its messages).
+- **A save** under a token that does not change the file is refused 403 `forbidden`. One whose
+  `X-COOL-WOPI-Timestamp` is missing or is not the file's `LastModifiedTime` now is answered 409
+  `{"COOLStatusCode": 1010}`. A file no longer at its path is not made again. A kept save writes the file as
+  `PUT …/content` writes one over: the quota, the protected locations and the event `entry.changed` are the same.
+
 ## As a project's source
 
 The drive answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
@@ -666,7 +698,8 @@ one changes its own file, its manifest block and its schemas alone.
 
 ## The client
 
-`bmo_drive::client` is the service's own Rust client: one method for each route, sending and reading the
+`bmo_drive::client` is the service's own Rust client: one method for each route but the office engine's
+`/wopi/…` ones, sending and reading the
 types of `bmo_drive::wire`, which the routes answer with and the OpenAPI document is generated from. It
 acts for the owner key it is given and sends it on every route that takes one; the client of the settings acts
 for the key `owners.command` names, and so does the MCP server unless `--owner` names another key. The hosted tool
@@ -762,6 +795,7 @@ token lets no caller in with it.
 | `storage` | `node` | the node of the node list a `node` location stands on |
 | `storage` | `bucket`, `profile` | the bucket of an `s3` location and the AWS profile it is reached through |
 | `storage` | `backup` | how the storage is backed up, as the owner decided it: a sentence `GET /storage` answers; none where empty |
+| `office` | `callback` | the address the office engine reaches the `/wopi/…` routes at (「Office files」); the server's own where empty |
 | `quota` | `default_bytes` | the quota of a space no quota was set for, 5 GiB where none is set |
 | `node` | `address`, `token` | the node service's base address and its token |
 | `receiver` | `address`, `token` | the receiver's base address and its token, which the hosted tool asks for the account a supervisor acts as (「The hosted tool」); where either stands empty no call of the hosted tool reaches a person, and nothing else this service does reads them |

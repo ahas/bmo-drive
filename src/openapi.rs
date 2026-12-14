@@ -8,12 +8,14 @@ use schemars::generate::{SchemaGenerator, SchemaSettings};
 use serde_json::{Map, Value, json};
 
 use crate::events::KINDS;
+use crate::http::{Admission, routes};
 use crate::mcp::tools;
 use crate::wire::{
   ArchiveRequest, ContentQuery, CopyRequest, EntriesQuery, Entry, EntryMove, EntryPage, EventPage,
   EventsQuery, FolderRequest, Health, Machine, MachineQuery, MemberShare, MemberShareChange,
-  MemberSharePage, MemberShareRequest, MemberSharesQuery, NodePage, NodesQuery, Owner, PlacePage,
-  PlacesQuery, Quota, QuotaRequest, Share, SharePage, ShareRequest, SharedContentQuery, SharedPage,
+  MemberSharePage, MemberShareRequest, MemberSharesQuery, NodePage, NodesQuery, OfficeAccessQuery,
+  OfficeFileInfo, OfficeOpening, OfficeSaved, OfficeSession, Owner, PlacePage, PlacesQuery, Quota,
+  QuotaRequest, Share, SharePage, ShareRequest, SharedContentQuery, SharedOfficeOpening, SharedPage,
   SharedQuery, SharesQuery, Storage, WireError, WriteQuery,
 };
 
@@ -147,6 +149,10 @@ fn member_share_id() -> Value {
   segment("id", "The member share's number.")
 }
 
+fn file_id() -> Value {
+  segment("fileId", "The id the office engine knows the file by, as a session's source ends.")
+}
+
 /// The owner a route acts for (`docs/api.md`, 「Owners」).
 fn owner_key() -> Value {
   json!({
@@ -189,6 +195,22 @@ fn query<Query: JsonSchema>(generator: &mut SchemaGenerator) -> Vec<Value> {
     })
     .collect()
 }
+
+/// What a session's opening can refuse with.
+const OFFICE_OPENING: &[&str] = &[
+  "unauthorized",
+  "bad-request",
+  "not-found",
+  "outside-place",
+  "link-loop",
+  "is-folder",
+  "no-permission",
+  "garage-closed",
+  "storage-unready",
+  "upstream-failed",
+  "access-unchecked",
+  "failed",
+];
 
 /// Every route the service answers, in the order `docs/api.md` lists them.
 fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
@@ -759,6 +781,111 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
         "failed",
       ],
     },
+    Operation {
+      method: "post",
+      path: "/places/{placeName}/entries/{entryPath}/office",
+      id: "openOffice",
+      owned: true,
+      tag: "office",
+      summary: "Open a file to the office engine, changed in place where its place keeps when it changed.",
+      parameters: vec![place_name(), entry_path()],
+      body: json_body::<OfficeOpening>(generator),
+      answers: vec![(200, json_answer::<OfficeSession>(generator))],
+      codes: OFFICE_OPENING,
+    },
+    Operation {
+      method: "post",
+      path: "/shared/{id}/office",
+      id: "openSharedOffice",
+      owned: true,
+      tag: "office",
+      summary: "Open a file shared with the asking owner to the office engine, to be shown alone.",
+      parameters: vec![member_share_id()],
+      body: json_body::<SharedOfficeOpening>(generator),
+      answers: vec![(200, json_answer::<OfficeSession>(generator))],
+      codes: OFFICE_OPENING,
+    },
+    Operation {
+      method: "get",
+      path: "/wopi/files/{fileId}",
+      id: "readWopiFile",
+      owned: false,
+      tag: "office",
+      summary: "The office engine's WOPI CheckFileInfo: a file's facts, under the token it was opened with.",
+      parameters: [vec![file_id()], query::<OfficeAccessQuery>(generator)].concat(),
+      body: None,
+      answers: vec![(200, json_answer::<OfficeFileInfo>(generator))],
+      codes: &[
+        "unauthorized",
+        "forbidden",
+        "bad-request",
+        "not-found",
+        "no-permission",
+        "storage-unready",
+        "garage-closed",
+        "upstream-failed",
+        "access-unchecked",
+        "failed",
+      ],
+    },
+    Operation {
+      method: "get",
+      path: "/wopi/files/{fileId}/contents",
+      id: "readWopiContents",
+      owned: false,
+      tag: "office",
+      summary: "The office engine's WOPI GetFile: a file's bytes, under the token it was opened with.",
+      parameters: [vec![file_id()], query::<OfficeAccessQuery>(generator)].concat(),
+      body: None,
+      answers: vec![(200, bytes_answer("application/octet-stream"))],
+      codes: &[
+        "unauthorized",
+        "forbidden",
+        "bad-request",
+        "not-found",
+        "no-permission",
+        "storage-unready",
+        "garage-closed",
+        "upstream-failed",
+        "access-unchecked",
+        "failed",
+      ],
+    },
+    Operation {
+      method: "post",
+      path: "/wopi/files/{fileId}/contents",
+      id: "saveWopiContents",
+      owned: false,
+      tag: "office",
+      summary: "The office engine's WOPI PutFile: the file written over, under a token that changes it, where it \
+        still stands as the engine read it.",
+      parameters: [
+        vec![file_id()],
+        query::<OfficeAccessQuery>(generator),
+        vec![header(
+          "X-COOL-WOPI-Timestamp",
+          "The moment the file was last written as the engine was told it; a save without it or with another is \
+           answered 409 with COOLStatusCode 1010.",
+        )],
+      ]
+      .concat(),
+      body: Some(Body::Bytes),
+      answers: vec![(200, json_answer::<OfficeSaved>(generator)), (409, None)],
+      codes: &[
+        "unauthorized",
+        "forbidden",
+        "bad-request",
+        "not-found",
+        "protected",
+        "no-permission",
+        "quota-exceeded",
+        "storage-unready",
+        "garage-closed",
+        "upstream-failed",
+        "access-unchecked",
+        "failed",
+      ],
+    },
   ]
 }
 
@@ -781,8 +908,19 @@ pub fn openapi() -> Value {
     }
 
     let (path, method) = (operation.path, operation.method);
+    let own = routes().any(|route| {
+      route.admission() == Admission::Own
+        && route.path() == path
+        && route.method().as_str().eq_ignore_ascii_case(method)
+    });
+    let mut value = operation.value();
 
-    paths.entry(path).or_insert_with(|| json!({}))[method] = operation.value();
+    // A route reading a token of its own asks no bearer.
+    if own {
+      value["security"] = json!([]);
+    }
+
+    paths.entry(path).or_insert_with(|| json!({}))[method] = value;
   }
 
   let x_tools: Vec<Value> = tools()

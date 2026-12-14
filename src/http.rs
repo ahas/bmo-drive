@@ -38,8 +38,20 @@ pub trait Route: Send + Sync + 'static {
   const PATH: &'static str;
   /// What a unit's key must hold to reach the route.
   const CLASS: Class = Class::Screens;
+  /// What lets a call reach it: the bearer, unless the route reads a token of its own.
+  const ADMISSION: Admission = Admission::Bearer;
 
   fn answer(&self, call: Call) -> impl Future<Output = Result<Response, Refused>> + Send;
+}
+
+/// What lets a call reach a route.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Admission {
+  /// One of the settings' tokens, or a unit's key, as the bearer.
+  Bearer,
+  /// A token of the route's own, which the route reads itself: the office engine's calls for a file
+  /// (`docs/api.md`, 「Office files」). The bearer stands aside.
+  Own,
 }
 
 /// What a unit's key is judged on at a route (`docs/api.md`, 「Who calls」).
@@ -62,6 +74,7 @@ pub trait Answers: Send + Sync {
   fn method(&self) -> Method;
   fn path(&self) -> &'static str;
   fn class(&self) -> Class;
+  fn admission(&self) -> Admission;
   fn answer(&self, call: Call) -> Answering<'_>;
 }
 
@@ -76,6 +89,10 @@ impl<R: Route> Answers for R {
 
   fn class(&self) -> Class {
     R::CLASS
+  }
+
+  fn admission(&self) -> Admission {
+    R::ADMISSION
   }
 
   fn answer(&self, call: Call) -> Answering<'_> {
@@ -396,8 +413,8 @@ fn unauthorized(error: &str) -> Refused {
 #[derive(Clone)]
 struct Keyed(Arc<str>);
 
-/// Every registered route is let in with one of the settings' tokens as its bearer, or with another bearer to be
-/// judged as a unit's key, which takes an account service to answer for it.
+/// A route the bearer lets in is reached with one of the settings' tokens as its bearer, or with another bearer
+/// to be judged as a unit's key, which takes an account service to answer for it.
 async fn require_token(
   State(standing): State<Arc<Standing>>,
   mut request: Request,
@@ -435,8 +452,9 @@ async fn no_route(request: Request) -> Response {
   .into_response()
 }
 
-/// The router answering every registered route behind the token, and the console face's routes behind the face's
-/// own guard where a face stands; or what is wrong with the routes linked in.
+/// The router answering every registered route behind the token, but those reading a token of their own, and the
+/// console face's routes behind the face's own guard where a face stands; or what is wrong with the routes linked
+/// in.
 pub fn router(standing: Standing) -> Result<Router, Vec<String>> {
   let faults = route_faults();
 
@@ -445,6 +463,7 @@ pub fn router(standing: Standing) -> Result<Router, Vec<String>> {
   }
 
   let mut by_path: BTreeMap<&'static str, MethodRouter<Arc<Standing>>> = BTreeMap::new();
+  let mut own: BTreeMap<&'static str, MethodRouter<Arc<Standing>>> = BTreeMap::new();
   let mut faults = Vec::new();
 
   for route in routes() {
@@ -473,9 +492,13 @@ pub fn router(standing: Standing) -> Result<Router, Vec<String>> {
         .await
         .unwrap_or_else(IntoResponse::into_response)
     };
-    let methods = by_path.remove(route.path()).unwrap_or_default();
+    let paths = match route.admission() {
+      Admission::Bearer => &mut by_path,
+      Admission::Own => &mut own,
+    };
+    let methods = paths.remove(route.path()).unwrap_or_default();
 
-    by_path.insert(route.path(), methods.on(filter, handler));
+    paths.insert(route.path(), methods.on(filter, handler));
   }
 
   if !faults.is_empty() {
@@ -490,7 +513,11 @@ pub fn router(standing: Standing) -> Result<Router, Vec<String>> {
     .fallback(no_route)
     .layer(middleware::from_fn_with_state(standing.clone(), require_token));
 
-  let router = router.with_state(standing);
+  // Added after the layer, so the bearer is never asked of them.
+  let router = own
+    .into_iter()
+    .fold(router, |router, (path, methods)| router.route(path, methods.fallback(no_route)))
+    .with_state(standing);
 
   Ok(match face {
     Some(face) => router.merge(face),

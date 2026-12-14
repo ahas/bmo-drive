@@ -535,6 +535,115 @@
         ],
         "type": "object"
       },
+      "OfficeFileInfo": {
+        "description": "What the office engine is told of a file it opens, in WOPI's CheckFileInfo shape.",
+        "properties": {
+          "BaseFileName": {
+            "type": "string"
+          },
+          "LastModifiedTime": {
+            "description": "When it was last written, an ISO 8601 moment the engine hands back with each save.",
+            "type": "string"
+          },
+          "OwnerId": {
+            "description": "The owner key of the places the file stands in.",
+            "type": "string"
+          },
+          "PostMessageOrigin": {
+            "description": "The origin of the page that frames the engine, which the engine sends its messages to.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "Size": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "UserCanNotWriteRelative": {
+            "description": "A file is never saved under a new name beside it.",
+            "type": "boolean"
+          },
+          "UserCanWrite": {
+            "type": "boolean"
+          },
+          "UserFriendlyName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "UserId": {
+            "description": "The owner key of the reader.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "BaseFileName",
+          "Size",
+          "OwnerId",
+          "UserId",
+          "UserCanWrite",
+          "UserCanNotWriteRelative",
+          "LastModifiedTime"
+        ],
+        "type": "object"
+      },
+      "OfficeOpening": {
+        "description": "How a file of a place is opened in the office engine.",
+        "properties": {
+          "name": {
+            "description": "The name the engine shows beside the reader's changes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "OfficeSaved": {
+        "description": "What the office engine is told of a save that was kept.",
+        "properties": {
+          "LastModifiedTime": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "LastModifiedTime"
+        ],
+        "type": "object"
+      },
+      "OfficeSession": {
+        "description": "A file opened to the office engine.",
+        "properties": {
+          "accessToken": {
+            "description": "The token the engine presents there.",
+            "type": "string"
+          },
+          "accessTokenTtl": {
+            "description": "When the token ends, in epoch milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "editable": {
+            "description": "Whether the engine may change the file.",
+            "type": "boolean"
+          },
+          "source": {
+            "description": "The WOPI address the engine reads the file at.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "accessToken",
+          "accessTokenTtl",
+          "editable"
+        ],
+        "type": "object"
+      },
       "Owner": {
         "description": "What the asking owner may reach (`docs/api.md`, 「Owners」).",
         "properties": {
@@ -934,6 +1043,27 @@
           "kind",
           "permission",
           "sharedAt"
+        ],
+        "type": "object"
+      },
+      "SharedOfficeOpening": {
+        "description": "How a file shared with a member is opened in the office engine.",
+        "properties": {
+          "name": {
+            "description": "The name the engine shows for the member.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "default": "",
+            "description": "The file's path from the shared entry, empty for a shared file.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
         ],
         "type": "object"
       },
@@ -2477,6 +2607,86 @@
         ]
       }
     },
+    "/places/{placeName}/entries/{entryPath}/office": {
+      "post": {
+        "operationId": "openOffice",
+        "parameters": [
+          {
+            "description": "The opaque key of the owner the caller acts for, 1 to 200 characters.",
+            "in": "header",
+            "name": "Owner-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The place's name, as GET /places answers it.",
+            "in": "path",
+            "name": "placeName",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The entry's path from the place's top, names joined by `/`.",
+            "in": "path",
+            "name": "entryPath",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfficeOpening"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeSession"
+                }
+              }
+            },
+            "description": "Open a file to the office engine, changed in place where its place keeps when it changed."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Open a file to the office engine, changed in place where its place keeps when it changed.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
+          "not-found",
+          "outside-place",
+          "link-loop",
+          "is-folder",
+          "no-permission",
+          "garage-closed",
+          "storage-unready",
+          "upstream-failed",
+          "access-unchecked",
+          "failed"
+        ]
+      }
+    },
     "/places/{placeName}/folders": {
       "post": {
         "operationId": "createFolder",
@@ -3030,6 +3240,77 @@
         ]
       }
     },
+    "/shared/{id}/office": {
+      "post": {
+        "operationId": "openSharedOffice",
+        "parameters": [
+          {
+            "description": "The opaque key of the owner the caller acts for, 1 to 200 characters.",
+            "in": "header",
+            "name": "Owner-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The member share's number.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedOfficeOpening"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeSession"
+                }
+              }
+            },
+            "description": "Open a file shared with the asking owner to the office engine, to be shown alone."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Open a file shared with the asking owner to the office engine, to be shown alone.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
+          "not-found",
+          "outside-place",
+          "link-loop",
+          "is-folder",
+          "no-permission",
+          "garage-closed",
+          "storage-unready",
+          "upstream-failed",
+          "access-unchecked",
+          "failed"
+        ]
+      }
+    },
     "/shares": {
       "get": {
         "operationId": "listShares",
@@ -3361,6 +3642,201 @@
           "access-unchecked"
         ]
       }
+    },
+    "/wopi/files/{fileId}": {
+      "get": {
+        "operationId": "readWopiFile",
+        "parameters": [
+          {
+            "description": "The id the office engine knows the file by, as a session's source ends.",
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "access_token",
+            "required": true,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeFileInfo"
+                }
+              }
+            },
+            "description": "The office engine's WOPI CheckFileInfo: a file's facts, under the token it was opened with."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "The office engine's WOPI CheckFileInfo: a file's facts, under the token it was opened with.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
+          "not-found",
+          "no-permission",
+          "storage-unready",
+          "garage-closed",
+          "upstream-failed",
+          "access-unchecked",
+          "failed"
+        ]
+      }
+    },
+    "/wopi/files/{fileId}/contents": {
+      "get": {
+        "operationId": "readWopiContents",
+        "parameters": [
+          {
+            "description": "The id the office engine knows the file by, as a session's source ends.",
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "access_token",
+            "required": true,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The office engine's WOPI GetFile: a file's bytes, under the token it was opened with."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "The office engine's WOPI GetFile: a file's bytes, under the token it was opened with.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
+          "not-found",
+          "no-permission",
+          "storage-unready",
+          "garage-closed",
+          "upstream-failed",
+          "access-unchecked",
+          "failed"
+        ]
+      },
+      "post": {
+        "operationId": "saveWopiContents",
+        "parameters": [
+          {
+            "description": "The id the office engine knows the file by, as a session's source ends.",
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "access_token",
+            "required": true,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The moment the file was last written as the engine was told it; a save without it or with another is answered 409 with COOLStatusCode 1010.",
+            "in": "header",
+            "name": "X-COOL-WOPI-Timestamp",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "contentEncoding": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeSaved"
+                }
+              }
+            },
+            "description": "The office engine's WOPI PutFile: the file written over, under a token that changes it, where it still stands as the engine read it."
+          },
+          "409": {
+            "description": "The office engine's WOPI PutFile: the file written over, under a token that changes it, where it still stands as the engine read it."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "The office engine's WOPI PutFile: the file written over, under a token that changes it, where it still stands as the engine read it.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
+          "not-found",
+          "protected",
+          "no-permission",
+          "quota-exceeded",
+          "storage-unready",
+          "garage-closed",
+          "upstream-failed",
+          "access-unchecked",
+          "failed"
+        ]
+      }
     }
   },
   "security": [
@@ -3398,6 +3874,9 @@
     },
     {
       "name": "member-shares"
+    },
+    {
+      "name": "office"
     }
   ],
   "x-calls": [

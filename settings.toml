@@ -45,6 +45,11 @@ address = "http://localhost:3000/files/share"
 # Who the file share command records as a link's maker; none where empty.
 actor = ""
 
+# The office engine's road to this service (docs/files.md, 「Office files」).
+[office]
+# The address the engine reaches the WOPI routes at; the server's own where empty.
+callback = ""
+
 # The owners requests act for (docs/api.md, 「Owners」).
 [owners]
 # The owner key the command, the harness plugin and the MCP server act for; none where empty. It reaches what the

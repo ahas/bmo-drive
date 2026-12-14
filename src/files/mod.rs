@@ -9,6 +9,7 @@ mod garage;
 mod guard;
 pub mod members;
 mod node;
+mod office;
 mod order;
 mod reach;
 pub mod shares;
@@ -43,6 +44,7 @@ use axum::response::Response;
 use futures_util::stream::BoxStream;
 use http_range_header::{EndPosition, StartPosition};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+use sha2::{Digest, Sha256};
 
 use crate::http::{Call, Refused, Route, Standing, answer};
 use crate::owner::Owner;
@@ -279,6 +281,11 @@ fn place_top() -> Refused {
 /// The name a file is written under beside its final one until all of it has arrived.
 fn scratch_name() -> String {
   format!(".bmo-upload-{:016x}", rand::random::<u64>())
+}
+
+/// The SHA-256 of a text in lowercase hex, as a token is known by where it is not kept itself.
+fn sha256_hex(text: &str) -> String {
+  Sha256::digest(text.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// What a refused reading or change of a file system says, by the kind of what went wrong.

@@ -39,6 +39,14 @@ pub struct Settings {
   pub storage: Storage,
   pub quota: Quota,
   pub protect: Protect,
+  pub office: Office,
+}
+
+/// The office engine's road to this service (`docs/files.md`, 「Office files」).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Office {
+  /// The address the engine reaches the WOPI routes at; an empty one is the server's own.
+  pub callback: String,
 }
 
 /// The HTTP server.

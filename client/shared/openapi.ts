@@ -230,6 +230,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/places/{placeName}/entries/{entryPath}/office": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a file to the office engine, changed in place where its place keeps when it changed. */
+        post: operations["openOffice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/places/{placeName}/folders": {
         parameters: {
             query?: never;
@@ -316,6 +333,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shared/{id}/office": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a file shared with the asking owner to the office engine, to be shown alone. */
+        post: operations["openSharedOffice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shares": {
         parameters: {
             query?: never;
@@ -380,6 +414,41 @@ export interface paths {
         get: operations["readStorage"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wopi/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The office engine's WOPI CheckFileInfo: a file's facts, under the token it was opened with. */
+        get: operations["readWopiFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wopi/files/{fileId}/contents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The office engine's WOPI GetFile: a file's bytes, under the token it was opened with. */
+        get: operations["readWopiContents"];
+        put?: never;
+        /** The office engine's WOPI PutFile: the file written over, under a token that changes it, where it still stands as the engine read it. */
+        post: operations["saveWopiContents"];
         delete?: never;
         options?: never;
         head?: never;
@@ -560,6 +629,47 @@ export interface components {
             items: components["schemas"]["ListedNode"][];
             more: boolean;
         };
+        /** @description What the office engine is told of a file it opens, in WOPI's CheckFileInfo shape. */
+        OfficeFileInfo: {
+            BaseFileName: string;
+            /** @description When it was last written, an ISO 8601 moment the engine hands back with each save. */
+            LastModifiedTime: string;
+            /** @description The owner key of the places the file stands in. */
+            OwnerId: string;
+            /** @description The origin of the page that frames the engine, which the engine sends its messages to. */
+            PostMessageOrigin?: string | null;
+            /** Format: uint64 */
+            Size: number;
+            /** @description A file is never saved under a new name beside it. */
+            UserCanNotWriteRelative: boolean;
+            UserCanWrite: boolean;
+            UserFriendlyName?: string | null;
+            /** @description The owner key of the reader. */
+            UserId: string;
+        };
+        /** @description How a file of a place is opened in the office engine. */
+        OfficeOpening: {
+            /** @description The name the engine shows beside the reader's changes. */
+            name?: string | null;
+        };
+        /** @description What the office engine is told of a save that was kept. */
+        OfficeSaved: {
+            LastModifiedTime: string;
+        };
+        /** @description A file opened to the office engine. */
+        OfficeSession: {
+            /** @description The token the engine presents there. */
+            accessToken: string;
+            /**
+             * Format: int64
+             * @description When the token ends, in epoch milliseconds.
+             */
+            accessTokenTtl: number;
+            /** @description Whether the engine may change the file. */
+            editable: boolean;
+            /** @description The WOPI address the engine reads the file at. */
+            source: string;
+        };
         /** @description What the asking owner may reach (`docs/api.md`, 「Owners」). */
         Owner: {
             /** @description The asking owner's key, as the request gave it. */
@@ -721,6 +831,16 @@ export interface components {
              * @description When it was shared, in epoch milliseconds.
              */
             sharedAt: number;
+        };
+        /** @description How a file shared with a member is opened in the office engine. */
+        SharedOfficeOpening: {
+            /** @description The name the engine shows for the member. */
+            name?: string | null;
+            /**
+             * @description The file's path from the shared entry, empty for a shared file.
+             * @default
+             */
+            path: string;
         };
         /** @description A page of what is shared with the asking owner. */
         SharedPage: {
@@ -1340,6 +1460,39 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    openOffice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
+                "Owner-Key": string;
+            };
+            path: {
+                /** @description The place's name, as GET /places answers it. */
+                placeName: string;
+                /** @description The entry's path from the place's top, names joined by `/`. */
+                entryPath: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficeOpening"];
+            };
+        };
+        responses: {
+            /** @description Open a file to the office engine, changed in place where its place keeps when it changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficeSession"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     createFolder: {
         parameters: {
             query?: never;
@@ -1550,6 +1703,37 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    openSharedOffice: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
+                "Owner-Key": string;
+            };
+            path: {
+                /** @description The member share's number. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedOfficeOpening"];
+            };
+        };
+        responses: {
+            /** @description Open a file shared with the asking owner to the office engine, to be shown alone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficeSession"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listShares: {
         parameters: {
             query?: {
@@ -1720,6 +1904,98 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Storage"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readWopiFile: {
+        parameters: {
+            query: {
+                access_token: string;
+            };
+            header?: never;
+            path: {
+                /** @description The id the office engine knows the file by, as a session's source ends. */
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The office engine's WOPI CheckFileInfo: a file's facts, under the token it was opened with. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficeFileInfo"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readWopiContents: {
+        parameters: {
+            query: {
+                access_token: string;
+            };
+            header?: never;
+            path: {
+                /** @description The id the office engine knows the file by, as a session's source ends. */
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The office engine's WOPI GetFile: a file's bytes, under the token it was opened with. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    saveWopiContents: {
+        parameters: {
+            query: {
+                access_token: string;
+            };
+            header?: {
+                /** @description The moment the file was last written as the engine was told it; a save without it or with another is answered 409 with COOLStatusCode 1010. */
+                "X-COOL-WOPI-Timestamp"?: string;
+            };
+            path: {
+                /** @description The id the office engine knows the file by, as a session's source ends. */
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The office engine's WOPI PutFile: the file written over, under a token that changes it, where it still stands as the engine read it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficeSaved"];
+                };
+            };
+            /** @description The office engine's WOPI PutFile: the file written over, under a token that changes it, where it still stands as the engine read it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

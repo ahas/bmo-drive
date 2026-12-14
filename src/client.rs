@@ -14,9 +14,10 @@ use crate::settings::Settings;
 use crate::wire::{
   ArchiveRequest, ContentQuery, CopyRequest, EntriesQuery, Entry, EntryMove, EntryPage, EventPage,
   EventsQuery, FolderRequest, Health, Machine, MachineQuery, MemberShare, MemberShareChange,
-  MemberSharePage, MemberShareRequest, MemberSharesQuery, NodePage, NodesQuery, Owner, PlacePage,
-  PlacesQuery, Quota, QuotaRequest, Share, SharePage, ShareRequest, SharedContentQuery, SharedPage,
-  SharedQuery, SharesQuery, Storage, WireError, WriteQuery,
+  MemberSharePage, MemberShareRequest, MemberSharesQuery, NodePage, NodesQuery, OfficeOpening,
+  OfficeSession, Owner, PlacePage, PlacesQuery, Quota, QuotaRequest, Share, SharePage, ShareRequest,
+  SharedContentQuery, SharedOfficeOpening, SharedPage, SharedQuery, SharesQuery, Storage, WireError,
+  WriteQuery,
 };
 
 // Everything but the unreserved characters is written percent-encoded in a path segment, a `/` and a `:`
@@ -423,6 +424,29 @@ impl DriveClient {
     let request = Self::with_query(self.request(Method::GET, &format!("/shared/{id}/content")), query);
 
     self.content_of(request, range).await
+  }
+
+  /// `POST /places/{placeName}/entries/{entryPath}/office`: the file opened to the office engine.
+  pub async fn open_office(
+    &self,
+    place_name: &str,
+    entry_path: &str,
+    opening: &OfficeOpening,
+  ) -> Result<OfficeSession, ClientFailure> {
+    let path = format!("{}/office", Self::entry_path(place_name, entry_path));
+
+    self.read(self.request(Method::POST, &path).json(opening)).await
+  }
+
+  /// `POST /shared/{id}/office`.
+  pub async fn open_shared_office(
+    &self,
+    id: i64,
+    opening: &SharedOfficeOpening,
+  ) -> Result<OfficeSession, ClientFailure> {
+    self
+      .read(self.request(Method::POST, &format!("/shared/{id}/office")).json(opening))
+      .await
   }
 
   async fn content_of(

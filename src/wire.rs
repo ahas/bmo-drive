@@ -628,3 +628,74 @@ pub struct EventsQuery {
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub limit: Option<u64>,
 }
+
+/// How a file of a place is opened in the office engine.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OfficeOpening {
+  /// The name the engine shows beside the reader's changes.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub name: Option<String>,
+}
+
+/// How a file shared with a member is opened in the office engine.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedOfficeOpening {
+  /// The file's path from the shared entry, empty for a shared file.
+  #[serde(default)]
+  pub path: String,
+  /// The name the engine shows for the member.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub name: Option<String>,
+}
+
+/// A file opened to the office engine.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OfficeSession {
+  /// The WOPI address the engine reads the file at.
+  pub source: String,
+  /// The token the engine presents there.
+  pub access_token: String,
+  /// When the token ends, in epoch milliseconds.
+  pub access_token_ttl: i64,
+  /// Whether the engine may change the file.
+  pub editable: bool,
+}
+
+/// The token of a WOPI call, as the engine writes it in the query.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OfficeAccessQuery {
+  #[serde(default)]
+  pub access_token: String,
+}
+
+/// What the office engine is told of a file it opens, in WOPI's CheckFileInfo shape.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "PascalCase")]
+pub struct OfficeFileInfo {
+  pub base_file_name: String,
+  pub size: u64,
+  /// The owner key of the places the file stands in.
+  pub owner_id: String,
+  /// The owner key of the reader.
+  pub user_id: String,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub user_friendly_name: Option<String>,
+  pub user_can_write: bool,
+  /// A file is never saved under a new name beside it.
+  pub user_can_not_write_relative: bool,
+  /// When it was last written, an ISO 8601 moment the engine hands back with each save.
+  pub last_modified_time: String,
+  /// The origin of the page that frames the engine, which the engine sends its messages to.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub post_message_origin: Option<String>,
+}
+
+/// What the office engine is told of a save that was kept.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "PascalCase")]
+pub struct OfficeSaved {
+  pub last_modified_time: String,
+}

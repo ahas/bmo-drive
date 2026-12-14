@@ -11,13 +11,12 @@ use axum::response::{IntoResponse, Response};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::RngCore;
-use sha2::{Digest, Sha256};
 use sqlx::sqlite::{SqliteArguments, SqliteRow};
 use sqlx::{Row, Sqlite, SqlitePool};
 
 use super::change::kind_of;
 use super::zip::{entry_name, zip_answer};
-use super::{Kind, Place, Span, Within, asked_range, is_folder, places_of, read_answer};
+use super::{Kind, Place, Span, Within, asked_range, is_folder, places_of, read_answer, sha256_hex};
 use crate::access::{VIEWER, unchecked};
 use crate::clients::web::Tuple;
 use crate::events::now_ms;
@@ -135,7 +134,7 @@ async fn write(store: &SqlitePool, statement: Statement) -> Result<u64, Refused>
 
 /// A token drawn again until it opens on anything but a dash, which a command line handed the token
 /// reads as an option (`docs/files.md`, 「Share links」); one draw in sixty-four is redrawn.
-fn new_token() -> String {
+pub(super) fn new_token() -> String {
   let mut bytes = [0_u8; TOKEN_BYTES];
 
   loop {
@@ -225,7 +224,7 @@ async fn kept_or_made(store: &SqlitePool, link: Link) -> Result<(Link, bool), Re
 /// The relation a link is judged by: the subject `link:` and the SHA-256 of its token in lowercase hex, `viewer`
 /// on the object of the same digest, ending where the link ends.
 fn link_relation(token: &str, expires_at: Option<i64>) -> Tuple {
-  let digest: String = Sha256::digest(token.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect();
+  let digest = sha256_hex(token);
 
   Tuple {
     subject: format!("link:{digest}"),

@@ -471,6 +471,18 @@ flowchart TD
 - **Everything else answers as it does without member shares:** every route over `places` reads the asking
   owner's own places, and the share links are untouched.
 
+## Office files
+
+- **A file opens to the office engine through a session,** a token that opens that one file to one reader for
+  ten hours. The engine reads and saves the file over WOPI on this service's own routes (`docs/api.md`,
+  「Office files」); the store keeps the token's SHA-256 alone.
+- **Who changes it:** the owner of the places it stands in, its own BMO drive and the machines it reaches, where
+  the place keeps when the file changed. A member share shows it alone.
+- **The way is walked at every call,** so a share taken back or a reach taken away closes the file at once, and a
+  file renamed or deleted is not made again.
+- **A save never lands over a newer file:** the engine hands back the moment it was told the file was last
+  written, and a save that read an older one is refused as WOPI's conflict.
+
 ## The Files screen
 
 - **The console plugin bundle's Files screen** (README.md, 「The console plugin bundle」) walks the places

@@ -12,11 +12,11 @@ use axum::response::{IntoResponse, Response};
 use futures_util::{StreamExt, TryStreamExt};
 
 use super::{
-  Entry, Kind, Pending, Place, Span, Upload, Within, entry_at, fair_name, forget_place_prefix, into_itself,
-  not_found, path_entry, path_place, place_top, places_of,
+  Entry, Kind, Pending, Place, Places, Span, Upload, Within, entry_at, fair_name, forget_place_prefix,
+  into_itself, not_found, path_entry, path_place, place_top, places_of,
 };
 use crate::events::Events;
-use crate::http::{Call, Refused, Route, answer};
+use crate::http::{Call, Refused, Route, Standing, answer};
 use crate::owner::Owner;
 use crate::wire::{self, Conflict, CopyRequest, EntryKey, EntryMove, EntryPage, FolderRequest, WriteQuery};
 
@@ -92,7 +92,7 @@ async fn standing_in(place: &dyn Place, folder: &Within) -> Result<HashMap<Strin
 }
 
 /// A change refused before anything is changed, naming every entry that would collide.
-fn conflict_answer(names: Vec<String>) -> Response {
+pub(super) fn conflict_answer(names: Vec<String>) -> Response {
   super::taken().with("names", names).into_response()
 }
 
@@ -289,6 +289,84 @@ impl Route for EntryDelete {
 
 crate::route!(EntryDelete);
 
+/// The request's body as a file arriving: its bytes as they stream in, and how many its `Content-Length`
+/// says there are to be.
+pub(super) fn arriving(call: &mut Call) -> Result<Upload, Refused> {
+  let length = call
+    .header(header::CONTENT_LENGTH)
+    .and_then(|value| value.parse::<u64>().ok())
+    .ok_or_else(|| Refused::bad_request("the file's bytes carry no Content-Length"))?;
+  let body = std::mem::take(call.request.body_mut());
+
+  Ok(Upload {
+    length,
+    body: body.into_data_stream().map_err(io::Error::other).boxed(),
+  })
+}
+
+/// A file written at `within` of the place `id` among `places`: what stands under its name settled as
+/// `conflict` asks, its bytes judged against the quota before anything is changed, and the change told as an
+/// event of `owner`'s. The entry as it then stands, or the names refused as taken.
+pub(super) async fn put_file(
+  standing: &Standing,
+  owner: &Owner,
+  places: &dyn Places,
+  id: &str,
+  within: &Within,
+  conflict: Conflict,
+  upload: Upload,
+) -> Result<Result<(StatusCode, wire::Entry), Vec<String>>, Refused> {
+  let (folder, name) = within.split().ok_or_else(place_top)?;
+  let place = places.place(id)?;
+  let entries: Vec<Entry> = place.read_folder(&folder).await?;
+  let names = entries.iter().map(|entry| (entry.name.clone(), entry.kind)).collect();
+  let landing = match settle(names, &[(name.to_owned(), false)], conflict) {
+    Ok(landings) => landings.into_iter().next(),
+    Err(names) => return Ok(Err(names)),
+  };
+
+  if let Some(room) = places.room() {
+    // A file written over gives its bytes back as the new one takes its place.
+    let freeing = match &landing {
+      Some(Landing::Replacing(name, Kind::File)) => entries
+        .iter()
+        .find(|entry| entry.name == *name)
+        .and_then(|entry| entry.size)
+        .unwrap_or(0),
+      _ => 0,
+    };
+
+    if !matches!(landing, Some(Landing::Skipped) | None) {
+      room.take(upload.length, freeing).await?;
+    }
+  }
+
+  let (landed, made) = match landing {
+    Some(Landing::New(name)) => (name, true),
+    Some(Landing::Replacing(name, kind)) => {
+      // A file gives way as the new one is put in its place; a folder must go first.
+      if kind != Kind::File {
+        place.remove(&folder.child(&name)).await?;
+      }
+
+      (name, false)
+    }
+    Some(Landing::Skipped) | None => return Ok(Ok((StatusCode::OK, entry_at(place, within).await?))),
+  };
+  let at = folder.child(&landed);
+
+  place.write(&at, upload).await?;
+  forget_place_prefix(id);
+
+  let (status, kind) = if made {
+    (StatusCode::CREATED, "entry.created")
+  } else {
+    (StatusCode::OK, "entry.changed")
+  };
+
+  Ok(Ok((status, arrived(&standing.events, owner, place, &at, kind).await?)))
+}
+
 /// One file, its bytes the request's body, written as they stream in.
 pub struct ContentWrite;
 
@@ -302,65 +380,15 @@ impl Route for ContentWrite {
     let within = entry_path(&within.joined())?;
     let query: WriteQuery = call.query()?;
     let conflict = query.conflict.unwrap_or(Conflict::Replace);
-    let length = call
-      .header(header::CONTENT_LENGTH)
-      .and_then(|value| value.parse::<u64>().ok())
-      .ok_or_else(|| Refused::bad_request("the file's bytes carry no Content-Length"))?;
-    let (folder, name) = within.split().ok_or_else(place_top)?;
+    let upload = arriving(&mut call)?;
     let places = places_of(&id, &owner, call.standing(), false).await?;
-    let place = places.place(&id)?;
-    let standing: Vec<Entry> = place.read_folder(&folder).await?;
-    let names = standing.iter().map(|entry| (entry.name.clone(), entry.kind)).collect();
-    let landing = match settle(names, &[(name.to_owned(), false)], conflict) {
-      Ok(landings) => landings.into_iter().next(),
-      Err(names) => return Ok(conflict_answer(names)),
-    };
 
-    if let Some(room) = places.room() {
-      // A file written over gives its bytes back as the new one takes its place.
-      let freeing = match &landing {
-        Some(Landing::Replacing(name, Kind::File)) => standing
-          .iter()
-          .find(|entry| entry.name == *name)
-          .and_then(|entry| entry.size)
-          .unwrap_or(0),
-        _ => 0,
-      };
-
-      if !matches!(landing, Some(Landing::Skipped) | None) {
-        room.take(length, freeing).await?;
-      }
-    }
-
-    let (landed, made) = match landing {
-      Some(Landing::New(name)) => (name, true),
-      Some(Landing::Replacing(name, kind)) => {
-        // A file gives way as the new one is put in its place; a folder must go first.
-        if kind != Kind::File {
-          place.remove(&folder.child(&name)).await?;
-        }
-
-        (name, false)
-      }
-      Some(Landing::Skipped) | None => return Ok(answer(StatusCode::OK, entry_at(place, &within).await?)),
-    };
-    let body = std::mem::take(call.request.body_mut());
-    let upload = Upload {
-      length,
-      body: body.into_data_stream().map_err(io::Error::other).boxed(),
-    };
-    let at = folder.child(&landed);
-
-    place.write(&at, upload).await?;
-    forget_place_prefix(&id);
-
-    let (status, kind) = if made {
-      (StatusCode::CREATED, "entry.created")
-    } else {
-      (StatusCode::OK, "entry.changed")
-    };
-
-    Ok(answer(status, arrived(&call.standing().events, &owner, place, &at, kind).await?))
+    Ok(
+      match put_file(call.standing(), &owner, &*places, &id, &within, conflict, upload).await? {
+        Ok((status, entry)) => answer(status, entry),
+        Err(names) => conflict_answer(names),
+      },
+    )
   }
 }
 

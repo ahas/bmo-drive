@@ -44,13 +44,13 @@ const KEY_MOST: usize = 200;
 
 /// One row of the member share table.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Grant {
+pub(super) struct Grant {
   id: i64,
   /// The owner key it is shared by.
-  owner: String,
-  place: String,
+  pub(super) owner: String,
+  pub(super) place: String,
   path: String,
-  kind: ShareKind,
+  pub(super) kind: ShareKind,
   /// The member's owner key.
   member: String,
   created_at: i64,
@@ -187,7 +187,7 @@ fn members_asked(users: Vec<String>, owner: &Owner) -> Result<BTreeSet<String>, 
 }
 
 /// The number a route's path names; a number that is none names no share.
-async fn path_id(call: &mut Call) -> Result<i64, Refused> {
+pub(super) async fn path_id(call: &mut Call) -> Result<i64, Refused> {
   call.path_param("id").await?.parse().map_err(|_| no_share())
 }
 
@@ -404,7 +404,7 @@ crate::route!(SharedList);
 
 /// The member share `id` whose member is `member`, with the places of the owner who shared it and its entry's
 /// path there, the entry still standing as the kind it was shared as. To any other key it is absent.
-async fn granted(
+pub(super) async fn granted(
   standing: &Standing,
   id: i64,
   member: &Owner,
