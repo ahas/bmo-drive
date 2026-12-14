@@ -2,6 +2,7 @@
   "drive": {
     "title": "Drive",
     "label": {
+      "bookmarks": "Bookmarks",
       "chosen": "{n} items · {name} selected",
       "chosen_many": "{n} items · {k} selected",
       "count": "{n} items",
@@ -14,6 +15,7 @@
       "modified": "Date modified",
       "more_folders": "{n} more folders",
       "name": "Name",
+      "no_bookmarks": "No bookmarks",
       "no_drives": "No drives",
       "no_shared": "Nothing shared with you",
       "not_mounted": "Not mounted",
@@ -48,6 +50,7 @@
     },
     "action": {
       "back": "Back",
+      "bookmark": "Bookmark",
       "choose": "Select",
       "copy": "Copy",
       "copy_path": "Copy path",
@@ -55,6 +58,7 @@
       "cut": "Cut",
       "delete": "Delete",
       "download": "Download",
+      "go_to_location": "Go to location",
       "new_folder": "New folder",
       "open": "Open",
       "open_tab": "Open in new tab",
@@ -70,6 +74,7 @@
       "tree": "Folder tree",
       "tree_collapse": "Close folder tree",
       "tree_expand": "Open folder tree",
+      "unbookmark": "Remove bookmark",
       "upload": "Upload",
       "upload_files": "Upload files",
       "upload_folder": "Upload folder",
@@ -107,6 +112,8 @@
       "uploaded": "Uploaded {n} files."
     },
     "error": {
+      "bookmark_failed": "The bookmark could not be added.",
+      "bookmarks_failed": "The bookmarks could not be read.",
       "change_failed": "The change could not be made.",
       "list_failed": "The folder could not be read.",
       "machine_failed": "The drives could not be read.",
@@ -114,6 +121,7 @@
       "places_failed": "The drive list could not be read.",
       "preview_failed": "The preview could not be read.",
       "share_not_found": "The share link could not be found.",
+      "unbookmark_failed": "The bookmark could not be removed.",
       "upload_failed": "The upload failed.",
       "bad-request": "The request is not in a form the service takes.",
       "unauthorized": "The access token is missing or wrong.",
@@ -144,6 +152,7 @@
       "not-ready": "Office files are not set up to open here.",
       "garage-closed": "Garage cannot be opened.",
       "bad-expiry": "A link cannot end at a time already passed.",
+      "not-bookmarkable": "Only a file or a folder can be bookmarked.",
       "not-shareable": "Only a file or a folder can be shared.",
       "read-only": "A member can only be given read access.",
       "own-share": "You cannot share with yourself.",

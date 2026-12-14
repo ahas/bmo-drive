@@ -2,6 +2,7 @@
   "drive": {
     "title": "ファイル",
     "label": {
+      "bookmarks": "ブックマーク",
       "chosen": "{n} 個の項目 · {name} を選択",
       "chosen_many": "{n} 個の項目 · {k} 個を選択",
       "count": "{n} 個の項目",
@@ -14,6 +15,7 @@
       "modified": "更新日時",
       "more_folders": "ほか {n} 個のフォルダー",
       "name": "名前",
+      "no_bookmarks": "ブックマークはありません",
       "no_drives": "ドライブがありません",
       "no_shared": "共有された項目はありません",
       "not_mounted": "マウントされていません",
@@ -48,6 +50,7 @@
     },
     "action": {
       "back": "戻る",
+      "bookmark": "ブックマークに追加",
       "choose": "選択",
       "copy": "コピー",
       "copy_path": "パスをコピー",
@@ -55,6 +58,7 @@
       "cut": "切り取り",
       "delete": "削除",
       "download": "ダウンロード",
+      "go_to_location": "場所へ移動",
       "new_folder": "新しいフォルダー",
       "open": "開く",
       "open_tab": "新しいタブで開く",
@@ -70,6 +74,7 @@
       "tree": "フォルダー ツリー",
       "tree_collapse": "フォルダー ツリーを閉じる",
       "tree_expand": "フォルダー ツリーを開く",
+      "unbookmark": "ブックマークを解除",
       "upload": "アップロード",
       "upload_files": "ファイルをアップロード",
       "upload_folder": "フォルダーをアップロード",
@@ -107,6 +112,8 @@
       "uploaded": "{n} 個のファイルをアップロードしました。"
     },
     "error": {
+      "bookmark_failed": "ブックマークに追加できませんでした。",
+      "bookmarks_failed": "ブックマークを読み込めませんでした。",
       "change_failed": "変更できませんでした。",
       "list_failed": "フォルダーを読み込めませんでした。",
       "machine_failed": "ドライブを読み込めませんでした。",
@@ -114,6 +121,7 @@
       "places_failed": "ドライブ一覧を読み込めませんでした。",
       "preview_failed": "プレビューを読み込めませんでした。",
       "share_not_found": "共有リンクが見つかりません。",
+      "unbookmark_failed": "ブックマークを解除できませんでした。",
       "upload_failed": "アップロードできませんでした。",
       "bad-request": "リクエストの形式が正しくありません。",
       "unauthorized": "アクセス トークンがないか、正しくありません。",
@@ -144,6 +152,7 @@
       "not-ready": "Officeファイルを開く設定がされていません。",
       "garage-closed": "Garage を開けません。",
       "bad-expiry": "過ぎた日時を期限にしてリンクを作成することはできません。",
+      "not-bookmarkable": "ブックマークできるのはファイルとフォルダーだけです。",
       "not-shareable": "共有できるのはファイルとフォルダーだけです。",
       "read-only": "同じ組織のメンバーには読み取り権限しか付与できません。",
       "own-share": "自分自身とは共有できません。",

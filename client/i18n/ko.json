@@ -2,6 +2,7 @@
   "drive": {
     "title": "드라이브",
     "label": {
+      "bookmarks": "북마크",
       "chosen": "{n}개 항목 · {name} 선택",
       "chosen_many": "{n}개 항목 · {k}개 선택",
       "count": "{n}개 항목",
@@ -14,6 +15,7 @@
       "modified": "수정한 날짜",
       "more_folders": "폴더 {n}개 더",
       "name": "이름",
+      "no_bookmarks": "북마크 없음",
       "no_drives": "드라이브 없음",
       "no_shared": "공유받은 항목 없음",
       "not_mounted": "마운트 안 됨",
@@ -48,6 +50,7 @@
     },
     "action": {
       "back": "뒤로",
+      "bookmark": "북마크",
       "choose": "선택",
       "copy": "복사",
       "copy_path": "경로 복사",
@@ -55,6 +58,7 @@
       "cut": "잘라내기",
       "delete": "삭제",
       "download": "다운로드",
+      "go_to_location": "위치로 이동",
       "new_folder": "새 폴더",
       "open": "열기",
       "open_tab": "새 탭에서 열기",
@@ -70,6 +74,7 @@
       "tree": "폴더 트리",
       "tree_collapse": "폴더 트리 닫기",
       "tree_expand": "폴더 트리 열기",
+      "unbookmark": "북마크 해제",
       "upload": "업로드",
       "upload_files": "파일 업로드",
       "upload_folder": "폴더 업로드",
@@ -107,6 +112,8 @@
       "uploaded": "{n}개 파일을 업로드했습니다."
     },
     "error": {
+      "bookmark_failed": "북마크하지 못했습니다.",
+      "bookmarks_failed": "북마크를 읽지 못했습니다.",
       "change_failed": "바꾸지 못했습니다.",
       "list_failed": "폴더를 읽지 못했습니다.",
       "machine_failed": "드라이브를 읽지 못했습니다.",
@@ -114,6 +121,7 @@
       "places_failed": "드라이브 목록을 읽지 못했습니다.",
       "preview_failed": "미리보기를 읽지 못했습니다.",
       "share_not_found": "공유 링크를 찾을 수 없습니다.",
+      "unbookmark_failed": "북마크를 해제하지 못했습니다.",
       "upload_failed": "업로드하지 못했습니다.",
       "bad-request": "요청 형식이 올바르지 않습니다.",
       "unauthorized": "접근 토큰이 없거나 올바르지 않습니다.",
@@ -144,6 +152,7 @@
       "not-ready": "오피스 파일을 열도록 설정되어 있지 않습니다.",
       "garage-closed": "Garage를 열 수 없습니다.",
       "bad-expiry": "이미 지난 시각으로는 링크를 만들 수 없습니다.",
+      "not-bookmarkable": "파일이나 폴더만 북마크할 수 있습니다.",
       "not-shareable": "파일이나 폴더만 공유할 수 있습니다.",
       "read-only": "같은 조직의 사람에게는 읽기 권한만 줄 수 있습니다.",
       "own-share": "자신과는 공유할 수 없습니다.",

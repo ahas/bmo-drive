@@ -1,9 +1,10 @@
 <template>
-  <!-- The Files screen's folder tree (docs/files.md): the owner's drive, what is shared with the owner and
-       each machine, opening onto its drives and Garage, each folder opening onto its own folders as it is
-       unfolded. A name is never cut: the tree is as wide as its widest row and scrolls sideways inside its
-       panel. A folder is offered its actions on a right press or a held finger, and one that may be written
-       to takes entries and files dropped on it. It reaches its panel's edges and scrolls on its own. -->
+  <!-- The Files screen's folder tree (docs/files.md): the owner's drive, the bookmarks, what is shared with the
+       owner and each machine, opening onto its drives and Garage, each folder opening onto its own folders as it
+       is unfolded. A bookmark's row goes to what it keeps. A name is never cut: the tree is as wide as its widest
+       row and scrolls sideways inside its panel. A folder or a bookmark is offered its actions on a right press or
+       a held finger, and a folder that may be written to takes entries and files dropped on it. It reaches its
+       panel's edges and scrolls on its own. -->
   <div class="flex min-h-0 flex-col">
     <ContentSkeleton v-if="props.items === null && props.loading" :rows="4" list-class="flex flex-col px-1 py-2" :label="$t('drive.status.tree_loading')">
       <template #default="{ index }">
@@ -65,6 +66,7 @@ import { folderIcon } from "bmo-ui/app/domain/file-icons";
 import { ENTRIES_DRAG, carriesFiles, folderKey } from "../domain/files";
 import { useHoldMenu } from "bmo-ui/app/domain/holdmenu";
 
+import type { FileBookmark } from "../../shared/types";
 import type { FilesTreeItem, FolderAt } from "../domain/files";
 import type { ContextMenuItem } from "@nuxt/ui";
 
@@ -82,6 +84,8 @@ interface Props {
 const props = defineProps<Props>();
 const emit = defineEmits<{
   open: [at: FolderAt];
+  // A bookmark's row pressed.
+  bookmark: [mark: FileBookmark];
   // The row a context menu is asked over.
   context: [item: FilesTreeItem | null];
   // Entries of the list or files from the desktop dropped on a folder of the tree.
@@ -121,6 +125,13 @@ function leadingIcon(item: FilesTreeItem, open: boolean): string {
 
 function onSelect(event: { preventDefault: () => void }, item: unknown): void {
   const row = item as FilesTreeItem;
+
+  if (row.bookmark !== undefined) {
+    event.preventDefault();
+    emit("bookmark", row.bookmark);
+
+    return;
+  }
 
   if (row.folder === undefined) {
     return;

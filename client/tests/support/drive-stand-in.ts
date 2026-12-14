@@ -9,9 +9,10 @@ type Wire = components["schemas"];
 // kept, so a listing read again holds it. It answers only the routes the screen reads on opening a folder and on
 // choosing a file, the upload's content route, the bookmark routes over what it keeps, and the copy and office
 // session routes, which it records and answers as done; any other is answered 404 and counted, so a test sees a
-// route the screen began asking that the stand-in does not hold. The artifact service's office formats are
-// answered as no engine standing. The length a request goes with is the browser's network's own, set below where a test's interception reads it, so
-// what the stand-in keeps of an upload is the bytes that came. Where it is asked for nodes, the owner also reaches
+// route the screen began asking that the stand-in does not hold. A picture the page draws from the drive is one
+// pixel. The artifact service's office formats are answered as no engine standing. The length a request goes with
+// is the browser's network's own, set below where a test's interception reads it, so what the stand-in keeps of an
+// upload is the bytes that came. Where it is asked for nodes, the owner also reaches
 // two: `alpha`, one drive of two volumes, and `beta`, one of one, each volume holding the folders
 // `projects/deep/end`.
 
@@ -125,6 +126,8 @@ const PLACE: Wire["Place"] = {
 
 type Answer = { status: number; body?: unknown; text?: string };
 
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
 // What the stand-in answers one call, by its method, its path past the relay's `/drive` and its query.
 function answer(state: StandIn, method: string, path: string, query: URLSearchParams, body: Buffer | null): Answer | null {
   const parts = path.split("/").filter((part) => part !== "").map(decodeURIComponent);
@@ -219,6 +222,8 @@ export async function standBehind(context: BrowserContext, state: StandIn): Prom
     (url) => url.pathname.startsWith(`/${DRIVE}/`),
     async (route: Route) => {
       const request = route.request();
+
+      if (request.resourceType() === "image") return route.fulfill({ status: 200, contentType: "image/png", body: PIXEL });
 
       if (!["fetch", "xhr", "eventsource"].includes(request.resourceType())) return route.continue();
 

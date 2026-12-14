@@ -102,7 +102,7 @@
         <!-- The tree, up from the bottom edge on a phone: it only chooses what the list shows. -->
         <UDrawer v-model:open="treeDrawer" :title="$t('drive.action.tree')" :ui="FULL_SHEET">
           <template #body>
-            <DriveTree v-model:expanded="expanded" v-bind="treeProps" class="min-h-0 flex-1" @open="openFromTree" @context="onTreeContext" @drop="onTreeDrop" />
+            <DriveTree v-model:expanded="expanded" v-bind="treeProps" class="min-h-0 flex-1" @open="openFromTree" @bookmark="goToBookmark" @context="onTreeContext" @drop="onTreeDrop" />
           </template>
         </UDrawer>
 
@@ -126,7 +126,7 @@
         @expand="onSideFold($event, true)"
       >
         <template #tree>
-          <DriveTree v-model:expanded="expanded" v-bind="treeProps" class="min-h-0 min-w-0 flex-1" @open="openFolder" @context="onTreeContext" @drop="onTreeDrop" />
+          <DriveTree v-model:expanded="expanded" v-bind="treeProps" class="min-h-0 min-w-0 flex-1" @open="openFolder" @bookmark="goToBookmark" @context="onTreeContext" @drop="onTreeDrop" />
         </template>
 
         <template #list>
@@ -180,10 +180,13 @@ import {
   changeMember,
   contentUrl,
   deleteEntries,
+  endBookmark,
   endMember,
   endShare,
+  makeBookmark,
   makeFolder,
   makeShare,
+  readBookmarks,
   readListing,
   readMembers,
   readNode,
@@ -199,6 +202,7 @@ import { CONSOLE_PEOPLE, personOf } from "../../domain/people";
 import { saveFrom } from "../../domain/save";
 import { officeMode, officeRoute, readOfficeFormats } from "../../domain/office";
 import {
+  BOOKMARKS_ROW,
   DEFAULT_SORT,
   DEFAULT_VIEW,
   ENTRIES_DRAG,
@@ -243,7 +247,7 @@ import { FULL_SHEET, SPLIT_HANDLE } from "bmo-ui/app/domain/side-parts";
 import { SHARE_SPANS, spanSeconds } from "../../../shared/config";
 import { browserStore, forgetPlace, rememberPlace, rememberedPlace, startingPlace } from "../../domain/place-memory";
 
-import type { FileConflict, FileEntry, FileMachine, FileMemberView, FilePlaces, FileShareView, FileSortKey } from "../../../shared/types";
+import type { FileBookmark, FileConflict, FileEntry, FileMachine, FileMemberView, FilePlaces, FileShareView, FileSortKey } from "../../../shared/types";
 import type { ConsolePeople } from "../../domain/people";
 import type { OfficeFormats } from "../../domain/office";
 import type { ShareRoad, ShareSpan } from "bmo-ui/app/domain/share-links";
@@ -278,6 +282,9 @@ const SIDES: SplitterItem[] = [
 const places = ref<FilePlaces | null>(null);
 const placesFailure = ref("");
 const placesLoading = ref(false);
+// The owner's bookmarks, null until they are first read, and why the last reading of them failed.
+const bookmarks = ref<FileBookmark[] | null>(null);
+const bookmarksFailure = ref<string | null>(null);
 // The machines whose drives are being read.
 const readingMachines = ref(new Set<string>());
 const entries = ref<FileEntry[] | null>(null);
@@ -288,7 +295,7 @@ const loadingMore = ref(false);
 const rereading = ref(false);
 // What the tree knows of each folder's own folders, by the folder's key.
 const known = ref(new Map<string, FolderChildren>());
-const expanded = ref<string[]>([SHARED_ROW, machineRowKey("local")]);
+const expanded = ref<string[]>([BOOKMARKS_ROW, SHARED_ROW, machineRowKey("local")]);
 // The name each sharer's owner key is shown by, as the people directory answered it.
 const sharers = ref(new Map<string, string>());
 // The folders opened on this visit, the open one last: what the back button steps back through.
@@ -388,7 +395,7 @@ const listEvents = {
   drop: onListDrop
 };
 
-const treeItems = computed(() => (places.value === null ? null : filesTree(t, places.value, known.value, sharers.value)));
+const treeItems = computed(() => (places.value === null ? null : filesTree(t, places.value, known.value, sharers.value, bookmarks.value, bookmarksFailure.value)));
 const treeProps = computed(() => ({ items: treeItems.value, loading: placesLoading.value, open: open.value, menu: treeMenu.value }));
 
 const previewProps = computed(() => ({
@@ -577,14 +584,36 @@ function openEntry(entry: FileEntry): void {
 
   if (entry.kind === "folder") {
     openFolder({ place: at.place, path: joinPath(at.path, entry.name) });
-  } else if (entry.kind === "file" && officeMode(officeFormats.value, entry.name) !== null) {
-    void router.push(officeRoute(at.place, joinPath(at.path, entry.name)));
-  } else if (entry.kind === "file" && previewKind(entry.name) === "image") {
-    showInPreview(entry.name);
-    pictureName.value = entry.name;
-    pictureOpen.value = true;
   } else if (entry.kind === "file") {
-    window.open(fileUrl(at, entry.name), "_blank", "noopener");
+    void openFile(at, entry.name);
+  }
+}
+
+// A folder opened with one of its files chosen. In the folder already open, a file past the pages read so far is
+// chosen by the watch of the list once it stands.
+async function showFile(at: FolderAt, name: string): Promise<void> {
+  if (open.value !== null && folderKey(open.value) === folderKey(at)) {
+    const held = entryNames.value.includes(name);
+
+    selected.value = new Set(held ? [name] : []);
+    anchor = held ? name : null;
+  }
+
+  await router.push({ query: addressOf(at, name) });
+}
+
+// A file opened: in the office engine where it reads it, a picture in the viewer over its folder, anything else in
+// a new tab.
+async function openFile(at: FolderAt, name: string): Promise<void> {
+  if (officeMode(officeFormats.value, name) !== null) {
+    await router.push(officeRoute(at.place, joinPath(at.path, name)));
+  } else if (previewKind(name) === "image") {
+    // The viewer reads the picture from the open folder, so the folder is gone to first.
+    await showFile(at, name);
+    pictureName.value = name;
+    pictureOpen.value = true;
+  } else {
+    window.open(fileUrl(at, name), "_blank", "noopener");
   }
 }
 
@@ -759,6 +788,69 @@ function shareEntry(entry: FileEntry | null = shareable()): void {
 
   shareTarget.value = { place: at.place, path: joinPath(at.path, entry.name), name: entry.name };
   shareOpen.value = true;
+}
+
+// ---- Bookmarks -----------------------------------------------------------------------------------------
+
+// The reading of the bookmarks asked last: an earlier one answering late never takes its place.
+let bookmarksAsked = 0;
+
+async function loadBookmarks(): Promise<void> {
+  const mine = ++bookmarksAsked;
+
+  try {
+    const read = await readBookmarks();
+
+    if (mine !== bookmarksAsked) return;
+
+    bookmarks.value = read;
+    bookmarksFailure.value = null;
+  } catch (error) {
+    if (mine === bookmarksAsked) bookmarksFailure.value = refusalText(t, error, t("drive.error.bookmarks_failed"));
+  }
+}
+
+/** A bookmark made or ended, a refusal said, and the bookmarks read again either way. */
+async function changeBookmarks(work: () => Promise<unknown>, fallback: string): Promise<void> {
+  try {
+    await work();
+  } catch (error) {
+    island.say({ tone: "error", title: refusalText(t, error, fallback) });
+  }
+
+  await loadBookmarks();
+}
+
+function unbookmarkItem(id: number): ContextMenuItem {
+  return { label: t("drive.action.unbookmark"), icon: "i-material-symbols-bookmark-remove-outline", onSelect: () => void changeBookmarks(() => endBookmark(id), t("drive.error.unbookmark_failed")) };
+}
+
+/** The menu entry that bookmarks an entry or lets its standing bookmark go; a share's place offers none. */
+function bookmarkItems(place: string, path: string): ContextMenuItem[] {
+  if (sharedItemOf(places.value, place) !== null) return [];
+
+  const standing = bookmarks.value?.find((one) => one.place === place && one.path === path);
+
+  if (standing !== undefined) return [unbookmarkItem(standing.id)];
+
+  return [{ label: t("drive.action.bookmark"), icon: "i-material-symbols-bookmark-add-outline", onSelect: () => void changeBookmarks(() => makeBookmark(place, path), t("drive.error.bookmark_failed")) }];
+}
+
+function folderOfBookmark(mark: FileBookmark): FolderAt {
+  return { place: mark.place, path: parentPath(mark.path) ?? "" };
+}
+
+// Where a bookmark stands, gone to: its folder opened, or its file's folder with the file chosen.
+function goToBookmark(mark: FileBookmark): void {
+  treeDrawer.value = false;
+
+  if (mark.kind === "folder") openFolder({ place: mark.place, path: mark.path });
+  else void showFile(folderOfBookmark(mark), mark.name);
+}
+
+function openBookmark(mark: FileBookmark): void {
+  treeDrawer.value = false;
+  void openFile(folderOfBookmark(mark), mark.name);
 }
 
 // ---- Reading -------------------------------------------------------------------------------------------
@@ -1016,7 +1108,7 @@ async function reread(): Promise<void> {
     const at = open.value;
     const readNodes = (places.value?.machines ?? []).filter((one) => !one.local && one.disks !== null).map((one) => one.key);
 
-    await Promise.all([loadFormats(), loadPlaces(), loadListing(true), ...(at === null ? [] : [loadFolders(at, true)]), ...readNodes.map((key) => readMachine(key))]);
+    await Promise.all([loadFormats(), loadPlaces(), loadBookmarks(), loadListing(true), ...(at === null ? [] : [loadFolders(at, true)]), ...readNodes.map((key) => readMachine(key))]);
   } finally {
     rereading.value = false;
   }
@@ -1509,7 +1601,8 @@ const listMenu = computed<ContextMenuItem[][]>(() => {
             { label: t("drive.action.download"), icon: "i-material-symbols-download", onSelect: () => saveFrom(fileUrl(at, entry.name, { download: true })) }
           ]
         : []),
-      ...((file || folder) && !many && write ? [{ label: t("drive.action.share"), icon: "i-material-symbols-share-outline", onSelect: () => shareEntry(entry) }] : [])
+      ...((file || folder) && !many && write ? [{ label: t("drive.action.share"), icon: "i-material-symbols-share-outline", onSelect: () => shareEntry(entry) }] : []),
+      ...((file || folder) && !many ? bookmarkItems(inside.place, inside.path) : [])
     ],
     write
       ? [
@@ -1553,11 +1646,24 @@ const treeMenu = computed<ContextMenuItem[][]>(() => {
     return [[{ label: t("drive.action.refresh"), icon: "i-material-symbols-refresh", onSelect: () => void readMachine(key) }]];
   }
 
+  const mark = item?.bookmark;
+
+  if (mark !== undefined) {
+    const going: ContextMenuItem[] = [{ label: t("drive.action.go_to_location"), icon: "i-material-symbols-location-on-outline", onSelect: () => goToBookmark(mark) }];
+
+    if (mark.kind === "file") going.push({ label: t("drive.action.open"), icon: "i-material-symbols-folder-open-outline", onSelect: () => openBookmark(mark) });
+
+    return [going, [unbookmarkItem(mark.id)]];
+  }
+
   const at = item?.folder;
 
   if (at === undefined) return [];
 
-  const opening: ContextMenuItem[] = [{ label: t("drive.action.open"), icon: "i-material-symbols-folder-open-outline", onSelect: () => openFromTree(at) }];
+  const opening: ContextMenuItem[] = [
+    { label: t("drive.action.open"), icon: "i-material-symbols-folder-open-outline", onSelect: () => openFromTree(at) },
+    ...bookmarkItems(at.place, at.path)
+  ];
   const copyPath: ContextMenuItem[] = [{ label: t("drive.action.copy_path"), icon: "i-material-symbols-content-copy", onSelect: () => void copyPaths([shownPath(places.value, at.place, at.path)]) }];
 
   // A folder of a read-only place offers nothing that changes it.
@@ -1687,6 +1793,7 @@ onMounted(async () => {
   const named = open.value !== null;
 
   void loadFormats();
+  void loadBookmarks();
   await loadPlaces();
 
   openedAt = historyPlace();

@@ -2,6 +2,7 @@
   "drive": {
     "title": "文件",
     "label": {
+      "bookmarks": "书签",
       "chosen": "{n} 个项目 · 已选择 {name}",
       "chosen_many": "{n} 个项目 · 已选择 {k} 个",
       "count": "{n} 个项目",
@@ -14,6 +15,7 @@
       "modified": "修改日期",
       "more_folders": "另外 {n} 个文件夹",
       "name": "名称",
+      "no_bookmarks": "没有书签",
       "no_drives": "没有驱动器",
       "no_shared": "没有共享给你的项目",
       "not_mounted": "未挂载",
@@ -48,6 +50,7 @@
     },
     "action": {
       "back": "返回",
+      "bookmark": "添加书签",
       "choose": "选择",
       "copy": "复制",
       "copy_path": "复制路径",
@@ -55,6 +58,7 @@
       "cut": "剪切",
       "delete": "删除",
       "download": "下载",
+      "go_to_location": "转到所在位置",
       "new_folder": "新建文件夹",
       "open": "打开",
       "open_tab": "在新标签页中打开",
@@ -70,6 +74,7 @@
       "tree": "文件夹树",
       "tree_collapse": "关闭文件夹树",
       "tree_expand": "打开文件夹树",
+      "unbookmark": "移除书签",
       "upload": "上传",
       "upload_files": "上传文件",
       "upload_folder": "上传文件夹",
@@ -107,6 +112,8 @@
       "uploaded": "已上传 {n} 个文件。"
     },
     "error": {
+      "bookmark_failed": "无法添加书签。",
+      "bookmarks_failed": "无法读取书签。",
       "change_failed": "无法完成更改。",
       "list_failed": "无法读取文件夹。",
       "machine_failed": "无法读取驱动器。",
@@ -114,6 +121,7 @@
       "places_failed": "无法读取驱动器列表。",
       "preview_failed": "无法读取预览。",
       "share_not_found": "找不到该共享链接。",
+      "unbookmark_failed": "无法移除书签。",
       "upload_failed": "上传失败。",
       "bad-request": "请求格式不正确。",
       "unauthorized": "访问令牌缺失或不正确。",
@@ -144,6 +152,7 @@
       "not-ready": "尚未配置打开 Office 文件的功能。",
       "garage-closed": "无法打开 Garage。",
       "bad-expiry": "无法创建过期时间早于当前时间的链接。",
+      "not-bookmarkable": "只能为文件或文件夹添加书签。",
       "not-shareable": "只能共享文件或文件夹。",
       "read-only": "只能为同一组织的成员授予只读权限。",
       "own-share": "不能与自己共享。",

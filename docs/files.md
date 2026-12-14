@@ -518,7 +518,9 @@ flowchart TD
   with its drives and Garage, then each node of the node list. The screen reads no name and no node list to
   decide it; for any other owner it reads neither the machines nor the node list.
 - **The owner's bookmarks stand as a Bookmarks branch,** after the owner's drive and before the branch of what is
-  shared with the owner.
+  shared with the owner. A bookmarked folder pressed opens; a bookmarked file pressed opens its folder with the file
+  chosen, and its row's menu also opens the file as the list does. One entry of the owner's own is bookmarked and
+  let go from its menu in the list, and a folder from its menu in the tree too.
 - **What is shared with the signed-in owner stands as a branch of its own,** after the owner's drive and
   before the machines, for every owner alike (「Sharing with members」). The branch itself opens nothing: it
   holds one row for each entry shared with the owner, the newest first, and a row saying none is shared
