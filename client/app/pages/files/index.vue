@@ -885,6 +885,8 @@ async function loadFormats(): Promise<void> {
 async function loadPlaces(): Promise<void> {
   placesFailure.value = "";
   placesLoading.value = true;
+  // Read beside the places, its failure said in the bookmarks' own branch and holding nothing back.
+  void loadBookmarks();
 
   try {
     places.value = merged(await readPlaces());
@@ -1108,7 +1110,7 @@ async function reread(): Promise<void> {
     const at = open.value;
     const readNodes = (places.value?.machines ?? []).filter((one) => !one.local && one.disks !== null).map((one) => one.key);
 
-    await Promise.all([loadFormats(), loadPlaces(), loadBookmarks(), loadListing(true), ...(at === null ? [] : [loadFolders(at, true)]), ...readNodes.map((key) => readMachine(key))]);
+    await Promise.all([loadFormats(), loadPlaces(), loadListing(true), ...(at === null ? [] : [loadFolders(at, true)]), ...readNodes.map((key) => readMachine(key))]);
   } finally {
     rereading.value = false;
   }
@@ -1793,7 +1795,6 @@ onMounted(async () => {
   const named = open.value !== null;
 
   void loadFormats();
-  void loadBookmarks();
   await loadPlaces();
 
   openedAt = historyPlace();

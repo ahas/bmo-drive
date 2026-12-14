@@ -168,8 +168,10 @@ function chosenFoot(page: Page, name: string) {
   return page.getByText(words.drive.label.chosen.replace("{n}", "2").replace("{name}", name), { exact: true });
 }
 
-test("a folder's bookmark opens the folder, and a file's opens its folder with the file chosen", async () => {
-  await opened(bookmarked(), async (page) => {
+test("a folder's bookmark opens the folder, a file's opens its folder with the file chosen, and a refresh reads them again", async () => {
+  const state = bookmarked();
+
+  await opened(state, async (page) => {
     await row(page, "bookmark:2").click();
     await at(page, "docs", "readme.txt");
     await chosenFoot(page, "readme.txt").waitFor();
@@ -180,6 +182,10 @@ test("a folder's bookmark opens the folder, and a file's opens its folder with t
 
     await row(page, "bookmark:3").click();
     await at(page, "docs", null);
+
+    state.bookmarks.unshift(mark(4, "docs/later.txt", "file"));
+    await page.locator(`button[aria-label="${words.drive.action.refresh}"]`).click();
+    await row(page, "bookmark:4").waitFor();
   }, WIDE, TOP);
 }, DRIVING_MS);
 
