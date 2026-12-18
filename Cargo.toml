@@ -60,6 +60,8 @@ percent-encoding = "2.3.2"
 rand = "0.9.2"
 # The calls to the node service, and the service's own client.
 reqwest = { version = "0.13.5", features = ["json", "query", "stream"] }
+# The receiver's own type for its acting-account answer, so the name it reads is the receiver's.
+receiver-client = { path = "../receiver/crates/receiver-client" }
 # The harness tools, served over MCP on standard input and output.
 rmcp = { version = "3.5.1", default-features = false, features = ["server", "transport-io"] }
 # A volume's free space.

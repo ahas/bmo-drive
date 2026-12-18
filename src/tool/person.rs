@@ -5,6 +5,8 @@
 //! drive service's own `GET /owner`, which asks the account service's relations. Nothing of a person is reached on a turn that is not their
 //! own, and no supervisor's absence of an account falls back to another account.
 
+use std::path::PathBuf;
+
 use bmo_app_transport::Ground;
 
 use crate::client::DriveClient;
@@ -41,18 +43,22 @@ pub async fn decide(settings: &Settings, supervisor: &str) -> Result<Person, Str
     other => asked(other),
   })?;
 
-  match acting.personal_turn {
+  match acting.personal_round {
     Some(true) => {
       let owner = DriveClient::of_settings(settings)
         .with_key(declared::unit_key(settings, "agency").ok())
-        .with_owner(acting.account.clone())
+        .with_owner(acting.account.to_string())
         .owner()
         .await
         .map_err(|why| format!("the drive service could not say what {} reaches: {why}", acting.account))?;
 
       Ok(Person {
-        ground: if owner.this_machine { Ground::WholeMachine } else { Ground::Own(acting.folders) },
-        account: acting.account,
+        ground: if owner.this_machine {
+          Ground::WholeMachine
+        } else {
+          Ground::Own(acting.folders.unwrap_or_default().into_iter().map(PathBuf::from).collect())
+        },
+        account: acting.account.to_string(),
       })
     }
     Some(false) => Err(format!(

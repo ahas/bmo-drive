@@ -89,7 +89,7 @@ enum Paths {
   Unstated,
 }
 
-/// What the receiver answers as `personalTurn`, where it answers it at all.
+/// What the receiver answers as `personalRound`, where it answers it at all.
 #[derive(Clone, Copy)]
 enum Turn {
   /// Every word of the turn is the acting person's own.
@@ -174,8 +174,8 @@ async fn acting_account(
     .acting
     .push((supervisor.clone(), bearer(&headers)));
 
-  let account = match supervisor.as_str() {
-    "u60" | "u61" | "u62" => supervisor.trim_start_matches('u').to_owned(),
+  let account: i64 = match supervisor.as_str() {
+    "u60" | "u61" | "u62" => supervisor.trim_start_matches('u').parse().expect("a number"),
     // The platform's own BMO: registered, with no owner account of its own.
     "bmo" => {
       return refused(StatusCode::CONFLICT, json!({ "code": "no-owner-account", "error": "no owner" }));
@@ -188,15 +188,15 @@ async fn acting_account(
       return refused(StatusCode::NOT_FOUND, json!({ "code": "unknown-supervisor", "error": "unknown" }));
     }
   };
-  let mut answer = json!({ "supervisor": supervisor, "account": account });
+  let mut answer = json!({ "supervisor": supervisor, "account": account, "administrator": false });
 
   // Every account is answered the one folder of its own ground, as the receiver answers it.
   if !matches!(paths, Paths::Unstated) {
-    answer["folders"] = json!([grounds.join(&account)]);
+    answer["folders"] = json!([grounds.join(account.to_string())]);
   }
   match turn {
-    Turn::Own => answer["personalTurn"] = json!(true),
-    Turn::Mixed => answer["personalTurn"] = json!(false),
+    Turn::Own => answer["personalRound"] = json!(true),
+    Turn::Mixed => answer["personalRound"] = json!(false),
     Turn::Unasked => {}
   }
 

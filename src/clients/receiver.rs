@@ -2,9 +2,7 @@
 //! registers as that supervisor's owner and never another's, and whose words the turn it is answering holds
 //! (the receiver's `docs/api.md`, 「Supervisors」). Nothing else in this repository reaches the receiver.
 
-use std::path::PathBuf;
-
-use serde::Deserialize;
+use receiver_client::ActingAccount;
 use serde_json::Value;
 
 use crate::clients::under_key;
@@ -31,28 +29,6 @@ pub enum ReceiverError {
   /// Nothing answered at its address, or not in the shape its document states.
   #[error("{NAME} did not answer: {0}")]
   Unreached(String),
-}
-
-/// What the receiver told of one supervisor.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Acting {
-  /// The account's id written out, which is the owner key it gives this service (`docs/api.md`, 「Owners」).
-  pub account: String,
-  /// Whether every word of the turn the supervisor is answering is that person's own. `None` where the
-  /// receiver answered no such thing, which stands for false: nothing is personal until it is said.
-  pub personal_turn: Option<bool>,
-  /// The folders of that account's own ground, which a path a call names is opened within; none where the
-  /// receiver names none.
-  pub folders: Vec<PathBuf>,
-}
-
-/// The receiver's account for one supervisor, as it answers `GET /acting-account`; only what this reads.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Told {
-  account: Value,
-  personal_turn: Option<bool>,
-  folders: Option<Vec<PathBuf>>,
 }
 
 /// The receiver at the address the settings name, with its token.
@@ -94,7 +70,7 @@ impl Receiver {
   /// What `supervisor` is to act as: its own owner account, never another's, beside the reading of the turn
   /// that supervisor is answering. Refused where the receiver knows no supervisor of that name, or where
   /// agency registers it under an organisation unit or no owner account.
-  pub async fn acting_for(&self, supervisor: &str) -> Result<Acting, ReceiverError> {
+  pub async fn acting_for(&self, supervisor: &str) -> Result<ActingAccount, ReceiverError> {
     let asked = self
       .http
       .get(format!("{}/acting-account", self.address))
@@ -116,21 +92,6 @@ impl Receiver {
       });
     }
 
-    let told: Told = serde_json::from_value(read).map_err(|why| unreachable(why.to_string()))?;
-    let account = match &told.account {
-      Value::Number(number) => number.to_string(),
-      Value::String(text) if !text.is_empty() => text.to_owned(),
-      _ => String::new(),
-    };
-
-    if account.is_empty() {
-      return Err(unreachable(format!("no account was answered for supervisor {supervisor}")));
-    }
-
-    Ok(Acting {
-      account,
-      personal_turn: told.personal_turn,
-      folders: told.folders.unwrap_or_default(),
-    })
+    serde_json::from_value(read).map_err(|why| unreachable(why.to_string()))
   }
 }

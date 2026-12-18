@@ -55,7 +55,8 @@ fn answered(seen: &Seen, path: &str, headers: &HeaderMap, takes_keys: bool) -> R
     "allowed": [true],
     "items": [],
     "more": false,
-    "account": "7",
+    "account": 7,
+    "administrator": false,
     "ownerKey": "7",
     "thisMachine": false,
     "usedBytes": 0,
@@ -80,7 +81,7 @@ async fn roads(address: &str, name: &str) {
   settings.receiver.address = address.to_owned();
   settings.receiver.token = TOKEN.to_owned();
   let receiver = Receiver::of(&settings).expect("the receiver is named");
-  assert_eq!(receiver.acting_for("u7").await.expect("the account is answered").account, "7");
+  assert_eq!(receiver.acting_for("u7").await.expect("the account is answered").account, 7);
 
   let drive = DriveClient::new(address, TOKEN).with_key(Some(KEY_AGENCY.to_owned())).with_owner("7");
   assert_eq!(drive.owner().await.expect("the owner is answered").owner_key, "7");
