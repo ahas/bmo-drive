@@ -24,6 +24,7 @@ use axum::routing::{any, get};
 use bmo_drive::client::DriveClient;
 use bmo_drive::tool::{answer, entries, entry_faults, full_name, held};
 use bmo_drive::wire::{FolderRequest, MemberShareRequest, SharePermission, WriteQuery};
+use receiver_client::ActingAccount;
 use serde_json::{Value, json};
 
 use crate::owners::{TOKEN, served};
@@ -188,17 +189,21 @@ async fn acting_account(
       return refused(StatusCode::NOT_FOUND, json!({ "code": "unknown-supervisor", "error": "unknown" }));
     }
   };
-  let mut answer = json!({ "supervisor": supervisor, "account": account, "administrator": false });
-
   // Every account is answered the one folder of its own ground, as the receiver answers it.
-  if !matches!(paths, Paths::Unstated) {
-    answer["folders"] = json!([grounds.join(account.to_string())]);
-  }
-  match turn {
-    Turn::Own => answer["personalRound"] = json!(true),
-    Turn::Mixed => answer["personalRound"] = json!(false),
-    Turn::Unasked => {}
-  }
+  let answer = ActingAccount {
+    supervisor: Some(supervisor.clone()),
+    account,
+    administrator: false,
+    personal_round: match turn {
+      Turn::Own => Some(true),
+      Turn::Mixed => Some(false),
+      Turn::Unasked => None,
+    },
+    folders: match paths {
+      Paths::Unstated => None,
+      _ => Some(vec![grounds.join(account.to_string()).to_string_lossy().into_owned()]),
+    },
+  };
 
   axum::Json(answer).into_response()
 }
