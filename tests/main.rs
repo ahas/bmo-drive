@@ -8,6 +8,7 @@ mod declared;
 mod import;
 mod keys;
 mod links;
+mod mcp;
 mod members;
 mod nodes;
 mod office;
