@@ -816,7 +816,7 @@ token lets no caller in with it.
 | `storage` | `kind` | where the BMO drive stands: `local` where none is set, `node` or `s3` (`docs/files.md`, 「The BMO drive」) |
 | `storage` | `root` | the root folder of the spaces: on this machine for `local`, on the node for `node`; the key prefix in the bucket for `s3` |
 | `storage` | `node` | the node of the node list a `node` location stands on |
-| `storage` | `bucket`, `profile` | the bucket of an `s3` location and the AWS profile it is reached through |
+| `storage` | `bucket` | the bucket of an `s3` location |
 | `storage` | `backup` | how the storage is backed up, as the owner decided it: a sentence `GET /storage` answers; none where empty |
 | `office` | `callback` | the address the office engine reaches the `/wopi/…` routes at (「Office files」); the server's own where empty |
 | `quota` | `default_bytes` | the quota of a space no quota was set for, 5 GiB where none is set |

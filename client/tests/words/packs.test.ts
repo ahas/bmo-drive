@@ -1,4 +1,4 @@
-// The bundle's language pack (docs/inventory.md, 「The screen's words」): one file to a locale, each holding the
+// The bundle's language pack: one file to a locale, each holding the
 // same keys under the bundle's namespace and the same placeholders in each word, so no locale a console speaks
 // shows a key raw or drops a value the screen hands it.
 

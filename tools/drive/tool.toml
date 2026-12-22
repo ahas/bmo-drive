@@ -14,7 +14,7 @@ name = "drive"
 protocol = 1
 language = "rust"
 build = 'cargo build --release --bin bmo-drive && cp "$BMO_CARGO_TARGET/release/bmo-drive" "$BMO_TOOL_OUT/"'
-check = 'cargo test --test main tool::'
+check = 'bmo-testbed cargo test --test main tool::'
 run = ["bmo-drive", "tool"]
 
 [[entry]]

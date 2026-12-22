@@ -73,9 +73,8 @@ kind = "local"
 root = ""
 # The node a node location stands on.
 node = ""
-# The bucket of an s3 location, and the AWS profile it is reached through.
+# The bucket of an s3 location.
 bucket = ""
-profile = ""
 # How the storage is backed up, as the owner decided it: a sentence the console shows. None where empty.
 backup = ""
 

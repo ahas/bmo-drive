@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tokio::process::Command;
 
 use super::guard::Guard;
@@ -38,8 +38,7 @@ const NOT_STORAGE: &[&str] = &[
 const NETWORK: &[&str] = &["nfs", "nfs4", "cifs", "smb3", "fuse.rclone", "fuse.sshfs"];
 
 /// One drive, named by its model, with the volumes of whichever machine it stands in.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Drive<V = Volume> {
   /// Unique within the machine: the kernel's name, or `net:<source>` for a network share.
   pub key: String,
@@ -64,15 +63,13 @@ impl<V> Drive<V> {
 }
 
 /// A file system mounted on a drive.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Volume {
   /// The place the viewer knows it by.
   pub place: String,
   pub mount: String,
   pub fs_type: String,
   /// Where this machine refuses a change.
-  #[serde(skip)]
   pub guard: Arc<Guard>,
 }
 

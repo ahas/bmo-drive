@@ -164,8 +164,6 @@ pub struct Storage {
   pub node: String,
   /// The bucket of an `s3` location.
   pub bucket: String,
-  /// The AWS profile an `s3` location is reached through.
-  pub profile: String,
   /// How the storage is backed up, as the owner decided it; none where empty.
   pub backup: String,
 }

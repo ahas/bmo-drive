@@ -51,18 +51,6 @@ enum Word {
     #[arg(long)]
     file: Option<PathBuf>,
   },
-  /// Moves the old archive's share links from the item's export into this service's store (TODO #1923).
-  Import {
-    /// The export directory the item's export hand wrote.
-    #[arg(long)]
-    export: PathBuf,
-    /// The store's SQLite file; made and migrated where it does not stand.
-    #[arg(long)]
-    database: PathBuf,
-    /// Reads the export and reports what it would write, writing nothing.
-    #[arg(long)]
-    dry_run: bool,
-  },
   /// The file viewer's entries.
   File {
     #[command(subcommand)]
@@ -82,68 +70,35 @@ enum FileWord {
 
 #[tokio::main]
 async fn main() -> ExitCode {
-  let command = Command::parse();
-
-  // The hosted tool reads the deployment's settings from the data root its call's record names, so it is
-  // answered before the settings the service and the command are started with are read.
-  if let Word::Tool = command.word {
-    let mut input = String::new();
-
-    if let Err(why) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input) {
-      eprintln!("bmo-drive: the call could not be read: {why}");
-      return ExitCode::FAILURE;
-    }
-    println!("{}", bmo_drive::tool::answer(&input).await);
-
-    return ExitCode::SUCCESS;
-  }
-
-  match command.word {
-    Word::Nouns => {
-      NOUNS.iter().for_each(|noun| println!("{noun}"));
-      return ExitCode::SUCCESS;
-    }
-    Word::Openapi => {
-      print!("{}", bmo_drive::openapi::openapi_json());
-      return ExitCode::SUCCESS;
-    }
-    // The import reads its own arguments and never the deployment's settings.
-    Word::Import {
-      export,
-      database,
-      dry_run,
-    } => {
-      return match bmo_drive::import::run(&database, &export, dry_run).await {
-        Ok(report) => {
-          report.lines().iter().for_each(|line| println!("{line}"));
-          if report.sample.failures.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
-        }
-        Err(why) => {
-          eprintln!("bmo-drive: {why}");
-          ExitCode::FAILURE
-        }
-      };
-    }
-    // The settle reads the deployment's file before this release's settings can be read from it.
-    Word::SettleSettings { file } => return settle_settings(file).await,
-    _ => {}
-  }
-
-  let settings = match Settings::load() {
-    Ok(settings) => settings,
+  match run(Command::parse().word).await {
+    Ok(code) => code,
     Err(why) => {
       eprintln!("bmo-drive: {why}");
-      return ExitCode::FAILURE;
+      ExitCode::FAILURE
     }
-  };
-  let done = match command.word {
-    Word::Serve => bmo_drive::serve(settings).await,
-    Word::Health => bmo_drive::health::ask(&settings).await,
-    Word::ConsoleReach => {
-      println!("{}", bmo_drive::console::reach(&settings));
-      Ok(())
+  }
+}
+
+/// One word answered. The settings are read only by the words that need them: the hosted tool reads its own
+/// from the data root its call's record names, and the settle reads the deployment's file before this
+/// release's settings can be read from it.
+async fn run(word: Word) -> Result<ExitCode, String> {
+  match word {
+    Word::Tool => {
+      let mut input = String::new();
+
+      std::io::Read::read_to_string(&mut std::io::stdin(), &mut input)
+        .map_err(|why| format!("the call could not be read: {why}"))?;
+      println!("{}", bmo_drive::tool::answer(&input).await);
     }
+    Word::Nouns => NOUNS.iter().for_each(|noun| println!("{noun}")),
+    Word::Openapi => print!("{}", bmo_drive::openapi::openapi_json()),
+    Word::SettleSettings { file } => return Ok(settle_settings(file).await),
+    Word::Serve => bmo_drive::serve(settings()?).await?,
+    Word::Health => bmo_drive::health::ask(&settings()?).await?,
+    Word::ConsoleReach => println!("{}", bmo_drive::console::reach(&settings()?)),
     Word::Mcp { address, owner } => {
+      let settings = settings()?;
       let client = match address {
         Some(address) => DriveClient::new(address, settings.server.token.clone())
           .with_owner(settings.owners.command.clone()),
@@ -154,25 +109,19 @@ async fn main() -> ExitCode {
         None => client,
       };
 
-      bmo_drive::mcp::serve(client).await
+      bmo_drive::mcp::serve(client).await?;
     }
-    Word::Nouns | Word::Openapi => Ok(()),
-    Word::Tool => unreachable!("the hosted tool is answered before the settings are read"),
-    Word::Import { .. } => unreachable!("the import is answered before the settings are read"),
-    Word::SettleSettings { .. } => unreachable!("the settle is answered before the settings are read"),
     Word::File {
       word: FileWord::Share(asked),
     }
-    | Word::FileShare(asked) => return shared(command::file_share(settings, asked).await),
-  };
-
-  match done {
-    Ok(()) => ExitCode::SUCCESS,
-    Err(why) => {
-      eprintln!("bmo-drive: {why}");
-      ExitCode::FAILURE
-    }
+    | Word::FileShare(asked) => return Ok(shared(command::file_share(settings()?, asked).await)),
   }
+
+  Ok(ExitCode::SUCCESS)
+}
+
+fn settings() -> Result<Settings, String> {
+  Settings::load().map_err(|why| why.to_string())
 }
 
 /// What `file share` printed, and how it ended.
