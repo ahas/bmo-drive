@@ -195,20 +195,20 @@ async fn arrived(
   Ok(entry)
 }
 
-/// Room made for one entry to stand at `at` of the place `id`: its name settled against what its folder holds as
-/// `conflict` asks, what gives way taken away and told as an event. Where it is to stand, nowhere where it is
-/// skipped, or the names refused as taken.
+/// Room made for one entry to stand as `name` in the folder `into` of the place `id`: the name settled against
+/// what the folder holds as `conflict` asks, what gives way taken away and told as an event. Where it is to
+/// stand, nowhere where it is skipped, or the names refused as taken.
 async fn give_way(
   events: &Events,
   owner: &Owner,
   place: &dyn Place,
   id: &str,
-  at: &Within,
+  into: &Within,
+  name: &str,
   folder: bool,
   conflict: Conflict,
 ) -> Result<Result<Option<Within>, Vec<String>>, Refused> {
-  let (into, name) = at.split().ok_or_else(place_top)?;
-  let landing = match settle(standing_in(place, &into).await?, &[(name.to_owned(), folder)], conflict) {
+  let landing = match settle(standing_in(place, into).await?, &[(name.to_owned(), folder)], conflict) {
     Ok(landings) => landings.into_iter().next(),
     Err(names) => return Ok(Err(names)),
   };
@@ -265,7 +265,7 @@ impl Route for EntryMoveRoute {
 
     let folder = kind_of(place, &source).await? == Kind::Folder;
     let events = &call.standing().events;
-    let at = match give_way(events, &owner, place, &id, &target, folder, conflict).await? {
+    let at = match give_way(events, &owner, place, &id, &to_folder, name, folder, conflict).await? {
       Ok(Some(at)) => at,
       Ok(None) => return Err(Refused::failed("the move landed nowhere")),
       Err(names) => return Ok(conflict_answer(names)),
@@ -427,10 +427,11 @@ impl Route for FoldersCreate {
     let asked: FolderRequest = call.body().await?;
     let within = entry_path(&asked.path)?;
     let conflict = asked.conflict.unwrap_or(Conflict::Refuse);
+    let (folder, name) = within.split().ok_or_else(place_top)?;
     let places = places_of(&id, &owner, call.standing(), false).await?;
     let place = places.place(&id)?;
     let events = &call.standing().events;
-    let at = match give_way(events, &owner, place, &id, &within, true, conflict).await? {
+    let at = match give_way(events, &owner, place, &id, &folder, name, true, conflict).await? {
       Ok(Some(at)) => at,
       Ok(None) => return Ok(answer(StatusCode::OK, entry_at(place, &within).await?)),
       Err(names) => return Ok(conflict_answer(names)),
