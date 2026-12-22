@@ -20,7 +20,7 @@ use serde::Deserialize;
 use super::showing::{entry_line, further};
 use super::{Answer, Calling, Entry, Schemas, input_schema_of, refused, schemas_of, written};
 use crate::wire::{
-  Conflict, CopyRequest, EntryMove, EntryPage, FolderRequest, Share, ShareKind, ShareRequest, WriteQuery,
+  Conflict, CopyRequest, EntryMove, EntryPage, FolderRequest, Share, ShareRequest, WriteQuery,
 };
 
 /// The largest file one call writes: the tool holds it whole to hand it to the route in one body, and the
@@ -308,7 +308,7 @@ impl Entry for MakeShare {
           "{}:{} ({}) is handed out under {}, {}.",
           link.place_name,
           link.path,
-          kind(link.kind),
+          link.kind.word(),
           link.url,
           until
         ),
@@ -366,12 +366,4 @@ async fn read_for_write(ground: &Ground, from: &Path) -> Result<Vec<u8>, String>
     .map_err(|why| format!("the file {named} could not be read: {why}"))?;
 
   Ok(bytes)
-}
-
-/// What a shared entry is, in the word the answer gives it.
-fn kind(kind: ShareKind) -> &'static str {
-  match kind {
-    ShareKind::File => "file",
-    ShareKind::Folder => "folder",
-  }
 }

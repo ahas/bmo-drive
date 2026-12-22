@@ -8,7 +8,9 @@ use std::borrow::Cow;
 
 use super::super::Span;
 use super::super::drives::{Drive, read_drives, windows_mounts};
-use super::shell::{Op, Rooted, Shell, Source, WINDOWS_DRIVES, code, encoded_command, read_windows_drives};
+use super::shell::{
+  Op, Rooted, Shell, Source, WINDOWS_DRIVES, code, encoded_command, read_windows_drives, split,
+};
 use crate::settings::PosixProtect;
 
 /// The POSIX shell, with the protected locations its scripts hold every change to.
@@ -97,14 +99,6 @@ guard() {{
 "#,
       root = quoted(root),
     )
-  }
-}
-
-/// A path split into its folder's names and its own name.
-fn split(names: &[String]) -> (&[String], &str) {
-  match names.split_last() {
-    Some((last, folder)) => (folder, last.as_str()),
-    None => (&[], ""),
   }
 }
 

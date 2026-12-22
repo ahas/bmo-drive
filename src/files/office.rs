@@ -16,6 +16,7 @@ use sqlx::Row;
 
 use super::change::{arriving, conflict_answer, put_file};
 use super::members::{granted, path_id};
+use super::rows::store_failed;
 use super::shares::new_token;
 use super::{
   Kind, Place, Places, Prefixed, SPACE, Span, Within, entry_at, is_folder, not_found, path_entry,
@@ -29,6 +30,9 @@ use crate::wire::{
   self, Conflict, OfficeAccessQuery, OfficeFileInfo, OfficeOpening, OfficeSaved, OfficeSession, ShareKind,
   SharedOfficeOpening,
 };
+
+// What a refusal calls the rows this module reads and writes.
+const STORE: &str = "the office tokens";
 
 /// How long a token lasts: ten hours, a working day at one file.
 const ACCESS_MS: i64 = 10 * 60 * 60 * 1000;
@@ -48,10 +52,6 @@ struct Session {
   share: Option<i64>,
   may_write: bool,
   name: Option<String>,
-}
-
-fn store_failed(error: sqlx::Error) -> Refused {
-  Refused::failed(format!("the office tokens could not be read or written: {error}"))
 }
 
 /// The way to one file, walked now.
@@ -172,7 +172,7 @@ async fn issue(standing: &Standing, file_id: &str, session: Session) -> Result<(
     .bind(now)
     .execute(store)
     .await
-    .map_err(store_failed)?;
+    .map_err(store_failed(STORE))?;
   sqlx::query(
     "INSERT INTO office_tokens
        (digest, file_id, reader, owner, place, path, share_id, may_write, name, expires_at)
@@ -190,7 +190,7 @@ async fn issue(standing: &Standing, file_id: &str, session: Session) -> Result<(
   .bind(until)
   .execute(store)
   .await
-  .map_err(store_failed)?;
+  .map_err(store_failed(STORE))?;
 
   Ok((token, until))
 }
@@ -303,7 +303,7 @@ async fn presented(call: &mut Call) -> Result<Session, Refused> {
   .bind(now_ms())
   .fetch_optional(call.standing().store.pool())
   .await
-  .map_err(store_failed)?
+  .map_err(store_failed(STORE))?
   .ok_or_else(|| {
     Refused::new(StatusCode::UNAUTHORIZED, "unauthorized", "the access token is missing, wrong or ended")
   })?;
@@ -319,7 +319,7 @@ async fn presented(call: &mut Call) -> Result<Session, Refused> {
     })
   };
 
-  read().map_err(store_failed)
+  read().map_err(store_failed(STORE))
 }
 
 /// The moment a file was last written, as the engine is told it and hands it back when it saves: the second it

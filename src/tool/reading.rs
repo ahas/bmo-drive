@@ -357,7 +357,7 @@ async fn read_here(call: &Calling, ask: &ReadAsk) -> Result<Answer, String> {
   let bytes = content.bytes().await.map_err(refused)?;
   let truncated = size.is_some_and(|whole| whole > bytes.len() as u64);
   let text = as_text(&bytes, !truncated).ok_or_else(|| not_text(ask, size))?;
-  let length = size.map_or("of unknown length".to_owned(), |whole| format!("{whole} bytes"));
+  let length = length_of(size);
   let mut lines = vec![format!(
     "{}:{}  {length}{}",
     ask.place_name,
@@ -412,9 +412,14 @@ async fn shared_with(call: &Calling) -> Result<Vec<Shared>, ClientFailure> {
   }
 }
 
+/// A file's length as a sentence says it.
+fn length_of(size: Option<u64>) -> String {
+  size.map_or("of unknown length".to_owned(), |whole| format!("{whole} bytes"))
+}
+
 /// The sentence saying a file's bytes are no text: the road out is `saveTo`.
 fn not_text(ask: &ReadAsk, size: Option<u64>) -> String {
-  let length = size.map_or("of unknown length".to_owned(), |whole| format!("{whole} bytes"));
+  let length = length_of(size);
 
   format!(
     "the file at {} is not text ({length}), so its bytes are not carried into the conversation: name saveTo to \
@@ -433,15 +438,10 @@ fn as_text(bytes: &[u8], whole: bool) -> Option<String> {
 
   // An error of no length is a sequence that would go on past the bytes held: the cut, not the file.
   if !whole && error.error_len().is_none() {
-    return Some(text_of(&bytes[..error.valid_up_to()]));
+    return std::str::from_utf8(&bytes[..error.valid_up_to()]).ok().map(str::to_owned);
   }
 
   None
-}
-
-/// Bytes read as text, which stands whole where `as_text` asked for it.
-fn text_of(bytes: &[u8]) -> String {
-  std::str::from_utf8(bytes).map(str::to_owned).unwrap_or_default()
 }
 
 /// A text, held to what reads at once; the whole of it stands in the answer beside the reading.

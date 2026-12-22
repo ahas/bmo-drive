@@ -8,12 +8,15 @@ use sqlx::sqlite::SqliteRow;
 use sqlx::{Row, SqlitePool};
 
 use super::change::kind_of;
-use super::shares::{kind_read, kind_text};
+use super::rows::{cut_page, one_more, store_failed};
 use super::zip::entry_name;
-use super::{Kind, Within, places_of};
+use super::{Within, places_of, share_kind};
 use crate::events::now_ms;
 use crate::http::{Call, Refused, Route, answer};
 use crate::wire::{Bookmark, BookmarkPage, BookmarkRequest, BookmarksQuery, ShareKind};
+
+// What a refusal calls the rows this module reads and writes.
+const STORE: &str = "the bookmark store";
 
 // How many bookmarks a page carries where none is asked, and the most it may.
 const PAGE: u64 = 100;
@@ -26,10 +29,6 @@ macro_rules! select {
   };
 }
 
-fn store_failed(error: sqlx::Error) -> Refused {
-  Refused::failed(format!("the bookmark store could not be read or written: {error}"))
-}
-
 fn of_row(row: &SqliteRow) -> Result<Bookmark, sqlx::Error> {
   let place: String = row.try_get("place")?;
   let path: String = row.try_get("path")?;
@@ -40,7 +39,7 @@ fn of_row(row: &SqliteRow) -> Result<Bookmark, sqlx::Error> {
     name: entry_name(&place, &Within::read(&path).unwrap_or_default()),
     place_name: place,
     path,
-    kind: kind_read(&kind)
+    kind: ShareKind::of_word(&kind)
       .ok_or_else(|| sqlx::Error::Decode(format!("no kind of bookmark: {kind}").into()))?,
     created_at: row.try_get("created_at")?,
   })
@@ -53,9 +52,9 @@ async fn of_entry(store: &SqlitePool, owner: &str, place: &str, path: &str) -> R
     .bind(path)
     .fetch_one(store)
     .await
-    .map_err(store_failed)?;
+    .map_err(store_failed(STORE))?;
 
-  of_row(&row).map_err(store_failed)
+  of_row(&row).map_err(store_failed(STORE))
 }
 
 /// The asking owner's bookmarks, the newest first.
@@ -72,15 +71,13 @@ impl Route for BookmarksList {
     let rows = sqlx::query(select!("WHERE owner = $1 AND id < $2 ORDER BY id DESC LIMIT $3"))
       .bind(owner.key)
       .bind(query.after.unwrap_or(i64::MAX))
-      .bind(i64::try_from(limit + 1).unwrap_or(i64::MAX))
+      .bind(one_more(limit))
       .fetch_all(call.standing().store.pool())
       .await
-      .map_err(store_failed)?;
+      .map_err(store_failed(STORE))?;
     let mut items: Vec<Bookmark> =
-      rows.iter().map(of_row).collect::<Result<_, _>>().map_err(store_failed)?;
-    let more = items.len() as u64 > limit;
-
-    items.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+      rows.iter().map(of_row).collect::<Result<_, _>>().map_err(store_failed(STORE))?;
+    let more = cut_page(&mut items, limit);
 
     Ok(answer(StatusCode::OK, BookmarkPage { items, more }))
   }
@@ -102,13 +99,8 @@ impl Route for BookmarksCreate {
     let standing = call.standing();
     let within = Within::read(&asked.path)?;
     let places = places_of(&asked.place_name, &owner, standing, false).await?;
-    let kind = match kind_of(places.place(&asked.place_name)?, &within).await? {
-      Kind::File => ShareKind::File,
-      Kind::Folder => ShareKind::Folder,
-      Kind::Other => {
-        return Err(Refused::rule("not-bookmarkable", "only a file or a folder can be bookmarked"));
-      }
-    };
+    let kind = share_kind(kind_of(places.place(&asked.place_name)?, &within).await?)
+      .ok_or_else(|| Refused::rule("not-bookmarkable", "only a file or a folder can be bookmarked"))?;
     let store = standing.store.pool();
     let path = within.joined();
     let made = sqlx::query(
@@ -118,11 +110,11 @@ impl Route for BookmarksCreate {
     .bind(owner.key.as_str())
     .bind(asked.place_name.as_str())
     .bind(path.as_str())
-    .bind(kind_text(kind))
+    .bind(kind.word())
     .bind(now_ms())
     .execute(store)
     .await
-    .map_err(store_failed)?
+    .map_err(store_failed(STORE))?
     .rows_affected()
       > 0;
     let bookmark = of_entry(store, &owner.key, &asked.place_name, &path).await?;
@@ -149,7 +141,7 @@ impl Route for BookmarkDelete {
       .bind(owner.key)
       .execute(call.standing().store.pool())
       .await
-      .map_err(store_failed)?
+      .map_err(store_failed(STORE))?
       .rows_affected();
 
     if removed == 0 {

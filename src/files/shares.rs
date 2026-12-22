@@ -11,10 +11,11 @@ use axum::response::{IntoResponse, Response};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::RngCore;
-use sqlx::sqlite::{SqliteArguments, SqliteRow};
-use sqlx::{Row, Sqlite, SqlitePool};
+use sqlx::sqlite::SqliteRow;
+use sqlx::{Row, SqlitePool};
 
 use super::change::kind_of;
+use super::rows::{Statement, cut_page, one_more, store_failed};
 use super::zip::{entry_name, zip_answer};
 use super::{Kind, Place, Span, Within, asked_range, is_folder, places_of, read_answer, sha256_hex};
 use crate::access::{VIEWER, unchecked};
@@ -24,27 +25,15 @@ use crate::http::{Call, Class, Refused, Route, Standing, answer};
 use crate::owner::Owner;
 use crate::wire::{Share, ShareKey, ShareKind, SharePage, ShareRequest, SharesQuery};
 
+// What a refusal calls the rows this module reads and writes.
+const STORE: &str = "the share store";
+
 // How many random bytes a token carries.
 const TOKEN_BYTES: usize = 32;
 
 // How many links a page carries where none is asked, and the most it may.
 const PAGE: u64 = 100;
 const PAGE_MOST: u64 = 1000;
-
-pub(super) fn kind_text(kind: ShareKind) -> &'static str {
-  match kind {
-    ShareKind::File => "file",
-    ShareKind::Folder => "folder",
-  }
-}
-
-pub(super) fn kind_read(text: &str) -> Option<ShareKind> {
-  match text {
-    "file" => Some(ShareKind::File),
-    "folder" => Some(ShareKind::Folder),
-    _ => None,
-  }
-}
 
 /// One row of the share table.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,7 +61,7 @@ impl Link {
       owner: row.try_get("owner")?,
       place: row.try_get("place")?,
       path: row.try_get("path")?,
-      kind: kind_read(&kind)
+      kind: ShareKind::of_word(&kind)
         .ok_or_else(|| sqlx::Error::Decode(format!("no kind of link: {kind}").into()))?,
       actor: row.try_get("created_by")?,
       created_at: row.try_get("created_at")?,
@@ -113,23 +102,16 @@ macro_rules! select {
   };
 }
 
-/// A statement over the store with its values bound.
-type Statement = sqlx::query::Query<'static, Sqlite, SqliteArguments<'static>>;
-
-fn store_failed(error: sqlx::Error) -> Refused {
-  Refused::failed(format!("the share store could not be read or written: {error}"))
-}
-
 /// The links a statement reads.
 async fn read(store: &SqlitePool, statement: Statement) -> Result<Vec<Link>, Refused> {
-  let rows = statement.fetch_all(store).await.map_err(store_failed)?;
+  let rows = statement.fetch_all(store).await.map_err(store_failed(STORE))?;
 
-  rows.iter().map(Link::of_row).collect::<Result<_, _>>().map_err(store_failed)
+  rows.iter().map(Link::of_row).collect::<Result<_, _>>().map_err(store_failed(STORE))
 }
 
 /// How many rows a statement changed.
 async fn write(store: &SqlitePool, statement: Statement) -> Result<u64, Refused> {
-  Ok(statement.execute(store).await.map_err(store_failed)?.rows_affected())
+  Ok(statement.execute(store).await.map_err(store_failed(STORE))?.rows_affected())
 }
 
 /// A token drawn again until it opens on anything but a dash, which a command line handed the token
@@ -209,7 +191,7 @@ async fn kept_or_made(store: &SqlitePool, link: Link) -> Result<(Link, bool), Re
   .bind(link.owner.clone())
   .bind(link.place.clone())
   .bind(link.path.clone())
-  .bind(kind_text(link.kind))
+  .bind(link.kind.word())
   .bind(link.actor)
   .bind(link.created_at)
   .bind(link.expires_at);
@@ -337,11 +319,9 @@ impl Route for SharesList {
     ))
     .bind(owner.key)
     .bind(query.after.unwrap_or(i64::MAX))
-    .bind(i64::try_from(limit + 1).unwrap_or(i64::MAX));
+    .bind(one_more(limit));
     let mut links = read(standing.store.pool(), statement).await?;
-    let more = links.len() as u64 > limit;
-
-    links.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+    let more = cut_page(&mut links, limit);
 
     let address = &standing.settings.share.address;
     let items = links.iter().map(|link| link.share(address)).collect();

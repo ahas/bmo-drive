@@ -12,25 +12,29 @@ use std::sync::Arc;
 
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
-use sqlx::sqlite::{SqliteArguments, SqliteRow};
-use sqlx::{Row, Sqlite, SqlitePool};
+use sqlx::sqlite::SqliteRow;
+use sqlx::{Row, SqlitePool};
 
 use super::change::kind_of;
-use super::shares::{kind_read, kind_text, standing_entry};
+use super::rows::{Statement, cut_page, one_more, store_failed};
+use super::shares::standing_entry;
 use super::zip::entry_name;
 use super::{
-  Kind, Places, Span, Within, asked_range, is_folder, listed_page, not_folder, not_found, places_of,
-  read_answer,
+  Places, Span, Within, asked_range, is_folder, listed_page, not_folder, not_found, places_of, read_answer,
+  share_kind,
 };
 use crate::access::{self, MEMBER};
 use crate::clients::web::Tuple;
 use crate::events::now_ms;
 use crate::http::{Call, Refused, Route, Standing, answer};
-use crate::owner::Owner;
+use crate::owner::{KEY_MOST, Owner};
 use crate::wire::{
   EntriesQuery, MemberShare, MemberShareChange, MemberSharePage, MemberShareRequest, MemberSharesQuery,
   ShareKind, SharePermission, Shared, SharedContentQuery, SharedPage, SharedQuery,
 };
+
+// What a refusal calls the rows this module reads and writes.
+const STORE: &str = "the share store";
 
 // How many member shares of one entry a page carries where none is asked, how many shared with an owner,
 // and the most either may.
@@ -38,9 +42,8 @@ const ENTRY_PAGE: u64 = 1000;
 const SHARED_PAGE: u64 = 100;
 const PAGE_MOST: u64 = 1000;
 
-// The most members one asking shares with, and the longest key it takes, in characters, as an owner key.
+// The most members one asking shares with.
 const USERS_MOST: usize = 1000;
-const KEY_MOST: usize = 200;
 
 /// One row of the member share table.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,7 +68,7 @@ impl Grant {
       owner: row.try_get("owner")?,
       place: row.try_get("place")?,
       path: row.try_get("path")?,
-      kind: kind_read(&kind)
+      kind: ShareKind::of_word(&kind)
         .ok_or_else(|| sqlx::Error::Decode(format!("no kind of member share: {kind}").into()))?,
       member: row.try_get("member")?,
       created_at: row.try_get("created_at")?,
@@ -107,18 +110,11 @@ macro_rules! select {
   };
 }
 
-/// A statement over the store with its values bound.
-type Statement = sqlx::query::Query<'static, Sqlite, SqliteArguments<'static>>;
-
-fn store_failed(error: sqlx::Error) -> Refused {
-  Refused::failed(format!("the share store could not be read or written: {error}"))
-}
-
 /// The member shares a statement reads.
 async fn read(store: &SqlitePool, statement: Statement) -> Result<Vec<Grant>, Refused> {
-  let rows = statement.fetch_all(store).await.map_err(store_failed)?;
+  let rows = statement.fetch_all(store).await.map_err(store_failed(STORE))?;
 
-  rows.iter().map(Grant::of_row).collect::<Result<_, _>>().map_err(store_failed)
+  rows.iter().map(Grant::of_row).collect::<Result<_, _>>().map_err(store_failed(STORE))
 }
 
 /// The relation object of member share `id`.
@@ -217,11 +213,9 @@ impl Route for MemberSharesList {
     .bind(query.place_name)
     .bind(within.joined())
     .bind(query.after.unwrap_or(0))
-    .bind(i64::try_from(limit + 1).unwrap_or(i64::MAX));
+    .bind(one_more(limit));
     let mut grants = read(call.standing().store.pool(), statement).await?;
-    let more = grants.len() as u64 > limit;
-
-    grants.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+    let more = cut_page(&mut grants, limit);
 
     let items = grants.iter().map(Grant::member_share).collect();
 
@@ -258,7 +252,7 @@ impl Route for MemberSharesCreate {
       .bind(asked.place_name.clone())
       .bind(path.clone());
     let before: BTreeSet<i64> = read(store, standing_before).await?.iter().map(|grant| grant.id).collect();
-    let mut writing = store.begin().await.map_err(store_failed)?;
+    let mut writing = store.begin().await.map_err(store_failed(STORE))?;
 
     for member in &members {
       sqlx::query(
@@ -268,15 +262,15 @@ impl Route for MemberSharesCreate {
       .bind(owner.key.clone())
       .bind(asked.place_name.clone())
       .bind(path.clone())
-      .bind(kind_text(kind))
+      .bind(kind.word())
       .bind(member.clone())
       .bind(at)
       .execute(&mut *writing)
       .await
-      .map_err(store_failed)?;
+      .map_err(store_failed(STORE))?;
     }
 
-    writing.commit().await.map_err(store_failed)?;
+    writing.commit().await.map_err(store_failed(STORE))?;
 
     let statement = sqlx::query(select!("WHERE owner = $1 AND place = $2 AND path = $3 ORDER BY id"))
       .bind(owner.key)
@@ -366,7 +360,7 @@ impl Route for MemberShareDelete {
       .bind(id)
       .execute(standing.store.pool())
       .await
-      .map_err(store_failed)?;
+      .map_err(store_failed(STORE))?;
 
     Ok(StatusCode::NO_CONTENT.into_response())
   }
@@ -388,11 +382,9 @@ impl Route for SharedList {
     let statement = sqlx::query(select!("WHERE member = $1 AND id < $2 ORDER BY id DESC LIMIT $3"))
       .bind(owner.key.clone())
       .bind(query.after.unwrap_or(i64::MAX))
-      .bind(i64::try_from(limit + 1).unwrap_or(i64::MAX));
+      .bind(one_more(limit));
     let mut grants = read(call.standing().store.pool(), statement).await?;
-    let more = grants.len() as u64 > limit;
-
-    grants.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+    let more = cut_page(&mut grants, limit);
 
     let items = held(call.standing(), &owner, grants).await?.iter().map(Grant::shared).collect();
 
@@ -415,11 +407,7 @@ pub(super) async fn granted(
   let sharer = Owner::of_key(grant.owner.clone());
   let top = Within::read(&grant.path)?;
   let places = places_of(&grant.place, &sharer, standing, false).await?;
-  let kind = match kind_of(places.place(&grant.place)?, &top).await? {
-    Kind::File => Some(ShareKind::File),
-    Kind::Folder => Some(ShareKind::Folder),
-    Kind::Other => None,
-  };
+  let kind = share_kind(kind_of(places.place(&grant.place)?, &top).await?);
 
   if kind != Some(grant.kind) {
     return Err(Refused::not_found("the shared entry no longer stands at its path"));

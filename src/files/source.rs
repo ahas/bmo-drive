@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::{Kind, Span, Within, entry_at, places_of};
 use crate::http::{Call, Class, Refused, Route, answer};
-use crate::owner::Owner;
+use crate::owner::{KEY_MOST, Owner};
 
 use super::space::SPACE;
 
@@ -27,7 +27,7 @@ fn reader(call: &Call) -> Result<Owner, Refused> {
   let key = key.ok_or_else(|| {
     Refused::new(StatusCode::FORBIDDEN, "forbidden", "the call names no reader in Owner-Key")
   })?;
-  if key.chars().count() > 200 {
+  if key.chars().count() > KEY_MOST {
     return Err(Refused::new(
       StatusCode::BAD_REQUEST,
       "bad-request",

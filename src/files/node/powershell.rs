@@ -11,7 +11,9 @@ use base64::engine::general_purpose::STANDARD;
 
 use super::super::Span;
 use super::super::drives::Drive;
-use super::shell::{Op, Rooted, Shell, Source, WINDOWS_DRIVES, code, encoded_command, read_windows_drives};
+use super::shell::{
+  Op, Rooted, Shell, Source, WINDOWS_DRIVES, code, encoded_command, read_windows_drives, split,
+};
 use crate::settings::WindowsProtect;
 
 /// Windows PowerShell, with the protected locations its scripts hold every change to.
@@ -117,14 +119,6 @@ function Guard([string]$p) {{
 "#,
       root = text(root),
     )
-  }
-}
-
-/// The folder's names and the entry's own name of a path.
-fn split(names: &[String]) -> (&[String], &str) {
-  match names.split_last() {
-    Some((last, folder)) => (folder, last.as_str()),
-    None => (&[], ""),
   }
 }
 

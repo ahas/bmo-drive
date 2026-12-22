@@ -307,6 +307,25 @@ pub enum ShareKind {
   Folder,
 }
 
+impl ShareKind {
+  /// The word a row, a command's line and a tool's answer name it by.
+  pub(crate) fn word(self) -> &'static str {
+    match self {
+      Self::File => "file",
+      Self::Folder => "folder",
+    }
+  }
+
+  /// The kind `word` names.
+  pub(crate) fn of_word(word: &str) -> Option<Self> {
+    match word {
+      "file" => Some(Self::File),
+      "folder" => Some(Self::Folder),
+      _ => None,
+    }
+  }
+}
+
 /// One live share link. It carries its token, which is the whole of the link.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

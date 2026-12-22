@@ -38,7 +38,7 @@ impl Place for Volume {
   fn make_folder<'a>(&'a self, within: &'a Within) -> Pending<'a, ()> {
     let (mount, within, volume) = (PathBuf::from(&self.mount), within.clone(), self.clone());
 
-    Box::pin(changing(move || {
+    Box::pin(blocking(move || {
       let made = volume.landing(&mount, &within)?;
 
       fs::create_dir(&made).map_err(|why| change_refusal(&why))
@@ -53,7 +53,7 @@ impl Place for Volume {
     let (mount, within, volume, name) =
       (PathBuf::from(&self.mount), within.clone(), self.clone(), name.to_owned());
 
-    Box::pin(changing(move || {
+    Box::pin(blocking(move || {
       let from = volume.standing(&mount, &within)?;
       let to = volume.landing(&mount, &within.sibling(&name))?;
 
@@ -68,13 +68,13 @@ impl Place for Volume {
   fn remove<'a>(&'a self, within: &'a Within) -> Pending<'a, ()> {
     let (mount, within, volume) = (PathBuf::from(&self.mount), within.clone(), self.clone());
 
-    Box::pin(changing(move || remove_entry(&volume.standing(&mount, &within)?)))
+    Box::pin(blocking(move || remove_entry(&volume.standing(&mount, &within)?)))
   }
 
   fn copy_here<'a>(&'a self, from: &'a Within, to: &'a Within, moving: bool) -> Pending<'a, ()> {
     let (mount, from, to, volume) = (PathBuf::from(&self.mount), from.clone(), to.clone(), self.clone());
 
-    Box::pin(changing(move || {
+    Box::pin(blocking(move || {
       let source = if moving { volume.standing(&mount, &from)? } else { entry_of(&mount, &from)? };
       let target = volume.landing(&mount, &to)?;
 
@@ -158,11 +158,6 @@ fn change_refusal(error: &io::Error) -> Refused {
   }
 }
 
-/// A change on the disk, done off the answering threads and run until it ends.
-async fn changing(work: impl FnOnce() -> Result<(), Refused> + Send + 'static) -> Result<(), Refused> {
-  tokio::task::spawn_blocking(work).await.map_err(Refused::failed)?
-}
-
 /// An entry taken away: a folder with everything in it, a link as the link it is.
 fn remove_entry(entry: &Path) -> Result<(), Refused> {
   let meta = fs::symlink_metadata(entry).map_err(|why| io_refusal(&why))?;
@@ -197,13 +192,7 @@ fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
 /// A file written as it streams in, beside its final name until all of it has arrived; one standing
 /// there already is replaced.
 async fn write(volume: Volume, mount: PathBuf, within: Within, upload: Upload) -> Result<(), Refused> {
-  let landing = {
-    let (volume, mount, within) = (volume.clone(), mount.clone(), within.clone());
-
-    tokio::task::spawn_blocking(move || volume.landing(&mount, &within))
-      .await
-      .map_err(Refused::failed)??
-  };
+  let landing = blocking(move || volume.landing(&mount, &within)).await?;
 
   if landing.is_dir() {
     return Err(Refused::rule("folder-taken", "a folder of that name stands where the file is to go"));

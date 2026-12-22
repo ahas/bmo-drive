@@ -7,7 +7,7 @@ use clap::Args;
 use crate::client::{ClientFailure, DriveClient};
 use crate::events::now_ms;
 use crate::settings::Settings;
-use crate::wire::{MachineQuery, Share, ShareKind, ShareRequest, SharesQuery};
+use crate::wire::{MachineQuery, Share, ShareRequest, SharesQuery};
 
 /// What `bmo-drive nouns` prints: each noun it carries, marked to run on the machine the service
 /// stands on, since its links are of that machine's files.
@@ -60,13 +60,9 @@ fn lines_of(share: &Share) -> Vec<String> {
     .expires_at
     .and_then(chrono::DateTime::from_timestamp_millis)
     .map_or_else(|| "no expiry".to_owned(), |at| format!("until {}", at.format("%Y-%m-%dT%H:%M:%S%.3fZ")));
-  let kind = match share.kind {
-    ShareKind::File => "file",
-    ShareKind::Folder => "folder",
-  };
 
   vec![
-    format!("file-share: {kind} {} {path}, {expiry}", share.place_name),
+    format!("file-share: {} {} {path}, {expiry}", share.kind.word(), share.place_name),
     format!("page: {}", share.url),
     format!("token: {}", share.token),
   ]

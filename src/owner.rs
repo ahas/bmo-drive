@@ -8,7 +8,7 @@ use crate::http::Refused;
 pub const OWNER_KEY: &str = "owner-key";
 
 // The longest key the service takes, in characters.
-const KEY_MOST: usize = 200;
+pub(crate) const KEY_MOST: usize = 200;
 
 /// One owner, by its key.
 #[derive(Clone, Debug, PartialEq, Eq)]

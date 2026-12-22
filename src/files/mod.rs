@@ -13,6 +13,7 @@ mod node;
 mod office;
 mod order;
 mod reach;
+mod rows;
 pub mod shares;
 mod source;
 mod space;
@@ -52,12 +53,21 @@ use crate::owner::Owner;
 pub(crate) use crate::wire::EntryKind as Kind;
 use crate::wire::{
   self, ContentQuery, EntriesQuery, EntryPage, EntrySort, ListedNode, MachineQuery, NodePage, NodesQuery,
-  PlacePage, PlacesQuery, SortOrder,
+  PlacePage, PlacesQuery, ShareKind, SortOrder,
 };
 use drives::Drive;
 use garage::Garage;
 use guard::Guard;
 use space::{Room, SPACE, Space, kept_name, space_place};
+
+/// What a share or a bookmark calls an entry of `kind`; none where it is neither a file nor a folder.
+fn share_kind(kind: Kind) -> Option<ShareKind> {
+  match kind {
+    Kind::File => Some(ShareKind::File),
+    Kind::Folder => Some(ShareKind::Folder),
+    Kind::Other => None,
+  }
+}
 
 /// What one of a place's answers is still waiting on.
 type Pending<'a, T> = Pin<Box<dyn Future<Output = Result<T, Refused>> + Send + 'a>>;

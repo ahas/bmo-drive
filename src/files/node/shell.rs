@@ -23,6 +23,14 @@ pub mod code {
   pub const LOOPED: i32 = 12;
 }
 
+/// A path split into its folder's names and its own name.
+pub(super) fn split(names: &[String]) -> (&[String], &str) {
+  match names.split_last() {
+    Some((last, folder)) => (folder, last.as_str()),
+    None => (&[], ""),
+  }
+}
+
 /// What a code a script ended with says, where it is one of the codes above.
 pub fn refusal_of(code: i32) -> Option<Refused> {
   Some(match code {

@@ -5,7 +5,6 @@
 use axum::body::Bytes;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use reqwest::{Method, RequestBuilder, Response, StatusCode, header};
-use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::clients::under_key;
@@ -189,10 +188,6 @@ impl DriveClient {
       .map_err(|why| ClientFailure::Unread(why.to_string()))
   }
 
-  fn with_query(request: RequestBuilder, query: &impl Serialize) -> RequestBuilder {
-    request.query(query)
-  }
-
   fn entry_path(place_name: &str, entry_path: &str) -> String {
     format!("/places/{}/entries/{}", segment(place_name), segment(entry_path))
   }
@@ -206,7 +201,7 @@ impl DriveClient {
   pub async fn events(&self, query: &EventsQuery) -> Result<EventPage, ClientFailure> {
     let request = self.request(Method::GET, "/events").header(header::ACCEPT, "application/json");
 
-    self.read(Self::with_query(request, query)).await
+    self.read(request.query(query)).await
   }
 
   /// `GET /owner`.
@@ -233,24 +228,24 @@ impl DriveClient {
 
   /// `GET /places`.
   pub async fn places(&self, query: &PlacesQuery) -> Result<PlacePage, ClientFailure> {
-    self.read(Self::with_query(self.request(Method::GET, "/places"), query)).await
+    self.read(self.request(Method::GET, "/places").query(query)).await
   }
 
   /// `GET /machine`.
   pub async fn machine(&self, query: &MachineQuery) -> Result<Machine, ClientFailure> {
-    self.read(Self::with_query(self.request(Method::GET, "/machine"), query)).await
+    self.read(self.request(Method::GET, "/machine").query(query)).await
   }
 
   /// `GET /nodes`.
   pub async fn nodes(&self, query: &NodesQuery) -> Result<NodePage, ClientFailure> {
-    self.read(Self::with_query(self.request(Method::GET, "/nodes"), query)).await
+    self.read(self.request(Method::GET, "/nodes").query(query)).await
   }
 
   /// `GET /places/{placeName}/entries`.
   pub async fn entries(&self, place_name: &str, query: &EntriesQuery) -> Result<EntryPage, ClientFailure> {
     let path = format!("/places/{}/entries", segment(place_name));
 
-    self.read(Self::with_query(self.request(Method::GET, &path), query)).await
+    self.read(self.request(Method::GET, &path).query(query)).await
   }
 
   /// `GET /places/{placeName}/entries/{entryPath}`.
@@ -288,7 +283,7 @@ impl DriveClient {
   ) -> Result<Content, ClientFailure> {
     let path = format!("{}/content", Self::entry_path(place_name, entry_path));
 
-    self.content_of(Self::with_query(self.request(Method::GET, &path), query), range).await
+    self.content_of(self.request(Method::GET, &path).query(query), range).await
   }
 
   /// `PUT /places/{placeName}/entries/{entryPath}/content`, `bytes` the file's whole content.
@@ -300,7 +295,9 @@ impl DriveClient {
     bytes: Vec<u8>,
   ) -> Result<Entry, ClientFailure> {
     let path = format!("{}/content", Self::entry_path(place_name, entry_path));
-    let request = Self::with_query(self.request(Method::PUT, &path), query)
+    let request = self
+      .request(Method::PUT, &path)
+      .query(query)
       .header(header::CONTENT_TYPE, "application/octet-stream")
       .body(bytes);
 
@@ -338,7 +335,7 @@ impl DriveClient {
 
   /// `GET /shares`.
   pub async fn shares(&self, query: &SharesQuery) -> Result<SharePage, ClientFailure> {
-    self.read(Self::with_query(self.request(Method::GET, "/shares"), query)).await
+    self.read(self.request(Method::GET, "/shares").query(query)).await
   }
 
   /// `POST /shares`: the link made, or the live one already standing for the entry.
@@ -372,7 +369,7 @@ impl DriveClient {
 
   /// `GET /bookmarks`.
   pub async fn bookmarks(&self, query: &BookmarksQuery) -> Result<BookmarkPage, ClientFailure> {
-    self.read(Self::with_query(self.request(Method::GET, "/bookmarks"), query)).await
+    self.read(self.request(Method::GET, "/bookmarks").query(query)).await
   }
 
   /// `POST /bookmarks`: the bookmark made, or the one already standing for the entry.
@@ -387,7 +384,7 @@ impl DriveClient {
 
   /// `GET /member-shares`.
   pub async fn member_shares(&self, query: &MemberSharesQuery) -> Result<MemberSharePage, ClientFailure> {
-    self.read(Self::with_query(self.request(Method::GET, "/member-shares"), query)).await
+    self.read(self.request(Method::GET, "/member-shares").query(query)).await
   }
 
   /// `POST /member-shares`: the member shares of the users asked, made now or already standing.
@@ -419,13 +416,13 @@ impl DriveClient {
 
   /// `GET /shared`.
   pub async fn shared(&self, query: &SharedQuery) -> Result<SharedPage, ClientFailure> {
-    self.read(Self::with_query(self.request(Method::GET, "/shared"), query)).await
+    self.read(self.request(Method::GET, "/shared").query(query)).await
   }
 
   /// `GET /shared/{id}/entries`.
   pub async fn shared_entries(&self, id: i64, query: &EntriesQuery) -> Result<EntryPage, ClientFailure> {
     self
-      .read(Self::with_query(self.request(Method::GET, &format!("/shared/{id}/entries")), query))
+      .read(self.request(Method::GET, &format!("/shared/{id}/entries")).query(query))
       .await
   }
 
@@ -436,7 +433,7 @@ impl DriveClient {
     query: &SharedContentQuery,
     range: Option<ByteRange>,
   ) -> Result<Content, ClientFailure> {
-    let request = Self::with_query(self.request(Method::GET, &format!("/shared/{id}/content")), query);
+    let request = self.request(Method::GET, &format!("/shared/{id}/content")).query(query);
 
     self.content_of(request, range).await
   }

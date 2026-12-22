@@ -195,6 +195,36 @@ async fn arrived(
   Ok(entry)
 }
 
+/// Room made for one entry to stand at `at` of the place `id`: its name settled against what its folder holds as
+/// `conflict` asks, what gives way taken away and told as an event. Where it is to stand, nowhere where it is
+/// skipped, or the names refused as taken.
+async fn give_way(
+  events: &Events,
+  owner: &Owner,
+  place: &dyn Place,
+  id: &str,
+  at: &Within,
+  folder: bool,
+  conflict: Conflict,
+) -> Result<Result<Option<Within>, Vec<String>>, Refused> {
+  let (into, name) = at.split().ok_or_else(place_top)?;
+  let landing = match settle(standing_in(place, &into).await?, &[(name.to_owned(), folder)], conflict) {
+    Ok(landings) => landings.into_iter().next(),
+    Err(names) => return Ok(Err(names)),
+  };
+  let landed = match landing {
+    Some(Landing::New(name)) => name,
+    Some(Landing::Replacing(name, _)) => {
+      place.remove(&into.child(&name)).await?;
+      deleted(events, owner, id, &into.child(&name)).await;
+      name
+    }
+    Some(Landing::Skipped) | None => return Ok(Ok(None)),
+  };
+
+  Ok(Ok(Some(into.child(&landed))))
+}
+
 /// An entry given a new path in its own place: a new name in its folder, or a folder of its own.
 pub struct EntryMoveRoute;
 
@@ -234,25 +264,15 @@ impl Route for EntryMoveRoute {
     }
 
     let folder = kind_of(place, &source).await? == Kind::Folder;
-    let landing =
-      match settle(standing_in(place, &to_folder).await?, &[(name.to_owned(), folder)], conflict) {
-        Ok(landings) => landings.into_iter().next(),
-        Err(names) => return Ok(conflict_answer(names)),
-      };
     let events = &call.standing().events;
-    let landed = match landing {
-      Some(Landing::New(name)) => name,
-      Some(Landing::Replacing(name, _)) => {
-        place.remove(&to_folder.child(&name)).await?;
-        deleted(events, &owner, &id, &to_folder.child(&name)).await;
-        name
-      }
-      Some(Landing::Skipped) | None => return Err(Refused::failed("the move landed nowhere")),
+    let at = match give_way(events, &owner, place, &id, &target, folder, conflict).await? {
+      Ok(Some(at)) => at,
+      Ok(None) => return Err(Refused::failed("the move landed nowhere")),
+      Err(names) => return Ok(conflict_answer(names)),
     };
-    let at = to_folder.child(&landed);
 
     if from_folder == to_folder {
-      place.rename(&source, &landed).await?;
+      place.rename(&source, at.last().unwrap_or_default()).await?;
     } else {
       place.copy_here(&source, &at, true).await?;
     }
@@ -407,24 +427,14 @@ impl Route for FoldersCreate {
     let asked: FolderRequest = call.body().await?;
     let within = entry_path(&asked.path)?;
     let conflict = asked.conflict.unwrap_or(Conflict::Refuse);
-    let (folder, name) = within.split().ok_or_else(place_top)?;
     let places = places_of(&id, &owner, call.standing(), false).await?;
     let place = places.place(&id)?;
-    let landing = match settle(standing_in(place, &folder).await?, &[(name.to_owned(), true)], conflict) {
-      Ok(landings) => landings.into_iter().next(),
+    let events = &call.standing().events;
+    let at = match give_way(events, &owner, place, &id, &within, true, conflict).await? {
+      Ok(Some(at)) => at,
+      Ok(None) => return Ok(answer(StatusCode::OK, entry_at(place, &within).await?)),
       Err(names) => return Ok(conflict_answer(names)),
     };
-    let events = &call.standing().events;
-    let landed = match landing {
-      Some(Landing::New(name)) => name,
-      Some(Landing::Replacing(name, _)) => {
-        place.remove(&folder.child(&name)).await?;
-        deleted(events, &owner, &id, &folder.child(&name)).await;
-        name
-      }
-      Some(Landing::Skipped) | None => return Ok(answer(StatusCode::OK, entry_at(place, &within).await?)),
-    };
-    let at = folder.child(&landed);
 
     place.make_folder(&at).await?;
     forget_place_prefix(&id);

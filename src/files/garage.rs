@@ -89,11 +89,7 @@ fn own_dirs(config: &str) -> Vec<PathBuf> {
   let Ok(config) = toml::from_str::<Config>(config) else {
     return Vec::new();
   };
-  let data = match config.data_dir {
-    Some(DataDir::One(path)) => vec![path],
-    Some(DataDir::Several(paths)) => paths.into_iter().map(|one| one.path).collect(),
-    None => Vec::new(),
-  };
+  let data = config.data_dir.map(DataDir::paths).unwrap_or_default();
 
   data.into_iter().chain(config.metadata_dir).map(PathBuf::from).collect()
 }
@@ -111,6 +107,16 @@ struct DataPath {
   path: String,
 }
 
+impl DataDir {
+  /// Every data directory it names, in its order.
+  fn paths(self) -> Vec<String> {
+    match self {
+      Self::One(path) => vec![path],
+      Self::Several(paths) => paths.into_iter().map(|one| one.path).collect(),
+    }
+  }
+}
+
 const CONFIG_UNREADABLE: &str = "garage-config-unreadable";
 const AWS_CONFIG_UNREADABLE: &str = "aws-config-unreadable";
 
@@ -120,11 +126,7 @@ fn data_dir(config: &str) -> Result<Option<String>, Fault> {
     Fault::new(CONFIG_UNREADABLE, format!("Garage's configuration could not be read: {why}"))
   })?;
 
-  Ok(match config.data_dir {
-    Some(DataDir::One(path)) => Some(path),
-    Some(DataDir::Several(paths)) => paths.into_iter().next().map(|one| one.path),
-    None => None,
-  })
+  Ok(config.data_dir.and_then(|dirs| dirs.paths().into_iter().next()))
 }
 
 /// The drive a path stands on: the one holding the volume whose mount point is the longest that holds
@@ -579,7 +581,7 @@ fn copy_source(bucket: &str, key: &str) -> String {
 impl Garage {
   /// Where a path lands, to be changed: never in a bucket the settings protect.
   fn spot<'a>(&self, within: &'a Within) -> Result<Spot<'a>, Refused> {
-    let [bucket, key @ ..] = within.names.as_slice() else {
+    let Some(bucket) = within.names.first() else {
       return Err(protected());
     };
 
@@ -587,7 +589,7 @@ impl Garage {
       return Err(protected());
     }
 
-    Ok(if key.is_empty() { Spot::Bucket(bucket) } else { Spot::Key(bucket, key.join("/")) })
+    Spot::read(within)
   }
 
   /// The keys that make up the entry at `key`: the object itself where it is one, else every object
