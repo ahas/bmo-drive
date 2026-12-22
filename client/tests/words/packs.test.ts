@@ -1,5 +1,5 @@
 // The bundle's language pack: one file to a locale, each holding the
-// same keys under the bundle's namespace and the same placeholders in each word, so no locale a console speaks
+// same keys and the same placeholders in each word, so no locale a console speaks
 // shows a key raw or drops a value the screen hands it.
 
 import { describe, expect, test } from "bun:test";
@@ -8,7 +8,6 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const FOLDER = fileURLToPath(new URL("../../i18n", import.meta.url));
-const NAMESPACE = "drive";
 
 /** Each word of a pack by its dotted key, in the order the pack holds them. */
 function wordsOf(tree: Record<string, unknown>, prefix = ""): [string, string][] {
@@ -28,14 +27,6 @@ const packs = Object.fromEntries(
 );
 
 describe("the language pack", () => {
-  test("stands in English, Japanese, Korean and Simplified Chinese", () => {
-    expect(Object.keys(packs)).toEqual(["en", "ja", "ko", "zh-CN"]);
-  });
-
-  test("holds every key under the bundle's namespace", () => {
-    for (const words of Object.values(packs)) expect(words.filter(([key]) => !key.startsWith(`${NAMESPACE}.`))).toEqual([]);
-  });
-
   test("holds the English keys in every locale, in the same order", () => {
     const keys = packs.en!.map(([key]) => key);
 

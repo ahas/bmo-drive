@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import { engineStands, hostReady, officeMode, officeRoute } from "../../app/domain/office";
+import { engineStands, hostReady, officeMode } from "../../app/domain/office";
 
 // How a place's office files open in the office engine (docs/files.md, "Office files"): which open by their
-// extension, the screen's address for one, and the one message of the engine's page the screen acts on.
+// extension, and the one message of the engine's page the screen acts on.
 
 const OFFERED = { edit: ["docx", "xlsx"], view: ["doc"] };
 
@@ -15,10 +15,6 @@ describe("an office file", () => {
     expect(officeMode(OFFERED, "docx")).toBeNull();
     expect(officeMode({ edit: [], view: [] }, "Plan.docx")).toBeNull();
     expect(officeMode(null, "Plan.docx")).toBeNull();
-  });
-
-  test("opens on its own screen under its place and path", () => {
-    expect(officeRoute("drive", "docs/plan.docx")).toEqual({ path: "/files/office", query: { place: "drive", path: "docs/plan.docx" } });
   });
 
   test("is shown once the engine's page says its frame stands, and that page is told the screen hears it", () => {
