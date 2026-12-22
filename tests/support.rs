@@ -28,7 +28,7 @@ pub(crate) const KEY_WEB: &str = "key-web";
 pub(crate) const KEY_AGENCY: &str = "key-agency";
 pub(crate) const KEY_PROJECT: &str = "key-project";
 pub(crate) const KEY_TESTBED: &str = "key-testbed";
-/// A unit the account service knows and the drive's design gives nothing.
+/// A unit the account service knows and the drive's design names in no line.
 pub(crate) const KEY_OTHER: &str = "key-other";
 
 /// A key the account service does not know.
@@ -80,9 +80,14 @@ impl Accounts {
       }
     }
 
+    let every = subject.starts_with("service:").then_some("service:*");
+
     [object, &kind].iter().any(|on| {
       relation == "act_for" && held.contains(&Tuple::of(subject, relation, on))
-        || holds(&held, &Tuple::of(subject, relation, on))
+        || [Some(subject), every]
+          .into_iter()
+          .flatten()
+          .any(|who| holds(&held, &Tuple::of(who, relation, on)))
     })
   }
 

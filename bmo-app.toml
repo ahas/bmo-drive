@@ -25,6 +25,17 @@ korean_ledger = "korean-ledger.json"
 settle = "settle-settings"
 personal_data_allowed = ["dev@ahas.io"]
 
+# What the drive tells the account service it offers (bmo-app-sdk's docs/attach.md); the skeleton states it as the
+# service starts.
+[attach]
+name = { en = "Drive", ko = "드라이브" }
+icon = "i-material-symbols-folder-open-outline"
+
+[[attach.links]]
+kind = "file"
+name = { en = "Drive file", ko = "드라이브 파일" }
+icon = "i-material-symbols-draft-outline"
+
 [console]
 project = "client"
 install = "bun install --frozen-lockfile"

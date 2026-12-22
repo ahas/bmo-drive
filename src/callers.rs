@@ -12,6 +12,8 @@ use crate::http::{Class, Refused, Standing};
 pub const SCREENS: &str = "drive/screen:*";
 /// The three reads of a project's source.
 pub const SOURCES: &str = "drive/source:*";
+/// The three reads of a linked entry, judged on the key alone.
+pub const LINK_READS: &str = "drive/link-read:root";
 /// The two reads a share link's holder makes.
 pub const LINKS: &str = "drive/link:*";
 /// The health route.
@@ -31,6 +33,7 @@ pub async fn admit(
   let (relation, object, owner) = match class {
     Class::Screens => (changing, SCREENS, owner),
     Class::Source => (VIEWER, SOURCES, owner),
+    Class::Linked => (VIEWER, LINK_READS, owner),
     Class::Link => (VIEWER, LINKS, None),
     Class::Health => (VIEWER, HEALTH, None),
   };
@@ -38,6 +41,13 @@ pub async fn admit(
     .filter(|owner| !owner.is_empty())
     .map(|owner| account_subject(owner).ok_or_else(|| refused("an owner key that is an account's id")))
     .transpose()?;
+  // A linked read names its reader, whom the key neither acts for nor shares the line with.
+  let person = if class == Class::Linked {
+    person.ok_or_else(|| refused("the reader's account in Owner-Key"))?;
+    None
+  } else {
+    person
+  };
   let asked = |person| standing.web.caller_holds(key, relation, object, person);
   let held = match person.as_deref() {
     None => asked(None).await,

@@ -61,6 +61,8 @@ pub enum Class {
   Screens,
   /// A read of a project's source, reached as the person `Owner-Key` names.
   Source,
+  /// A read of a linked entry, for the person `Owner-Key` names, the key judged alone.
+  Linked,
   /// A read a share link's holder makes, for no person.
   Link,
   /// The health route.

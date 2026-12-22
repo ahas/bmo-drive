@@ -1,4 +1,4 @@
-//! The drive as a project's source (docs/api.md, 「As a project's source」): the three reads answer the reader
+//! The drive as a project's source (docs/api.md, 「Linked files」): the three reads answer the reader
 //! `Owner-Key` names, over that reader's own space alone.
 
 use crate::support::{Stand, TOKEN, scratch, serve, settings};

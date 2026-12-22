@@ -1,7 +1,8 @@
 # What this unit's own design allows, declared to the account service under the unit's key every time it starts
 # (docs/api.md, 「Who calls」). Each line's object stands in this unit's own namespace. The classes of route a key
 # is judged on are `drive/screen:*` (every route of the screens and the tool), `drive/source:*` (the three reads of
-# a project's source), `drive/link:*` (the two reads a share link's holder makes), `drive/health:root` and the
+# a project's source), `drive/link-read:root` (the three reads of a linked entry), `drive/link:*` (the two reads a
+# share link's holder makes), `drive/health:root` and the
 # console's own standing; what a person reaches is judged on their space, the machines and the shares themselves.
 
 # The console acts for every signed-in person and relays the share page's reads.
@@ -54,6 +55,13 @@ subject = "service:project"
 relation = "viewer"
 object = "drive/source:*"
 why = "The project unit finds, resolves and reads a file or folder of the reader's space."
+
+# What attaches (bmo-app-sdk's docs/attach.md): any registered unit reads the files of the reader it names.
+[[relation]]
+subject = "service:*"
+relation = "viewer"
+object = "drive/link-read:root"
+why = "Any registered unit finds, resolves and reads a file or folder of the reader's space to link it."
 
 # Every signed-in person uses the screens and has their own files read as a project's source.
 [[relation]]

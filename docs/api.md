@@ -39,6 +39,7 @@ with what the drive's design (`relations.toml`, declared at start) gives the uni
 
 | routes | the key's unit holds | the person |
 |---|---|---|
+| `/links/*` | `viewer` on `drive/link-read:root`, asked of the key alone | named by `Owner-Key` |
 | `/project-source/*` | `viewer` on `drive/source:*` | named by `Owner-Key` |
 | `GET /shares/{token}` and its content | `viewer` on `drive/link:*` | none |
 | `GET /health` | `viewer` on `drive/health:root` | none |
@@ -46,7 +47,8 @@ with what the drive's design (`relations.toml`, declared at start) gives the uni
 | every other route | on `drive/screen:*`, `viewer` to read and `editor` to change | named by `Owner-Key` |
 
 - **The person** is the account id in `Owner-Key`: beside its own line above, the unit must act for them
-  (`act_for`) and they must hold the relation too. A key that is no account id is refused 403.
+  (`act_for`) and they must hold the relation too, except under `/links`, which judges the key alone. A key that
+  is no account id is refused 403.
 - **A key naming no person is never the platform:** it passes only where its unit holds the object itself, and a
   route that needs an owner still refuses it.
 - **A refusal** is 403 `forbidden`, for a key unknown to the account service or without the relation; 503
@@ -395,19 +397,19 @@ starts; an entry that fails once the zip has started ends the answer as broken.
   `{"COOLStatusCode": 1010}`. A file no longer at its path is not made again. A kept save writes the file as
   `PUT …/content` writes one over: the quota, the protected locations and the event `entry.changed` are the same.
 
-## As a project's source
+## Linked files
 
-The drive answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
-project links a file or a folder of a person's own space. The three reads stand under `/project-source`, each
-named for its reader in `Owner-Key` alone, and each reaches that reader's own space and
-nothing else: no machine place, and no other person's space. A thing's reference is its path from the space's
-top, and its one kind is `file`, a file or a folder.
+The drive attaches as bmo-app-sdk's `docs/attach.md` states: it offers the one kind `file`, a file or a folder,
+declared in `bmo-app.toml`, and answers the three reads under `/links`, each named for its reader in `Owner-Key`
+alone, and each reaches that reader's own space and nothing else: no machine place, and no other person's space.
+A thing's reference is its path from the space's top. The same reads also stand under `/project-source`, for
+bmo-project's source contract.
 
 | Method and path | Sends | Answers |
 |---|---|---|
-| `GET /project-source/find` | query `kind?`, `q?`, `limit?` | 200, `items`: the entries of the folder `q` names before its last `/` (the top where it names none) whose names hold the words after it, letters compared without regard to case, each `ref`, `title` (its name) and `summary` (its folder); at most 50, 20 where no limit is asked |
-| `POST /project-source/resolve` | `refs` | 200, `items`: each `ref` with `state` `ok`, `title`, `icon`, `summary` (a file's length), `changedAt` and `path`, the console path that opens its folder in the files screen; or `gone` where nothing stands there now |
-| `GET /project-source/read` | query `ref` | 200, `text` and `truncated`: a file's first million bytes as UTF-8 text; 422 `no-text` for a folder or a file that is not text |
+| `GET /links/find` | query `kind?`, `q?`, `limit?` | 200, `items`: the entries of the folder `q` names before its last `/` (the top where it names none) whose names hold the words after it, letters compared without regard to case, each `ref`, `title` (its name) and `summary` (its folder); at most 50, 20 where no limit is asked |
+| `POST /links/resolve` | `refs` | 200, `items`: each `ref` with `state` `ok`, `title`, `icon`, `summary` (a file's length), `changedAt` and `path`, the console path that opens its folder in the files screen; or `gone` where nothing stands there now |
+| `GET /links/read` | query `ref` | 200, `text` and `truncated`: a file's first million bytes as UTF-8 text; 422 `no-text` for a folder or a file that is not text |
 
 ## The console face
 
@@ -772,6 +774,7 @@ service's `docs/accounts.md` states its relations.
 | checks | `POST /relations/checks` | whether each asked key holds a relation: `viewer` and `admin` on a space for the quotas, `viewer` on `drive/service:root` for the storage, `member` on a share for what is shared, and `editor` on each node of the node list for the machines it reaches |
 | a relation written | `PUT /relations` | that a key owns its space, and that a member holds a member share |
 | a relation taken off | `DELETE /relations` | a member share ended, or one made and taken back |
+| the attachment | `PUT /attachments` | what the drive offers to be linked, stated at start by the service skeleton under the unit's key at the address `env/web.env` names (bmo-app-sdk's `docs/attach.md`) |
 
 - **The objects are this service's own names,** `drive/space:<key>`, `drive/share:<id>` and
   `drive/service:root`, and the node's, `agency/node:<name>`, as the account service's `docs/accounts.md` names

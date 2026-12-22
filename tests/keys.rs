@@ -5,7 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
+use bmo_drive::client::DriveClient;
 use bmo_drive::store::Store;
+use bmo_drive::wire::WriteQuery;
 use reqwest::Method;
 use serde_json::{Value, json};
 
@@ -16,6 +18,7 @@ use crate::support::{
 };
 
 const OWNER: &str = "7";
+const OTHER: &str = "8";
 
 struct Service {
   folder: PathBuf,
@@ -131,6 +134,49 @@ async fn the_console_and_the_tool_hosts_keys_act_for_the_person_they_name() {
   // The token still opens the same road, naming the owner it likes.
   assert_eq!(service.status(Method::GET, "/owner", TOKEN, Some(OWNER)).await, 200);
   assert_eq!(service.status(Method::GET, "/owner", CONSOLE_TOKEN, Some(OWNER)).await, 200);
+}
+
+#[tokio::test]
+async fn a_unit_no_line_names_reads_the_named_readers_linked_files_and_nothing_else() {
+  let service = served("linked").await;
+  DriveClient::new(&service.address, TOKEN)
+    .with_owner(OWNER)
+    .write_content("drive", "launch.md", &WriteQuery::default(), b"Ship it.".to_vec())
+    .await
+    .expect("the file is written");
+  let manifest = bmo_app_service::manifest!().expect("the manifest reads");
+  let kind = &manifest.attach.expect("the drive attaches").links[0].kind;
+  let find = format!("/links/find?kind={kind}&q=launch");
+  let read = "/links/read?ref=launch.md";
+  let resolving = || Some(json!({ "refs": ["launch.md"] }));
+
+  let (status, found) = service.ask(Method::GET, &find, KEY_OTHER, Some(OWNER), None).await;
+  assert_eq!((status, &found["items"][0]["ref"]), (200, &json!("launch.md")), "{found}");
+  let (_, resolved) =
+    service.ask(Method::POST, "/links/resolve", KEY_OTHER, Some(OWNER), resolving()).await;
+  assert_eq!(resolved["items"][0]["state"], "ok", "{resolved}");
+  assert_eq!(service.status(Method::GET, read, KEY_OTHER, Some(OWNER)).await, 200);
+
+  let (_, found) = service.ask(Method::GET, &find, KEY_OTHER, Some(OTHER), None).await;
+  assert_eq!(found["items"], json!([]));
+  let (_, resolved) =
+    service.ask(Method::POST, "/links/resolve", KEY_OTHER, Some(OTHER), resolving()).await;
+  assert_eq!(resolved["items"][0]["state"], "gone", "{resolved}");
+  assert_eq!(service.status(Method::GET, read, KEY_OTHER, Some(OTHER)).await, 404);
+
+  assert_eq!(service.status(Method::GET, &find, KEY_UNKNOWN, Some(OWNER)).await, 403);
+  for reader in [None, Some("someone")] {
+    assert_eq!(service.status(Method::GET, &find, KEY_OTHER, reader).await, 403, "{reader:?}");
+  }
+  for path in [
+    "/owner",
+    "/places/drive/entries",
+    "/project-source/find",
+    "/shares/some-token",
+    "/health",
+  ] {
+    assert_eq!(service.status(Method::GET, path, KEY_OTHER, Some(OWNER)).await, 403, "{path}");
+  }
 }
 
 #[tokio::test]
