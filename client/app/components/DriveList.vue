@@ -174,13 +174,16 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import { useDragSelect } from "bmo-ui/app/domain/dragselect";
-import { ENTRIES_DRAG, VIEW_MARK, carriesFiles, entryIcon, isCut, listSize } from "../domain/files";
+import { VIEW_MARK } from "../domain/files";
+import { entryIcon, listSize } from "../domain/previews";
+import { ENTRIES_DRAG, carriesFiles, isCut } from "../domain/transfers";
 import { useHoldMenu } from "bmo-ui/app/domain/holdmenu";
 import { countText } from "bmo-ui/app/domain/numbers";
 import { formatDateClock } from "bmo-ui/app/domain/time";
 
 import type { FileEntry, FileSortKey } from "../../shared/types";
-import type { FilesClip, FilesSort, FilesView, FolderAt } from "../domain/files";
+import type { FilesSort, FilesView, FolderAt } from "../domain/files";
+import type { FilesClip } from "../domain/transfers";
 import type { PlaceRoad } from "../domain/drive";
 import type { ContextMenuItem, TableColumn } from "@nuxt/ui";
 

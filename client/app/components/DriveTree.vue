@@ -63,11 +63,13 @@
 
 <script setup lang="ts">
 import { folderIcon } from "bmo-ui/app/domain/file-icons";
-import { ENTRIES_DRAG, carriesFiles, folderKey } from "../domain/files";
+import { ENTRIES_DRAG, carriesFiles } from "../domain/transfers";
+import { folderKey } from "../domain/tree";
 import { useHoldMenu } from "bmo-ui/app/domain/holdmenu";
 
 import type { FileBookmark } from "../../shared/types";
-import type { FilesTreeItem, FolderAt } from "../domain/files";
+import type { FolderAt } from "../domain/files";
+import type { FilesTreeItem } from "../domain/tree";
 import type { ContextMenuItem } from "@nuxt/ui";
 
 interface Props {

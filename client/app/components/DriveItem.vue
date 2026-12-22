@@ -63,7 +63,8 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import { contentUrl } from "../domain/drive";
-import { VIEW_MARK, entryIcon, listSize, showsThumbnail, typeLabel } from "../domain/files";
+import { VIEW_MARK } from "../domain/files";
+import { entryIcon, listSize, showsThumbnail, typeLabel } from "../domain/previews";
 import { formatDateClock } from "bmo-ui/app/domain/time";
 
 import type { FileEntry } from "../../shared/types";

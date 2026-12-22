@@ -34,7 +34,7 @@ import { shareUntilText } from "bmo-ui/app/domain/share-links";
 import { formatStamp, useNowSeconds } from "bmo-ui/app/domain/time";
 import { useI18n } from "vue-i18n";
 import { shareContentUrl, shareRoute, sharedView } from "../../../domain/drive";
-import { entryIcon } from "../../../domain/files";
+import { entryIcon } from "../../../domain/previews";
 import { refusalText } from "../../../domain/refusals";
 import { SHARE_ROBOTS } from "../../../../shared/share-head";
 

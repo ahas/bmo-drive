@@ -177,84 +177,82 @@ import { refusalText } from "../../domain/refusals";
 import { countText } from "bmo-ui/app/domain/numbers";
 import {
   carryEntries,
-  changeMember,
   contentUrl,
   deleteEntries,
-  endBookmark,
-  endMember,
-  endShare,
-  makeBookmark,
   makeFolder,
-  makeShare,
-  readBookmarks,
   readListing,
-  readMembers,
   readNode,
   readPlaces,
-  readShares,
   readSpace,
   renameEntry as renameAt,
-  roadOf,
-  sendFile,
-  shareMembers
+  roadOf
 } from "../../domain/drive";
 import { CONSOLE_PEOPLE, personOf } from "../../domain/people";
+import { useBookmarking } from "../../domain/bookmarking";
+import { useChanging } from "../../domain/changing";
+import { useSharing } from "../../domain/sharing";
+import { useUploading } from "../../domain/uploading";
 import { saveFrom } from "../../domain/save";
 import { officeMode, officeRoute, readOfficeFormats } from "../../domain/office";
 import {
-  BOOKMARKS_ROW,
   DEFAULT_SORT,
   DEFAULT_VIEW,
-  ENTRIES_DRAG,
   FILES_VIEWS,
   PAGE,
-  SHARED_ROW,
   SORT_LABELS,
   TREE_PAGE,
   VIEW_LABELS,
   VIEW_ICONS,
-  carriesFiles,
   crumbs,
-  droppedItems,
-  entryProperties,
-  filesTree,
   firstPlace,
-  folderKey,
   isSharedPlace,
   joinPath,
-  keysTo,
   machineKeyOf,
-  machineRowKey,
-  namedPasted,
   nextSort,
   parentPath,
-  pastesBeside,
   placeLabel,
-  previewKind,
   readSort,
   readView,
   sharedItemOf,
   sharerName,
-  shownPath,
   withMachine
 } from "../../domain/files";
+import { entryProperties, previewKind } from "../../domain/previews";
+import {
+  ENTRIES_DRAG,
+  carriesFiles,
+  droppedItems,
+  namedPasted,
+  pastesBeside,
+  pickedItems,
+  shownPath
+} from "../../domain/transfers";
+import {
+  BOOKMARKS_ROW,
+  SHARED_ROW,
+  filesTree,
+  folderKey,
+  keysTo,
+  machineRowKey
+} from "../../domain/tree";
 import { OVERLAY_CLOSE_MS } from "bmo-ui/app/domain/closing";
 import { isBackEscape } from "bmo-ui/app/domain/overlays";
 import { useIsland } from "bmo-ui/app/domain/island";
 import { askQuestion } from "bmo-ui/app/domain/question";
 import { useNarrow } from "bmo-ui/app/domain/screen";
 import { FULL_SHEET, SPLIT_HANDLE } from "bmo-ui/app/domain/side-parts";
-import { SHARE_SPANS, spanSeconds } from "../../../shared/config";
+import { SHARE_SPANS } from "../../../shared/config";
 import { browserStore, forgetPlace, rememberPlace, rememberedPlace, startingPlace } from "../../domain/place-memory";
 
-import type { FileBookmark, FileConflict, FileEntry, FileMachine, FileMemberView, FilePlaces, FileShareView, FileSortKey } from "../../../shared/types";
+import type { FileBookmark, FileConflict, FileEntry, FileMachine, FilePlaces, FileSortKey } from "../../../shared/types";
 import type { ConsolePeople } from "../../domain/people";
 import type { OfficeFormats } from "../../domain/office";
-import type { ShareRoad, ShareSpan } from "bmo-ui/app/domain/share-links";
-import type { ShareMemberRoad } from "bmo-ui/app/domain/share-members";
-import type { Dropped, FilesClip, FilesSort, FilesView, FolderAt, FolderChildren, FilesTreeItem } from "../../domain/files";
+import type { ShareTarget } from "../../domain/sharing";
+import type { ShareSpan } from "bmo-ui/app/domain/share-links";
+import type { FilesSort, FilesView, FolderAt } from "../../domain/files";
+import type { FilesClip } from "../../domain/transfers";
+import type { FolderChildren, FilesTreeItem } from "../../domain/tree";
 import type { FilesPress } from "../../components/DriveList.vue";
-import type { FilesUploading } from "bmo-ui/app/components/FilesProgress.vue";
 import type { BarAction, BarProperty } from "bmo-ui/app/domain/tabs";
 import type { BreadcrumbItem, ContextMenuItem, DropdownMenuItem, SplitterItem } from "@nuxt/ui";
 
@@ -282,9 +280,6 @@ const SIDES: SplitterItem[] = [
 const places = ref<FilePlaces | null>(null);
 const placesFailure = ref("");
 const placesLoading = ref(false);
-// The owner's bookmarks, null until they are first read, and why the last reading of them failed.
-const bookmarks = ref<FileBookmark[] | null>(null);
-const bookmarksFailure = ref<string | null>(null);
 // The machines whose drives are being read.
 const readingMachines = ref(new Set<string>());
 const entries = ref<FileEntry[] | null>(null);
@@ -315,11 +310,11 @@ let anchor: string | null = null;
 const choosing = ref(false);
 const clip = ref<FilesClip | null>(null);
 const renaming = ref<string | null>(null);
-const uploading = ref<FilesUploading | null>(null);
-// Whether a change is under way, which holds the next one back.
-const changing = ref(false);
 // The extensions the office engine reads, by which a file is one it opens.
 const officeFormats = ref<OfficeFormats | null>(null);
+const { bookmarks, bookmarksFailure, loadBookmarks, bookmarkItems, unbookmarkItem } = useBookmarking(t, places, island);
+const { changing, conflictOpen, conflictNames, onConflictAnswer, settled, change } = useChanging(t, island, refreshSpace);
+const { uploading, upload } = useUploading(t, island, { change, settled }, refreshAfter);
 
 function queryText(value: unknown): string | null {
   return typeof value === "string" ? value : null;
@@ -692,79 +687,13 @@ const propertiesRows = computed<BarProperty[]>(() =>
 // 「Share links」). A link of the file viewer is offered a week first.
 const shareOpen = ref(false);
 const shareListOpen = ref(false);
-const shareTarget = ref<{ place: string; path: string; name: string } | null>(null);
+const shareTarget = ref<ShareTarget | null>(null);
 
 const shareSpans = computed<ShareSpan[]>(() => SHARE_SPANS.map((span) => ({ value: span.key, label: t(span.label) })));
 
-// The road the share dialog goes by: each link's page is the address the service answers with it.
-const shareRoad = computed<ShareRoad>(() => {
-  const target = shareTarget.value;
-  const entry = { place: target?.place ?? "", path: target?.path ?? "" };
-  const pages = new Map<string, string>();
-  const known = (share: FileShareView): FileShareView => {
-    pages.set(share.token, share.url);
-
-    return share;
-  };
-
-  return {
-    page: (link) => pages.get(link.token) ?? "",
-    read: async () => {
-      const found = (await readShares()).find((one) => one.place === entry.place && one.path === entry.path);
-
-      return found === undefined ? null : known(found);
-    },
-    make: async (span) => known(await makeShare(entry.place, entry.path, spanSeconds(span))),
-    remove: async (link) => endShare(link.token)
-  };
-});
-
 // The people of the reader's company, where the console offers them (docs/files.md, "The Files screen").
 const people = inject<ConsolePeople | null>(CONSOLE_PEOPLE, null);
-
-// The road the share dialog's member part goes by: people found and named through the console's directory,
-// who the entry is shared with kept by the service. Each member's share number is held as it is read or
-// made, since a change and a removal name the share rather than the person. It grants read alone, the one
-// permission the service keeps for a member. With no directory there is none, and the dialog shares by link
-// alone.
-const memberRoad = computed<ShareMemberRoad | undefined>(() => {
-  const target = shareTarget.value;
-  const directory = people;
-
-  if (directory === null || target === null) return undefined;
-
-  const ids = new Map<string, number>();
-  const held = (members: FileMemberView[]): FileMemberView[] => {
-    for (const member of members) ids.set(member.user, member.id);
-
-    return members;
-  };
-  const idOf = (user: string): number => {
-    const id = ids.get(user);
-
-    if (id === undefined) throw new Error(`no member share is held for ${user}`);
-
-    return id;
-  };
-
-  return {
-    search: (words) => directory.search(words),
-    read: async () => {
-      const members = held(await readMembers(target.place, target.path));
-
-      return Promise.all(members.map(async (member) => ({ person: await personOf(directory, member.user), permission: member.permission })));
-    },
-    share: async (users, permission) => {
-      held(await shareMembers(target.place, target.path, users, permission));
-    },
-    change: (user, permission) => changeMember(idOf(user), permission),
-    remove: async (user) => {
-      await endMember(idOf(user));
-      ids.delete(user);
-    },
-    permissions: ["read"]
-  };
-});
+const { shareRoad, memberRoad } = useSharing(shareTarget, people);
 
 /** The one chosen entry a link can be made for: a file or a folder of the owner's own, never anything else. */
 function shareable(): FileEntry | null {
@@ -786,50 +715,6 @@ function shareEntry(entry: FileEntry | null = shareable()): void {
 }
 
 // ---- Bookmarks -----------------------------------------------------------------------------------------
-
-// The reading of the bookmarks asked last: an earlier one answering late never takes its place.
-let bookmarksAsked = 0;
-
-async function loadBookmarks(): Promise<void> {
-  const mine = ++bookmarksAsked;
-
-  try {
-    const read = await readBookmarks();
-
-    if (mine !== bookmarksAsked) return;
-
-    bookmarks.value = read;
-    bookmarksFailure.value = null;
-  } catch (error) {
-    if (mine === bookmarksAsked) bookmarksFailure.value = refusalText(t, error, t("drive.error.bookmarks_failed"));
-  }
-}
-
-/** A bookmark made or ended, a refusal said, and the bookmarks read again either way. */
-async function changeBookmarks(work: () => Promise<unknown>, fallback: string): Promise<void> {
-  try {
-    await work();
-  } catch (error) {
-    island.say({ tone: "error", title: refusalText(t, error, fallback) });
-  }
-
-  await loadBookmarks();
-}
-
-function unbookmarkItem(id: number): ContextMenuItem {
-  return { label: t("drive.action.unbookmark"), icon: "i-material-symbols-bookmark-remove-outline", onSelect: () => void changeBookmarks(() => endBookmark(id), t("drive.error.unbookmark_failed")) };
-}
-
-/** The menu entry that bookmarks an entry or lets its standing bookmark go; a share's place offers none. */
-function bookmarkItems(place: string, path: string): ContextMenuItem[] {
-  if (sharedItemOf(places.value, place) !== null) return [];
-
-  const standing = bookmarks.value?.find((one) => one.place === place && one.path === path);
-
-  if (standing !== undefined) return [unbookmarkItem(standing.id)];
-
-  return [{ label: t("drive.action.bookmark"), icon: "i-material-symbols-bookmark-add-outline", onSelect: () => void changeBookmarks(() => makeBookmark(place, path), t("drive.error.bookmark_failed")) }];
-}
 
 function folderOfBookmark(mark: FileBookmark): FolderAt {
   return { place: mark.place, path: parentPath(mark.path) ?? "" };
@@ -1142,64 +1027,6 @@ function onSideFold(index: unknown, shown: boolean): void {
 
 // ---- Changing --------------------------------------------------------------------------------------------
 
-// What a refused change's body carries, where the names collided.
-function collided(error: unknown): string[] | null {
-  const failed = error as { statusCode?: unknown; data?: { data?: { names?: unknown }; names?: unknown } } | null;
-  const names = failed?.data?.data?.names ?? failed?.data?.names;
-
-  return failed?.statusCode === 409 && Array.isArray(names) ? (names as string[]) : null;
-}
-
-const conflictOpen = ref(false);
-const conflictNames = ref<string[]>([]);
-let conflictAnswer: ((choice: Exclude<FileConflict, "refuse"> | null) => void) | null = null;
-
-/** The names a change would land on, asked about once: how to settle them, or null to give it up. */
-function askConflict(names: string[]): Promise<Exclude<FileConflict, "refuse"> | null> {
-  conflictNames.value = names;
-  conflictOpen.value = true;
-
-  return new Promise((done) => {
-    conflictAnswer = done;
-  });
-}
-
-function onConflictAnswer(choice: Exclude<FileConflict, "refuse"> | null): void {
-  conflictAnswer?.(choice);
-  conflictAnswer = null;
-}
-
-/** A change run once refusing collisions, and again settled as asked where names collided. */
-async function settled<T>(run: (conflict: FileConflict) => Promise<T>, first: FileConflict = "refuse"): Promise<T | null> {
-  try {
-    return await run(first);
-  } catch (error) {
-    const names = collided(error);
-
-    if (names === null || first !== "refuse") throw error;
-
-    const choice = await askConflict(names);
-
-    return choice === null ? null : await run(choice);
-  }
-}
-
-/** A change held so only one runs at a time, its failure said where it stands. */
-async function change(work: () => Promise<void>): Promise<void> {
-  if (changing.value) return;
-
-  changing.value = true;
-
-  try {
-    await work();
-  } catch (error) {
-    island.say({ tone: "error", title: refusalText(t, error, t("drive.error.change_failed")) });
-  } finally {
-    changing.value = false;
-    void refreshSpace();
-  }
-}
-
 /** The names an action takes: those chosen, or the one the menu was asked over where it is not among them. */
 function targets(): string[] {
   return [...selected.value];
@@ -1331,60 +1158,6 @@ async function copyPaths(paths: string[]): Promise<void> {
 
 // ---- Uploading --------------------------------------------------------------------------------------------
 
-
-/** What was dropped or picked, uploaded into a folder: each folder made — merged where it stands — and each file sent. */
-function upload(into: FolderAt, items: Dropped[]): void {
-  const files = items.filter((one): one is Extract<Dropped, { kind: "file" }> => one.kind === "file");
-  const all = files.reduce((sum, one) => sum + one.file.size, 0);
-
-  if (items.length === 0) return;
-
-  void change(async () => {
-    let sentBefore = 0;
-    let done = 0;
-    // How collisions are settled once asked: for every file after the first that collides.
-    let decided: FileConflict = "refuse";
-
-    uploading.value = { done: 0, all: files.length, sent: 0, bytes: all };
-
-    try {
-      for (const item of items) {
-        if (item.kind === "folder") {
-          await makeFolder(into.place, joinPath(into.path, item.path), "skip");
-          continue;
-        }
-
-        const sent: FileConflict | null = await settled(async (conflict) => {
-          await sendFile(
-            into,
-            item.path,
-            item.file,
-            conflict,
-            (bytes) => {
-              uploading.value = { done, all: files.length, sent: sentBefore + bytes, bytes: all };
-            },
-            t("drive.error.upload_failed")
-          );
-
-          return conflict;
-        }, decided);
-
-        if (sent === null) break;
-
-        decided = sent;
-        sentBefore += item.file.size;
-        done += 1;
-        uploading.value = { done, all: files.length, sent: sentBefore, bytes: all };
-      }
-
-      if (done > 0) island.say({ tone: "success", title: t("drive.message.uploaded", { n: countText(done) }) });
-    } finally {
-      uploading.value = null;
-      await refreshAfter([into]);
-    }
-  });
-}
-
 const uploadItems = computed<DropdownMenuItem[]>(() => [
   { label: t("drive.action.upload_files"), icon: "i-material-symbols-upload-file-outline", onSelect: () => filesInput.value?.click() },
   { label: t("drive.action.upload_folder"), icon: "i-material-symbols-drive-folder-upload-outline", onSelect: () => folderInput.value?.click() }
@@ -1418,19 +1191,7 @@ function onPicked(event: Event): void {
 
   if (at === null || !writableAt(at) || picked.length === 0) return;
 
-  const folders = new Set<string>();
-
-  for (const file of picked) {
-    const path = file.webkitRelativePath || file.name;
-    const parts = path.split("/").slice(0, -1);
-
-    parts.forEach((_, depth) => folders.add(parts.slice(0, depth + 1).join("/")));
-  }
-
-  upload(at, [
-    ...[...folders].sort((one, other) => one.split("/").length - other.split("/").length).map((path): Dropped => ({ kind: "folder", path })),
-    ...picked.map((file): Dropped => ({ kind: "file", path: file.webkitRelativePath || file.name, file }))
-  ]);
+  upload(at, pickedItems(picked));
 }
 
 // ---- Pasting ------------------------------------------------------------------------------------------------

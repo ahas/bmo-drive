@@ -86,7 +86,8 @@ import { refusalText } from "../domain/refusals";
 import { contentUrl } from "../domain/drive";
 import { saveFrom } from "../domain/save";
 import { officeMode, officeRoute } from "../domain/office";
-import { TEXT_HEAD_BYTES, entryIcon, entryProperties, isJson, joinPath, laidOutJson, listSize, previewKind, textOf, typeLabel as typeOf } from "../domain/files";
+import { TEXT_HEAD_BYTES, joinPath } from "../domain/files";
+import { entryIcon, entryProperties, isJson, laidOutJson, listSize, previewKind, textOf, typeLabel as typeOf } from "../domain/previews";
 
 import type { FileEntry } from "../../shared/types";
 import type { FolderAt } from "../domain/files";
