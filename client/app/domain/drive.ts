@@ -67,7 +67,7 @@ function drivesOf(machine: Wire["Machine"]): FileDrive[] {
 function garageOf(places: readonly Wire["Place"][]): FileGarage | null {
   const store = places.find((one) => one.kind === "store");
 
-  return store === undefined ? null : { place: store.name, disk: store.driveKey ?? null, mount: null, dataDir: null, error: store.reason ?? null, errorCode: store.reasonCode ?? null };
+  return store === undefined ? null : { place: store.name, disk: store.driveKey ?? null, error: store.reason ?? null, errorCode: store.reasonCode ?? null };
 }
 
 function spaceOf(owner: Wire["Owner"], places: readonly Wire["Place"][]): FileSpace | null {
@@ -249,7 +249,7 @@ export async function readListing(road: PlaceRoad, at: FolderAt, asked: ListingA
 
   const page = await road.page(at.path, query);
 
-  return { place: at.place, path: at.path, total: page.total, offset: asked.after ?? 0, entries: page.entries };
+  return { total: page.total, entries: page.entries };
 }
 
 /** Every name standing in a folder, read page by page. */

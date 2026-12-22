@@ -145,7 +145,7 @@
 
       <FilesConflictDialog v-model:open="conflictOpen" :names="conflictNames" @answer="onConflictAnswer" />
 
-      <ShareDialog v-model:open="shareOpen" :road="shareRoad" :members="memberRoad" :spans="shareSpans" span="7d" :subject="shareTarget?.name" :explain="shareFailure" />
+      <ShareDialog v-model:open="shareOpen" :road="shareRoad" :members="memberRoad" :spans="shareSpans" span="7d" :subject="shareTarget?.name" :explain="(error: unknown, fallback: string) => refusalText(t, error, fallback)" />
       <DriveShareList v-model:open="shareListOpen" :places="places" />
 
       <UModal v-model:open="propertiesOpen" :title="propertiesEntry?.name ?? ''">
@@ -765,11 +765,6 @@ const memberRoad = computed<ShareMemberRoad | undefined>(() => {
     permissions: ["read"]
   };
 });
-
-// A refused share, link or member, said in the screen's own words for the service's code.
-function shareFailure(error: unknown, fallback: string): string {
-  return refusalText(t, error, fallback);
-}
 
 /** The one chosen entry a link can be made for: a file or a folder of the owner's own, never anything else. */
 function shareable(): FileEntry | null {

@@ -10,8 +10,6 @@ export const SHARE_SPANS = [
   { key: "forever", label: "common.label.forever", seconds: null }
 ] as const;
 
-export type ShareSpanKey = (typeof SHARE_SPANS)[number]["key"];
-
 /** How many seconds a span's key lets a link live, or null for no end. */
 export function spanSeconds(key: string): number | null {
   return SHARE_SPANS.find((span) => span.key === key)?.seconds ?? null;

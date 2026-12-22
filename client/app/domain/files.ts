@@ -4,7 +4,7 @@ import { formatStamp } from "bmo-ui/app/domain/time";
 import { faultText } from "./refusals";
 import { fileSizeText } from "./sizes";
 
-import type { FileBookmark, FileDrive, FileDriveKind, FileEntry, FileGarage, FileMachine, FilePlaces, FileSharedItem, FileSortKey, FileSpace, FileVolume } from "../../shared/types";
+import type { FileBookmark, FileDrive, FileDriveKind, FileEntry, FileMachine, FilePlaces, FileSharedItem, FileSortKey, FileSpace, FileVolume } from "../../shared/types";
 import type { BarProperty } from "bmo-ui/app/domain/tabs";
 import type { Translate } from "bmo-ui/shared/wording";
 
@@ -376,13 +376,6 @@ export function placeLabel(t: Translate, places: FilePlaces | null, place: strin
   return machine.local ? own : `${machine.name} · ${own}`;
 }
 
-/** Where Garage is installed, as its row says it: the drive's name and the mount point. */
-export function garageWhere(machine: FileMachine, garage: FileGarage): string {
-  const drive = machine.disks?.find((one) => one.key === garage.disk);
-
-  return [drive?.name, garage.mount].filter((one): one is string => one !== null && one !== undefined).join(" · ");
-}
-
 /**
  * The first place to open where the address names none: this machine's root volume where the owner reaches
  * this machine, else its first volume, else its Garage, else the owner's drive.
@@ -516,13 +509,14 @@ function driveItems(t: Translate, machine: FileMachine, drives: readonly FileDri
     return items;
   }
 
-  const where = garageWhere(machine, garage);
+  // The drive Garage is installed on, as its row says it.
+  const where = machine.disks?.find((one) => one.key === garage.disk)?.name;
 
   if (garage.error !== null) {
     return [...items, { value: folderKey({ place: garage.place, path: "" }), label: t("drive.label.garage"), note: faultText(t, garage.errorCode, garage.error), failed: true, icon: GARAGE_ICON, disabled: true }];
   }
 
-  return [...items, folderItem({ place: garage.place, path: "" }, t("drive.label.garage"), GARAGE_ICON, context, where === "" ? undefined : where)];
+  return [...items, folderItem({ place: garage.place, path: "" }, t("drive.label.garage"), GARAGE_ICON, context, where || undefined)];
 }
 
 /** The owner's drive as the tree's first row, its usage beside its name. */

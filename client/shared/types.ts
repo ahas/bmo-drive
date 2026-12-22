@@ -22,10 +22,8 @@ export interface FileDrive {
 
 export interface FileGarage {
   place: string;
-  // The drive key and mount point its data stands on.
+  // The drive key its data stands on.
   disk: string | null;
-  mount: string | null;
-  dataDir: string | null;
   // Why it cannot be opened, where it cannot: an English sentence and the code the screen words.
   error: string | null;
   errorCode: string | null;
@@ -71,13 +69,6 @@ export interface FilePlaces {
 // files").
 export type FileConflict = "refuse" | "replace" | "rename" | "skip";
 
-// A refused change's body where the names collided.
-export interface FileConflictRefusal {
-  error: string;
-  code: string;
-  names: string[];
-}
-
 export type FileEntryKind = "folder" | "file" | "other";
 
 export interface FileEntry {
@@ -92,10 +83,7 @@ export interface FileEntry {
 
 // One page of a folder, and how many entries the whole folder holds.
 export interface FileListing {
-  place: string;
-  path: string;
   total: number;
-  offset: number;
   entries: FileEntry[];
 }
 
