@@ -1,8 +1,9 @@
-//! The account service as the tests of keys stand it in: the relations written, the units' keys and what each
-//! declared, answering `POST /callers/check` from them as the account service does.
+//! What the tests share: a scratch folder, the service's settings and the service stood on a loopback port, its
+//! client and a refused call's words; and the account service as the tests of keys stand it in, the relations
+//! written, the units' keys and what each declared, answering `POST /callers/check` from them.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use axum::extract::State;
@@ -10,8 +11,12 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{post, put};
 use axum::{Json, Router};
+use bmo_drive::client::{ClientFailure, DriveClient};
+use bmo_drive::http::{Standing, router};
 use bmo_drive::settings::Settings;
+use bmo_drive::store::Store;
 use serde_json::{Value, json};
+use tokio::net::TcpListener;
 
 use crate::standins::{Tuple, WEB_TOKEN, holds, serve_standin};
 
@@ -238,9 +243,15 @@ pub(crate) async fn stand_accounts() -> (String, Stood) {
   (serve_standin(app).await, stood)
 }
 
-/// A folder of its own for one test, on the disk the build stands on.
-pub(crate) fn scratch(name: &str) -> std::path::PathBuf {
-  let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("keys-{}-{name}", std::process::id()));
+/// Where one test's folder stands, on the disk the build stands on, made or not. The tests share one process,
+/// so a name opens with its module's.
+pub(crate) fn scratch_path(name: &str) -> PathBuf {
+  Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{}-{name}", std::process::id()))
+}
+
+/// A folder of its own for one test, made empty.
+pub(crate) fn scratch(name: &str) -> PathBuf {
+  let folder = scratch_path(name);
   let _ = std::fs::remove_dir_all(&folder);
   std::fs::create_dir_all(&folder).expect("the scratch folder is made");
 
@@ -255,9 +266,39 @@ pub(crate) fn keep_key(folder: &Path, key: &str) {
   std::fs::write(identity.join("drive.token"), format!("{key}\n")).expect("the key is written");
 }
 
-/// The settings of a service under `folder` with the account service at `accounts` and the node service at
-/// `node`, its data root `folder`'s own.
-pub(crate) fn settings(folder: &Path, accounts: &str, node: &str) -> Settings {
+/// What a test's service is stood with, beside what every one is.
+pub(crate) struct Stand<'a> {
+  /// The node service's address; nothing answers the default.
+  pub node: &'a str,
+  /// The account service's address; none is named where empty.
+  pub accounts: &'a str,
+  /// The spaces' root; the folder's own `spaces` where none.
+  pub root: Option<&'a str>,
+  /// The share links' address; the default settings' where none.
+  pub share: Option<&'a str>,
+  /// The office engine's road; the server's own where empty.
+  pub office: &'a str,
+}
+
+impl Default for Stand<'_> {
+  fn default() -> Self {
+    Self {
+      node: "http://[::1]:9",
+      accounts: "",
+      root: None,
+      share: None,
+      office: "",
+    }
+  }
+}
+
+/// The settings of a service with its data root, store, spaces and bundle folder under `folder`.
+pub(crate) fn settings(folder: &Path, stand: Stand) -> Settings {
+  let root = stand.root.map_or_else(|| folder.join("spaces").display().to_string(), str::to_owned);
+  let share = stand
+    .share
+    .map(|address| format!("[share]\naddress = \"{address}\"\n"))
+    .unwrap_or_default();
   let written = format!(
     r#"
 [server]
@@ -280,19 +321,62 @@ token = "{WEB_TOKEN}"
 token = "{CONSOLE_TOKEN}"
 folder = "{bundle}"
 
-[share]
-address = "http://files.invalid/share"
+{share}
+[office]
+callback = "{office}"
 
 [storage]
 kind = "local"
 root = "{root}"
+backup = "A test's storage, kept nowhere."
 "#,
     data = folder.join("data").display(),
     store = folder.join("drive.db").display(),
-    root = folder.join("spaces").display(),
+    node = stand.node,
+    accounts = stand.accounts,
     bundle = folder.join("dist").display(),
+    office = stand.office,
   );
   std::fs::write(folder.join("settings.local.toml"), written).expect("the settings are written");
 
   Settings::read(folder, Some(Default::default())).expect("the settings are read")
+}
+
+/// A loopback port taken, and the address it answers at.
+pub(crate) async fn listen() -> (TcpListener, String) {
+  let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
+  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
+
+  (listener, address)
+}
+
+/// The service as `settings` stands it, answering on `listener`.
+pub(crate) async fn serve_on(listener: TcpListener, settings: Settings) {
+  let store = Store::open(&settings.store.path).await.expect("the store opens");
+  let router = router(Standing::new(settings, store)).expect("the routes stand");
+
+  tokio::spawn(async move { axum::serve(listener, router).await });
+}
+
+/// The service as `settings` stands it; its address.
+pub(crate) async fn serve(settings: Settings) -> String {
+  let (listener, address) = listen().await;
+
+  serve_on(listener, settings).await;
+
+  address
+}
+
+pub(crate) fn client(address: &str, owner: &str) -> DriveClient {
+  DriveClient::new(address, TOKEN).with_owner(owner)
+}
+
+/// The status and the code a refused call answered.
+pub(crate) fn status(failure: ClientFailure) -> (u16, String) {
+  let code = failure.code().unwrap_or_default().to_owned();
+
+  match failure {
+    ClientFailure::Answered { status, .. } => (status, code),
+    other => panic!("the service did not answer: {other}"),
+  }
 }

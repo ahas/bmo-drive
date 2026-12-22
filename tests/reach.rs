@@ -4,75 +4,23 @@
 //! reaches, and what cannot be read reaches nothing, whoever asks. The node service and the account service are
 //! stood in on loopback ports.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use bmo_drive::client::{ClientFailure, DriveClient};
-use bmo_drive::http::{Standing, router};
-use bmo_drive::settings::Settings;
-use bmo_drive::store::Store;
+use bmo_drive::client::ClientFailure;
 use bmo_drive::wire::{EntriesQuery, MachineQuery, NodesQuery, PlaceKind, PlacesQuery};
 
-use crate::standins::{Tuple, accounts_settings, stand_nodes, stand_relations};
-
-const TOKEN: &str = "drive-token";
-
-/// A folder of its own for one test, on the disk the build stands on.
-fn scratch(name: &str) -> PathBuf {
-  let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("reach-{}-{name}", std::process::id()));
-  let _ = std::fs::remove_dir_all(&folder);
-  std::fs::create_dir_all(&folder).expect("the scratch folder is made");
-
-  folder
-}
+use crate::standins::{Tuple, stand_nodes, stand_relations};
+use crate::support::{self, Stand, client, scratch, settings, status};
 
 /// The service, asked of the stand-ins `node` and `relations` name; `relations` empty names no account service.
 async fn serve(folder: &Path, node: &str, relations: &str) -> String {
-  let accounts = accounts_settings(folder, relations);
-  let settings = format!(
-    r#"
-[server]
-listen = "127.0.0.1:0"
-token = "{TOKEN}"
+  let stand = Stand {
+    node,
+    accounts: relations,
+    ..Default::default()
+  };
 
-[store]
-path = "{store}"
-
-[node]
-address = "{node}"
-
-{accounts}
-[storage]
-kind = "local"
-root = "{root}"
-backup = "A test's storage, kept nowhere."
-"#,
-    store = folder.join("drive.db").display(),
-    root = folder.join("spaces").display(),
-  );
-  std::fs::write(folder.join("settings.local.toml"), settings).expect("the settings are written");
-
-  let settings = Settings::read(folder, Some(Default::default())).expect("the settings are read");
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let routes = router(Standing::new(settings, store)).expect("the routes stand");
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, routes).await });
-
-  address
-}
-
-fn client(address: &str, owner: &str) -> DriveClient {
-  DriveClient::new(address, TOKEN).with_owner(owner)
-}
-
-fn status(failure: ClientFailure) -> (u16, String) {
-  let code = failure.code().unwrap_or_default().to_owned();
-
-  match failure {
-    ClientFailure::Answered { status, .. } => (status, code),
-    other => panic!("the service did not answer: {other}"),
-  }
+  support::serve(settings(folder, stand)).await
 }
 
 /// `account` in `relation` to the node `node`, as the account service holds it.
@@ -90,7 +38,7 @@ async fn deployment(folder: &Path, written: &[Tuple]) -> String {
 
 #[tokio::test]
 async fn an_owner_walks_this_machine_whose_entry_the_list_marks_and_its_records_name() {
-  let folder = scratch("here");
+  let folder = scratch("reach-here");
   let address = deployment(&folder, &[on_node("9", "editor", "here")]).await;
   let owner = client(&address, "9");
 
@@ -114,7 +62,7 @@ async fn an_owner_walks_this_machine_whose_entry_the_list_marks_and_its_records_
 
 #[tokio::test]
 async fn an_owner_lists_and_asks_the_nodes_it_owns() {
-  let folder = scratch("nodes");
+  let folder = scratch("reach-nodes");
   let address = deployment(&folder, &[on_node("7", "owner", "pc-7")]).await;
   let owner = client(&address, "7");
 
@@ -141,7 +89,7 @@ async fn an_owner_lists_and_asks_the_nodes_it_owns() {
 
 #[tokio::test]
 async fn an_owner_reaches_no_other_machine() {
-  let folder = scratch("stranger");
+  let folder = scratch("reach-stranger");
   let address = deployment(&folder, &[on_node("7", "owner", "pc-7")]).await;
   let owner = client(&address, "3");
 
@@ -179,40 +127,38 @@ async fn an_owner_reaches_no_other_machine() {
   let nodes = owner.nodes(&NodesQuery::default()).await.expect("the nodes are listed");
 
   assert_eq!(nodes.items, vec![], "the listing answers what the owner reaches");
-}
 
-#[tokio::test]
-async fn an_account_reaches_what_its_relations_give_and_nothing_beside() {
-  let folder = scratch("shared");
-  let address = deployment(&folder, &[on_node("1", "editor", "cards")]).await;
-  let reader = client(&address, "1");
+  {
+    let folder = scratch("reach-shared");
+    let address = deployment(&folder, &[on_node("1", "editor", "cards")]).await;
+    let reader = client(&address, "1");
 
-  let nodes = reader.nodes(&NodesQuery::default()).await.expect("the nodes are listed");
+    let nodes = reader.nodes(&NodesQuery::default()).await.expect("the nodes are listed");
 
-  assert_eq!(nodes.items.iter().map(|one| one.name.as_str()).collect::<Vec<_>>(), ["cards"]);
+    assert_eq!(nodes.items.iter().map(|one| one.name.as_str()).collect::<Vec<_>>(), ["cards"]);
 
-  // No relation gives this machine: no standing of the key's own adds it.
-  assert_eq!(status(reader.machine(&MachineQuery::default()).await.unwrap_err()).0, 403);
-  let places = reader.places(&PlacesQuery::default()).await.expect("the places are listed");
+    // No relation gives this machine: no standing of the key's own adds it.
+    assert_eq!(status(reader.machine(&MachineQuery::default()).await.unwrap_err()).0, 403);
+    let places = reader.places(&PlacesQuery::default()).await.expect("the places are listed");
 
-  assert_eq!(places.items.len(), 1, "the listing answers the drive alone");
-}
+    assert_eq!(places.items.len(), 1, "the listing answers the drive alone");
+  }
 
-#[tokio::test]
-async fn a_key_naming_no_account_reaches_nothing_of_its_own() {
-  let folder = scratch("opaque");
-  let address = deployment(&folder, &[on_node("9", "editor", "here")]).await;
-  let owner = client(&address, "not-an-account");
+  {
+    let folder = scratch("reach-opaque");
+    let address = deployment(&folder, &[on_node("9", "editor", "here")]).await;
+    let owner = client(&address, "not-an-account");
 
-  let places = owner.places(&PlacesQuery::default()).await.expect("the drive is listed");
+    let places = owner.places(&PlacesQuery::default()).await.expect("the drive is listed");
 
-  assert_eq!(places.items[0].kind, PlaceKind::Drive, "the space is its own whatever the key reads as");
-  assert_eq!(status(owner.machine(&MachineQuery::default()).await.unwrap_err()).0, 403);
+    assert_eq!(places.items[0].kind, PlaceKind::Drive, "the space is its own whatever the key reads as");
+    assert_eq!(status(owner.machine(&MachineQuery::default()).await.unwrap_err()).0, 403);
+  }
 }
 
 #[tokio::test]
 async fn viewing_a_node_alone_reaches_none_of_its_places() {
-  let folder = scratch("viewer");
+  let folder = scratch("reach-viewer");
   let address =
     deployment(&folder, &[on_node("9", "viewer", "here"), on_node("9", "viewer", "cards")]).await;
   let owner = client(&address, "9");
@@ -226,7 +172,7 @@ async fn viewing_a_node_alone_reaches_none_of_its_places() {
 
 #[tokio::test]
 async fn relations_that_cannot_be_asked_list_the_drive_and_refuse_a_machine_asked() {
-  let folder = scratch("unreadable");
+  let folder = scratch("reach-unreadable");
   let node = stand_nodes().await;
   // An account service that is nowhere to be reached: the check fails at the port.
   let address = serve(&folder, &node, "http://[::1]:9").await;
@@ -257,7 +203,7 @@ async fn relations_that_cannot_be_asked_list_the_drive_and_refuse_a_machine_aske
 
 #[tokio::test]
 async fn where_no_account_service_is_named_no_machine_is_reached() {
-  let folder = scratch("plain");
+  let folder = scratch("reach-plain");
   let node = stand_nodes().await;
   let address = serve(&folder, &node, "").await;
 
@@ -273,7 +219,7 @@ async fn where_no_account_service_is_named_no_machine_is_reached() {
 
 #[tokio::test]
 async fn where_the_node_list_cannot_be_read_no_machine_is_reached() {
-  let folder = scratch("no-list");
+  let folder = scratch("reach-no-list");
   let (relations, _) = stand_relations(&[on_node("9", "editor", "here")]).await;
   let address = serve(&folder, "http://[::1]:9", &relations).await;
   let owner = client(&address, "9");

@@ -14,6 +14,8 @@ use serde_json::{Value, json};
 
 use bmo_drive::clients::node::{Node, NodeError, Target};
 
+use crate::standins::serve_standin;
+
 const TOKEN: &str = "node-token";
 
 /// The bearer the stands-in take, or the answer a call without it gets.
@@ -26,15 +28,6 @@ fn refused(status: StatusCode, code: &str, error: &str) -> (StatusCode, Json<Val
 /// Whether the call came as itself.
 fn took_token(headers: &HeaderMap) -> bool {
   headers.get(axum::http::header::AUTHORIZATION).and_then(|one| one.to_str().ok()) == Some(BEARER)
-}
-
-async fn stand_in(app: Router) -> String {
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, app).await });
-
-  address
 }
 
 /// The node list as the node service answers it: `items` and a `more` mark, the next page asked with the
@@ -83,7 +76,7 @@ async fn the_node_list_is_read_page_after_page() {
       }
     }),
   );
-  let node = Node::new(&stand_in(app).await, TOKEN);
+  let node = Node::new(&serve_standin(app).await, TOKEN);
 
   let nodes = node.nodes().await.expect("the whole list is read");
 
@@ -162,7 +155,7 @@ async fn nodes_answering_targets() -> Node {
     }),
   );
 
-  Node::new(&stand_in(app).await, TOKEN)
+  Node::new(&serve_standin(app).await, TOKEN)
 }
 
 #[tokio::test]

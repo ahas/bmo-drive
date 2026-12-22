@@ -2,78 +2,35 @@
 //! the session's token with no bearer, a save over the file as it was read, and each way a token opens nothing. The
 //! service runs in this process on a loopback port.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use bmo_drive::client::{ClientFailure, DriveClient};
-use bmo_drive::http::{Standing, router};
-use bmo_drive::settings::Settings;
-use bmo_drive::store::Store;
 use bmo_drive::wire::{
   ContentQuery, FolderRequest, MemberShareRequest, OfficeOpening, OfficeSession, SharePermission,
   SharedOfficeOpening, WriteQuery,
 };
 use serde_json::Value;
 
-use crate::standins::{accounts_settings, stand_relations};
+use crate::standins::stand_relations;
+use crate::support::{Stand, client, listen, scratch, serve_on, settings};
 
-const TOKEN: &str = "drive-token";
 const OWNER: &str = "4";
 const MEMBER: &str = "6";
-
-/// A folder of its own for one test, on the disk the build stands on.
-fn scratch(name: &str) -> PathBuf {
-  let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("office-{}-{name}", std::process::id()));
-  let _ = std::fs::remove_dir_all(&folder);
-  std::fs::create_dir_all(&folder).expect("the scratch folder is made");
-
-  folder
-}
 
 /// The service under `folder` answering on a loopback port its settings name as the engine's road; its address.
 async fn serve(folder: &Path) -> String {
   let (relations, _) = stand_relations(&[]).await;
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-  let accounts = accounts_settings(folder, &relations);
-  let settings = format!(
-    r#"
-[server]
-listen = "127.0.0.1:0"
-token = "{TOKEN}"
+  let (listener, address) = listen().await;
+  let stand = Stand {
+    accounts: &relations,
+    share: Some("https://console.invalid/files/share"),
+    office: &address,
+    ..Default::default()
+  };
 
-[store]
-path = "{store}"
-
-[node]
-address = "http://[::1]:9"
-
-{accounts}
-[share]
-address = "https://console.invalid/files/share"
-
-[office]
-callback = "{address}"
-
-[storage]
-kind = "local"
-root = "{root}"
-"#,
-    store = folder.join("drive.db").display(),
-    root = folder.join("spaces").display(),
-  );
-  std::fs::write(folder.join("settings.local.toml"), settings).expect("the settings are written");
-
-  let settings = Settings::read(folder, Some(Default::default())).expect("the settings are read");
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let router = router(Standing::new(settings, store)).expect("the routes stand");
-
-  tokio::spawn(async move { axum::serve(listener, router).await });
+  serve_on(listener, settings(folder, stand)).await;
 
   address
-}
-
-fn client(address: &str, owner: &str) -> DriveClient {
-  DriveClient::new(address, TOKEN).with_owner(owner)
 }
 
 async fn written(owner: &DriveClient, path: &str, bytes: &[u8]) {
@@ -134,7 +91,7 @@ async fn save(session: &OfficeSession, read_at: Option<&str>, bytes: &[u8]) -> (
 
 #[tokio::test]
 async fn the_engine_reads_and_saves_a_file_under_its_sessions_token_alone() {
-  let folder = scratch("save");
+  let folder = scratch("office-save");
   let address = serve(&folder).await;
   let owner = client(&address, OWNER);
 
@@ -208,7 +165,7 @@ async fn the_engine_reads_and_saves_a_file_under_its_sessions_token_alone() {
 
 #[tokio::test]
 async fn a_members_session_shows_the_shared_file_alone_until_the_share_ends() {
-  let folder = scratch("shared");
+  let folder = scratch("office-shared");
   let address = serve(&folder).await;
   let (owner, member) = (client(&address, OWNER), client(&address, MEMBER));
 
@@ -258,7 +215,7 @@ async fn a_members_session_shows_the_shared_file_alone_until_the_share_ends() {
 
 #[tokio::test]
 async fn a_file_under_a_shared_folder_opens_from_the_folder() {
-  let folder = scratch("folder");
+  let folder = scratch("office-folder");
   let address = serve(&folder).await;
   let (owner, member) = (client(&address, OWNER), client(&address, MEMBER));
   let team = FolderRequest {

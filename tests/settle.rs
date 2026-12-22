@@ -10,6 +10,7 @@ use bmo_drive::settings::Settings;
 use bmo_drive::settle::{SERVICE_FILE, TOKEN_FILE, answering, settle};
 
 use crate::standins::{WEB_TOKEN, stand_relations};
+use crate::support;
 
 /// The shape an install written before `[accounts]` was read leaves: no `[accounts]`, keys no release reads any
 /// longer, and `[receiver]` last, so a table appended carelessly would fall under it.
@@ -51,8 +52,7 @@ token = "receiver-token"
 /// A folder of its own for one test, holding bmo-web's environment file and token file beside `drive.toml`, the
 /// copy of an earlier install's settings, and the release's link to it.
 fn scratch(name: &str, address: &str) -> PathBuf {
-  let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("settle-{}-{name}", std::process::id()));
-  let _ = std::fs::remove_dir_all(&folder);
+  let folder = support::scratch(&format!("settle-{name}"));
   std::fs::create_dir_all(folder.join("env")).expect("the scratch folder is made");
   std::fs::create_dir_all(folder.join("release")).expect("the release folder is made");
 

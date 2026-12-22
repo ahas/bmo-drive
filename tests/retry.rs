@@ -12,7 +12,7 @@ use bmo_drive::clients::receiver::Receiver;
 use bmo_drive::clients::web::{Tuple, Web};
 use serde_json::json;
 
-use crate::support::{KEY_AGENCY, KEY_OWN, keep_key, scratch, settings};
+use crate::support::{KEY_AGENCY, KEY_OWN, Stand, keep_key, scratch, settings};
 
 const TOKEN: &str = "old-token";
 
@@ -77,7 +77,14 @@ async fn roads(address: &str, name: &str) {
   let folder = scratch(name);
   keep_key(&folder, KEY_OWN);
   std::fs::write(folder.join("data/env/identity/agency.token"), KEY_AGENCY).expect("the key is kept");
-  let mut settings = settings(&folder, address, address);
+  let mut settings = settings(
+    &folder,
+    Stand {
+      accounts: address,
+      node: address,
+      ..Default::default()
+    },
+  );
   settings.receiver.address = address.to_owned();
   settings.receiver.token = TOKEN.to_owned();
   let receiver = Receiver::of(&settings).expect("the receiver is named");
@@ -99,7 +106,7 @@ fn call(path: &str, bearer: &str, key: &str) -> (String, String, String) {
 async fn a_callee_that_takes_the_key_is_asked_once() {
   let (address, seen) = callee(true).await;
 
-  roads(&address, "keyed-calls").await;
+  roads(&address, "retry-keyed").await;
 
   assert_eq!(
     came(&seen),
@@ -116,7 +123,7 @@ async fn a_callee_that_takes_the_key_is_asked_once() {
 async fn a_callee_that_refuses_the_key_is_asked_again_under_the_token() {
   let (address, seen) = callee(false).await;
 
-  roads(&address, "old-calls").await;
+  roads(&address, "retry-old").await;
 
   assert_eq!(
     came(&seen),

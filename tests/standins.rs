@@ -165,8 +165,3 @@ pub(crate) async fn stand_relations(written: &[Tuple]) -> (String, Held) {
 
   (serve_standin(app).await, held)
 }
-
-/// The settings lines naming the account service at `address` with its token.
-pub(crate) fn accounts_settings(_folder: &std::path::Path, address: &str) -> String {
-  format!("[accounts]\naddress = \"{address}\"\ntoken = \"{WEB_TOKEN}\"\n")
-}

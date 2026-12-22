@@ -4,66 +4,20 @@
 //! a loopback port over an owner's drive, the links made in its space on the disk.
 
 use std::os::unix::fs::symlink;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
+use crate::support::{Stand, TOKEN, scratch, serve, settings, status};
 use bmo_drive::client::{ClientFailure, DriveClient};
-use bmo_drive::http::{Standing, router};
-use bmo_drive::settings::Settings;
-use bmo_drive::store::Store;
 use bmo_drive::wire::{ArchiveRequest, EntriesQuery, EntryKind};
 
-const TOKEN: &str = "drive-token";
 const OWNER: &str = "1";
-
-/// A folder of its own for one test, on the disk the build stands on.
-fn scratch(name: &str) -> PathBuf {
-  let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("links-{}-{name}", std::process::id()));
-  let _ = std::fs::remove_dir_all(&folder);
-  std::fs::create_dir_all(&folder).expect("the scratch folder is made");
-
-  folder
-}
-
-/// The service, its store and its spaces under `folder`, answering on a loopback port; its address.
-async fn serve(folder: &Path) -> String {
-  let settings = format!(
-    r#"
-[server]
-listen = "127.0.0.1:0"
-token = "{TOKEN}"
-
-[store]
-path = "{store}"
-
-[node]
-address = "http://[::1]:9"
-
-[storage]
-kind = "local"
-root = "{root}"
-"#,
-    store = folder.join("drive.db").display(),
-    root = folder.join("spaces").display(),
-  );
-  std::fs::write(folder.join("settings.local.toml"), settings).expect("the settings are written");
-
-  let settings = Settings::read(folder, Some(Default::default())).expect("the settings are read");
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let router = router(Standing::new(settings, store)).expect("the routes stand");
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, router).await });
-
-  address
-}
 
 /// The owner's drive with two folders side by side, each holding a link to the other, a link to its own
 /// top and a link to the space's top: `left/right` and `right/left` cross over, `left/here` leads to
 /// `left`, `left/top` to the space's top.
 async fn linked(folder: &Path) -> DriveClient {
-  let address = serve(folder).await;
+  let address = serve(settings(folder, Stand::default())).await;
   let drive = DriveClient::new(&address, TOKEN).with_owner(OWNER);
 
   // The space is made the first time its owner reaches it.
@@ -106,31 +60,21 @@ async fn listed(
   )
 }
 
-/// The status and code a refused call answered.
-fn refusal(failure: ClientFailure) -> (u16, String) {
-  let code = failure.code().unwrap_or_default().to_owned();
-
-  match failure {
-    ClientFailure::Answered { status, .. } => (status, code),
-    other => panic!("the service did not answer: {other}"),
-  }
-}
-
 #[tokio::test]
 async fn a_link_to_an_ancestor_is_refused() {
-  let folder = scratch("ancestor");
+  let folder = scratch("links-ancestor");
   let drive = linked(&folder).await;
 
   for path in ["left/here", "left/top", "left/top/left"] {
     let refused = listed(&drive, path).await.expect_err("a path walking back is refused");
 
-    assert_eq!(refusal(refused), (422, "link-loop".to_owned()), "{path}");
+    assert_eq!(status(refused), (422, "link-loop".to_owned()), "{path}");
   }
 }
 
 #[tokio::test]
 async fn a_link_to_a_sibling_is_entered_once() {
-  let folder = scratch("sibling");
+  let folder = scratch("links-sibling");
   let drive = linked(&folder).await;
 
   let through = listed(&drive, "left/right").await.expect("the sibling is entered through the link");
@@ -138,12 +82,12 @@ async fn a_link_to_a_sibling_is_entered_once() {
   assert!(through.iter().any(|(name, kind, _)| name == "note.txt" && *kind == EntryKind::File));
 
   let back = listed(&drive, "left/right/left").await.expect_err("the link back is refused");
-  assert_eq!(refusal(back), (422, "link-loop".to_owned()));
+  assert_eq!(status(back), (422, "link-loop".to_owned()));
 }
 
 #[tokio::test]
 async fn a_listing_marks_each_link_with_its_target() {
-  let folder = scratch("marks");
+  let folder = scratch("links-marks");
   let drive = linked(&folder).await;
 
   let mut left = listed(&drive, "left").await.expect("left is listed");
@@ -164,7 +108,7 @@ async fn a_listing_marks_each_link_with_its_target() {
 
 #[tokio::test]
 async fn a_zip_ends_over_links_walking_back() {
-  let folder = scratch("zip");
+  let folder = scratch("links-zip");
   let drive = linked(&folder).await;
 
   let answered = drive

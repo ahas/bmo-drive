@@ -7,15 +7,11 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::support::{CONSOLE_TOKEN, Stand, TOKEN, scratch, serve, settings};
 use bmo_console_face::read_manifest;
 use bmo_drive::console::reach;
-use bmo_drive::http::{Standing, router};
-use bmo_drive::settings::Settings;
-use bmo_drive::store::Store;
 use serde_json::{Value, json};
 
-const TOKEN: &str = "drive-token";
-const CONSOLE_TOKEN: &str = "drive-console-token";
 const MODULE: &str = "export default { routes: [] };";
 
 /// The console bundle's project, from the repository's root.
@@ -46,16 +42,6 @@ fn release_layer() -> String {
   file["layer"].as_str().expect("the layer file names the layer").to_owned()
 }
 
-/// A folder of its own for one test, on the disk the build stands on.
-fn scratch(name: &str) -> PathBuf {
-  let folder =
-    Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("console-{}-{name}", std::process::id()));
-  let _ = std::fs::remove_dir_all(&folder);
-  std::fs::create_dir_all(&folder).expect("the scratch folder is made");
-
-  folder
-}
-
 /// A bundle folder under `folder` as the bundle's build writes it, built on the vendored release's layer.
 pub(crate) fn built(folder: &Path) -> PathBuf {
   let dist = folder.join("dist");
@@ -74,49 +60,6 @@ pub(crate) fn built(folder: &Path) -> PathBuf {
   dist
 }
 
-/// The settings of a service with its store and its spaces under `folder`, serving the bundle folder `bundle`.
-fn settings(folder: &Path, bundle: &Path) -> Settings {
-  let written = format!(
-    r#"
-[server]
-listen = "127.0.0.1:0"
-token = "{TOKEN}"
-
-[store]
-path = "{store}"
-
-[node]
-address = "http://[::1]:9"
-
-[console]
-token = "{CONSOLE_TOKEN}"
-folder = "{bundle}"
-
-[storage]
-kind = "local"
-root = "{root}"
-"#,
-    store = folder.join("drive.db").display(),
-    bundle = bundle.display(),
-    root = folder.join("spaces").display(),
-  );
-  std::fs::write(folder.join("settings.local.toml"), written).expect("the settings are written");
-
-  Settings::read(folder, Some(Default::default())).expect("the settings are read")
-}
-
-/// The service as `settings` stands it; its address.
-async fn serve(settings: Settings) -> String {
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let router = router(Standing::new(settings, store)).expect("the routes stand");
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, router).await });
-
-  address
-}
-
 /// One `GET` of the service, with the token and the owner key where given.
 async fn get(address: &str, path: &str, token: Option<&str>, key: Option<&str>) -> reqwest::Response {
   let mut request = reqwest::Client::new().get(format!("{address}{path}"));
@@ -133,8 +76,10 @@ async fn get(address: &str, path: &str, token: Option<&str>, key: Option<&str>) 
 
 #[tokio::test]
 async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
-  let folder = scratch("manifest");
-  let address = serve(settings(&folder, &built(&folder))).await;
+  let folder = scratch("console-manifest");
+  built(&folder);
+
+  let address = serve(settings(&folder, Stand::default())).await;
 
   let answered = get(&address, "/console-manifest", Some(CONSOLE_TOKEN), None).await;
   assert_eq!(answered.status().as_u16(), 200);
@@ -173,8 +118,8 @@ async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
 
 #[tokio::test]
 async fn no_face_stands_where_no_bundle_is_built_and_the_routes_are_answered() {
-  let folder = scratch("unbuilt");
-  let address = serve(settings(&folder, &folder.join("nowhere"))).await;
+  let folder = scratch("console-unbuilt");
+  let address = serve(settings(&folder, Stand::default())).await;
 
   let refused = get(&address, "/console-manifest", Some(CONSOLE_TOKEN), None).await;
   assert_eq!(refused.status().as_u16(), 404);
@@ -185,8 +130,10 @@ async fn no_face_stands_where_no_bundle_is_built_and_the_routes_are_answered() {
 
 #[tokio::test]
 async fn every_other_route_takes_either_token_held_to_the_key() {
-  let folder = scratch("guard");
-  let address = serve(settings(&folder, &built(&folder))).await;
+  let folder = scratch("console-guard");
+  built(&folder);
+
+  let address = serve(settings(&folder, Stand::default())).await;
   let status = async |path: &str, token: Option<&str>, key: Option<&str>| {
     get(&address, path, token, key).await.status().as_u16()
   };
@@ -216,8 +163,8 @@ async fn every_other_route_takes_either_token_held_to_the_key() {
 
 #[test]
 fn the_reach_names_the_settings_address_and_both_tokens() {
-  let folder = scratch("reach");
-  let settings = settings(&folder, &folder);
+  let folder = scratch("console-reach");
+  let settings = settings(&folder, Stand::default());
 
   assert_eq!(
     reach(&settings),

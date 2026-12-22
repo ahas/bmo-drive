@@ -5,15 +5,14 @@
 
 use std::path::{Path, PathBuf};
 
-use bmo_drive::http::{Standing, router};
 use bmo_drive::store::Store;
 use reqwest::Method;
 use serde_json::{Value, json};
 
 use crate::standins::{Tuple, stand_nodes};
 use crate::support::{
-  CONSOLE_TOKEN, KEY_AGENCY, KEY_OTHER, KEY_PROJECT, KEY_TESTBED, KEY_UNKNOWN, KEY_WEB, Stood, TOKEN,
-  scratch, settings, stand_accounts,
+  CONSOLE_TOKEN, KEY_AGENCY, KEY_OTHER, KEY_PROJECT, KEY_TESTBED, KEY_UNKNOWN, KEY_WEB, Stand, Stood,
+  TOKEN, scratch, serve, settings, stand_accounts,
 };
 
 const OWNER: &str = "7";
@@ -26,20 +25,23 @@ struct Service {
 
 /// The service over an account service holding the drive's own declaration.
 async fn served(name: &str) -> Service {
-  let folder = scratch(name);
+  let folder = scratch(&format!("keys-{name}"));
   let (accounts_address, accounts) = stand_accounts().await;
   let node = stand_nodes().await;
 
   crate::console::built(&folder);
   accounts.lock().unwrap().take_design();
 
-  let settings = settings(&folder, &accounts_address, &node);
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let app = router(Standing::new(settings, store)).expect("the routes stand");
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, app).await });
+  let settings = settings(
+    &folder,
+    Stand {
+      accounts: &accounts_address,
+      node: &node,
+      share: Some("http://files.invalid/share"),
+      ..Default::default()
+    },
+  );
+  let address = serve(settings).await;
 
   Service {
     folder,

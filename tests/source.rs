@@ -1,60 +1,10 @@
 //! The drive as a project's source (docs/api.md, 「As a project's source」): the three reads answer the reader
 //! `Owner-Key` names, over that reader's own space alone.
 
-use std::path::{Path, PathBuf};
-
+use crate::support::{Stand, TOKEN, scratch, serve, settings};
 use bmo_drive::client::DriveClient;
-use bmo_drive::http::{Standing, router};
-use bmo_drive::settings::Settings;
-use bmo_drive::store::Store;
 use bmo_drive::wire::{FolderRequest, WriteQuery};
 use serde_json::{Value, json};
-
-const TOKEN: &str = "drive-token";
-
-/// A folder of its own for one test, on the disk the build stands on.
-fn scratch(name: &str) -> PathBuf {
-  let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("source-{}-{name}", std::process::id()));
-  let _ = std::fs::remove_dir_all(&folder);
-  std::fs::create_dir_all(&folder).expect("the scratch folder is made");
-
-  folder
-}
-
-/// The service, its store and its spaces under `folder`, answering on a loopback port; its address.
-async fn serve(folder: &Path) -> String {
-  let settings = format!(
-    r#"
-[server]
-listen = "127.0.0.1:0"
-token = "{TOKEN}"
-
-[store]
-path = "{store}"
-
-[node]
-address = "http://[::1]:9"
-
-[storage]
-kind = "local"
-root = "{root}"
-backup = "A test's storage, kept nowhere."
-"#,
-    store = folder.join("drive.db").display(),
-    root = folder.join("spaces").display(),
-  );
-  std::fs::write(folder.join("settings.local.toml"), settings).expect("the settings are written");
-
-  let settings = Settings::read(folder, Some(Default::default())).expect("the settings are read");
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let router = router(Standing::new(settings, store)).expect("the routes stand");
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, router).await });
-
-  address
-}
 
 async fn asked(
   address: &str,
@@ -78,8 +28,8 @@ async fn asked(
 
 #[tokio::test]
 async fn a_reader_finds_resolves_and_reads_files_of_their_own_space_alone() {
-  let folder = scratch("source");
-  let address = serve(&folder).await;
+  let folder = scratch("source-read");
+  let address = serve(settings(&folder, Stand::default())).await;
   let tester = DriveClient::new(&address, TOKEN).with_owner("tester");
   tester
     .create_folder(

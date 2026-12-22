@@ -4,33 +4,21 @@
 //! in both branches. The service runs in this process on a
 //! loopback port and is asked through its own client.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use bmo_drive::client::{ClientFailure, DriveClient};
-use bmo_drive::http::{Standing, router};
-use bmo_drive::settings::Settings;
-use bmo_drive::store::Store;
 use bmo_drive::wire::{
   CopyRequest, EntriesQuery, EventsQuery, MachineQuery, PlaceKind, PlacesQuery, QuotaRequest, ShareKind,
   ShareRequest, SharesQuery, WriteQuery,
 };
 
-use crate::standins::{Held, Tuple, accounts_settings, stand_nodes, stand_relations};
+use crate::standins::{Held, Tuple, stand_nodes, stand_relations};
+use crate::support::{self, Stand, TOKEN, client, scratch, settings, status};
 
-pub(crate) const TOKEN: &str = "drive-token";
 /// The account the tests' relations grant the service's storage, this machine's node and the governing of two
 /// spaces; it holds nothing for being this key.
 const KEEPER: &str = "1";
 const DEFAULT_QUOTA: u64 = 5 * 1024 * 1024 * 1024;
-
-/// A folder of its own for one test, on the disk the build stands on.
-fn scratch(name: &str) -> PathBuf {
-  let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("owners-{}-{name}", std::process::id()));
-  let _ = std::fs::remove_dir_all(&folder);
-  std::fs::create_dir_all(&folder).expect("the scratch folder is made");
-
-  folder
-}
 
 /// The relation that gives `account` (an account id) this machine's node.
 pub(crate) fn reaching_here(account: &str) -> Tuple {
@@ -51,39 +39,15 @@ pub(crate) async fn served_holding(folder: &Path, written: &[Tuple]) -> (String,
 /// The same, the spaces' root folder being `root`, which may be empty.
 async fn served_rooted(folder: &Path, written: &[Tuple], root: &str) -> (String, Held) {
   let (relations, held) = stand_relations(written).await;
-  let accounts = accounts_settings(folder, &relations);
   let node = stand_nodes().await;
-  let settings = format!(
-    r#"
-[server]
-listen = "127.0.0.1:0"
-token = "{TOKEN}"
+  let stand = Stand {
+    accounts: &relations,
+    node: &node,
+    root: Some(root),
+    ..Default::default()
+  };
 
-[store]
-path = "{store}"
-
-[node]
-address = "{node}"
-
-{accounts}
-[storage]
-kind = "local"
-root = "{root}"
-backup = "A test's storage, kept nowhere."
-"#,
-    store = folder.join("drive.db").display(),
-  );
-  std::fs::write(folder.join("settings.local.toml"), settings).expect("the settings are written");
-
-  let settings = Settings::read(folder, Some(Default::default())).expect("the settings are read");
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let router = router(Standing::new(settings, store)).expect("the routes stand");
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, router).await });
-
-  (address, held)
+  (support::serve(settings(folder, stand)).await, held)
 }
 
 /// The same, the keeper granted this machine's node, `viewer` on the service and `admin` on its own space and on
@@ -102,20 +66,6 @@ async fn serve(folder: &Path) -> String {
   )
   .await
   .0
-}
-
-fn client(address: &str, owner: &str) -> DriveClient {
-  DriveClient::new(address, TOKEN).with_owner(owner)
-}
-
-/// The status a refused call answered.
-fn status(failure: ClientFailure) -> (u16, String) {
-  let code = failure.code().unwrap_or_default().to_owned();
-
-  match failure {
-    ClientFailure::Answered { status, .. } => (status, code),
-    other => panic!("the service did not answer: {other}"),
-  }
 }
 
 async fn names(drive: &DriveClient, place: &str) -> Vec<String> {
@@ -137,7 +87,7 @@ async fn names(drive: &DriveClient, place: &str) -> Vec<String> {
 
 #[tokio::test]
 async fn each_owner_sees_only_its_own_drive() {
-  let folder = scratch("isolation");
+  let folder = scratch("owners-isolation");
   let address = serve(&folder).await;
   let (one, other) = (client(&address, "1"), client(&address, "2"));
 
@@ -169,7 +119,7 @@ async fn each_owner_sees_only_its_own_drive() {
 
 #[tokio::test]
 async fn a_write_past_the_quota_is_refused_before_anything_changes() {
-  let folder = scratch("quota");
+  let folder = scratch("owners-quota");
   let address = serve(&folder).await;
   let (keeper, owner) = (client(&address, KEEPER), client(&address, "7"));
 
@@ -271,7 +221,7 @@ async fn a_write_past_the_quota_is_refused_before_anything_changes() {
 
 #[tokio::test]
 async fn the_machine_is_whoever_reaches_its_node_and_the_storage_whoever_views_drive() {
-  let folder = scratch("machines");
+  let folder = scratch("owners-machines");
   let address = serve(&folder).await;
   let (keeper, owner) = (client(&address, KEEPER), client(&address, "3"));
 
@@ -330,7 +280,7 @@ async fn the_machine_is_whoever_reaches_its_node_and_the_storage_whoever_views_d
 
 #[tokio::test]
 async fn a_storage_with_no_root_says_the_setting_that_is_empty() {
-  let folder = scratch("no-root");
+  let folder = scratch("owners-no-root");
   let keeper = format!("user:{KEEPER}");
   let (address, _held) = served_rooted(
     &folder,
@@ -346,7 +296,7 @@ async fn a_storage_with_no_root_says_the_setting_that_is_empty() {
 
 #[tokio::test]
 async fn share_links_open_in_both_branches() {
-  let folder = scratch("shares");
+  let folder = scratch("owners-shares");
   let address = serve(&folder).await;
   let (keeper, owner, other) = (client(&address, KEEPER), client(&address, "4"), client(&address, "5"));
   let holder = DriveClient::new(&address, TOKEN);

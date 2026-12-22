@@ -3,84 +3,35 @@
 //! refused. The service runs in this process on a loopback port.
 
 use std::os::unix::fs::symlink;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use bmo_drive::client::{ClientFailure, DriveClient};
-use bmo_drive::http::{Standing, router};
-use bmo_drive::settings::Settings;
-use bmo_drive::store::Store;
+use bmo_drive::client::DriveClient;
 use bmo_drive::wire::{
   Bookmark, BookmarkRequest, BookmarksQuery, FolderRequest, MemberShareRequest, ShareKind, SharePermission,
   WriteQuery,
 };
 use reqwest::StatusCode;
 
-use crate::standins::{accounts_settings, stand_nodes, stand_relations};
+use crate::standins::{stand_nodes, stand_relations};
+use crate::support::{Stand, TOKEN, client, scratch, serve, settings, status};
 
-const TOKEN: &str = "drive-token";
 const OWNER: &str = "4";
 const OTHER: &str = "6";
 
-/// A folder of its own for one test, on the disk the build stands on.
-fn scratch(name: &str) -> PathBuf {
-  let folder =
-    Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("bookmarks-{}-{name}", std::process::id()));
-  let _ = std::fs::remove_dir_all(&folder);
-  std::fs::create_dir_all(&folder).expect("the scratch folder is made");
-
-  folder
-}
-
 /// The service, its store and its spaces under `folder`, answering on a loopback port; its address.
-async fn serve(folder: &Path) -> String {
+async fn served(folder: &Path) -> String {
   let (relations, _) = stand_relations(&[]).await;
-  let accounts = accounts_settings(folder, &relations);
   let nodes = stand_nodes().await;
-  let settings = format!(
-    r#"
-[server]
-listen = "127.0.0.1:0"
-token = "{TOKEN}"
 
-[store]
-path = "{store}"
-
-[node]
-address = "{nodes}"
-
-{accounts}
-[storage]
-kind = "local"
-root = "{root}"
-"#,
-    store = folder.join("drive.db").display(),
-    root = folder.join("spaces").display(),
-  );
-  std::fs::write(folder.join("settings.local.toml"), settings).expect("the settings are written");
-
-  let settings = Settings::read(folder, Some(Default::default())).expect("the settings are read");
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let router = router(Standing::new(settings, store)).expect("the routes stand");
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, router).await });
-
-  address
-}
-
-fn client(address: &str, owner: &str) -> DriveClient {
-  DriveClient::new(address, TOKEN).with_owner(owner)
-}
-
-/// The status and the code a refused call answered.
-fn status(failure: ClientFailure) -> (u16, String) {
-  let code = failure.code().unwrap_or_default().to_owned();
-
-  match failure {
-    ClientFailure::Answered { status, .. } => (status, code),
-    other => panic!("the service did not answer: {other}"),
-  }
+  serve(settings(
+    folder,
+    Stand {
+      accounts: &relations,
+      node: &nodes,
+      ..Default::default()
+    },
+  ))
+  .await
 }
 
 fn asked(place_name: &str, path: &str) -> BookmarkRequest {
@@ -127,8 +78,8 @@ async fn stocked(owner: &DriveClient) {
 
 #[tokio::test]
 async fn an_entry_is_bookmarked_once_and_listed_the_newest_first() {
-  let folder = scratch("kept");
-  let address = serve(&folder).await;
+  let folder = scratch("bookmarks-kept");
+  let address = served(&folder).await;
   let owner = client(&address, OWNER);
   stocked(&owner).await;
 
@@ -169,8 +120,8 @@ async fn an_entry_is_bookmarked_once_and_listed_the_newest_first() {
 
 #[tokio::test]
 async fn what_is_no_file_or_folder_of_the_owners_places_is_not_bookmarked() {
-  let folder = scratch("refused");
-  let address = serve(&folder).await;
+  let folder = scratch("bookmarks-refused");
+  let address = served(&folder).await;
   let (owner, other) = (client(&address, OWNER), client(&address, OTHER));
   stocked(&owner).await;
   symlink("nowhere", folder.join("spaces").join(OWNER).join("dangling"))
@@ -205,8 +156,8 @@ async fn what_is_no_file_or_folder_of_the_owners_places_is_not_bookmarked() {
 
 #[tokio::test]
 async fn a_bookmark_is_its_owners_alone_and_outlives_its_entry() {
-  let folder = scratch("owned");
-  let address = serve(&folder).await;
+  let folder = scratch("bookmarks-owned");
+  let address = served(&folder).await;
   let (owner, other) = (client(&address, OWNER), client(&address, OTHER));
   stocked(&owner).await;
 

@@ -4,33 +4,20 @@
 //! port and is asked through its own client.
 
 use std::os::unix::fs::symlink;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use bmo_drive::client::{ClientFailure, DriveClient};
-use bmo_drive::http::{Standing, router};
-use bmo_drive::settings::Settings;
-use bmo_drive::store::Store;
 use bmo_drive::wire::{
   ContentQuery, EntriesQuery, FolderRequest, MemberShareChange, MemberShareRequest, MemberSharesQuery,
   ShareKind, SharePermission, ShareRequest, SharedContentQuery, SharedQuery, WriteQuery,
 };
 
-use crate::standins::{Held, Tuple, accounts_settings, stand_relations};
+use crate::standins::{Held, Tuple, stand_relations};
+use crate::support::{self, Stand, TOKEN, client, scratch, settings, status};
 
-const TOKEN: &str = "drive-token";
 const OWNER: &str = "4";
 const MEMBER: &str = "6";
 const STRANGER: &str = "7";
-
-/// A folder of its own for one test, on the disk the build stands on.
-fn scratch(name: &str) -> PathBuf {
-  let folder =
-    Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("members-{}-{name}", std::process::id()));
-  let _ = std::fs::remove_dir_all(&folder);
-  std::fs::create_dir_all(&folder).expect("the scratch folder is made");
-
-  folder
-}
 
 /// The service, its store and its spaces under `folder`, answering on a loopback port; its address.
 async fn serve(folder: &Path) -> String {
@@ -46,52 +33,14 @@ async fn serve_holding(folder: &Path) -> (String, Held) {
 
 /// The same, asking the account service at `relations`.
 async fn serve_asking(folder: &Path, relations: &str) -> String {
-  let accounts = accounts_settings(folder, relations);
-  let settings = format!(
-    r#"
-[server]
-listen = "127.0.0.1:0"
-token = "{TOKEN}"
-
-[store]
-path = "{store}"
-
-[node]
-address = "http://[::1]:9"
-
-{accounts}
-[storage]
-kind = "local"
-root = "{root}"
-"#,
-    store = folder.join("drive.db").display(),
-    root = folder.join("spaces").display(),
-  );
-  std::fs::write(folder.join("settings.local.toml"), settings).expect("the settings are written");
-
-  let settings = Settings::read(folder, Some(Default::default())).expect("the settings are read");
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let router = router(Standing::new(settings, store)).expect("the routes stand");
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, router).await });
-
-  address
-}
-
-fn client(address: &str, owner: &str) -> DriveClient {
-  DriveClient::new(address, TOKEN).with_owner(owner)
-}
-
-/// The status and the code a refused call answered.
-fn status(failure: ClientFailure) -> (u16, String) {
-  let code = failure.code().unwrap_or_default().to_owned();
-
-  match failure {
-    ClientFailure::Answered { status, .. } => (status, code),
-    other => panic!("the service did not answer: {other}"),
-  }
+  support::serve(settings(
+    folder,
+    Stand {
+      accounts: relations,
+      ..Default::default()
+    },
+  ))
+  .await
 }
 
 fn asked(path: &str, users: &[&str], permission: SharePermission) -> MemberShareRequest {
@@ -118,7 +67,7 @@ async fn read(reader: &DriveClient, id: i64, path: &str) -> Result<Vec<u8>, (u16
 
 #[tokio::test]
 async fn a_file_shared_is_read_by_its_member_alone_until_the_share_ends() {
-  let folder = scratch("file");
+  let folder = scratch("members-file");
   let (address, held) = serve_holding(&folder).await;
   let (owner, member, stranger) =
     (client(&address, OWNER), client(&address, MEMBER), client(&address, STRANGER));
@@ -211,7 +160,7 @@ async fn a_file_shared_is_read_by_its_member_alone_until_the_share_ends() {
 
 #[tokio::test]
 async fn a_folder_shared_is_read_beneath_it_alone() {
-  let folder = scratch("folder");
+  let folder = scratch("members-folder");
   let address = serve(&folder).await;
   let (owner, member) = (client(&address, OWNER), client(&address, MEMBER));
 
@@ -266,7 +215,7 @@ async fn a_folder_shared_is_read_beneath_it_alone() {
 
 #[tokio::test]
 async fn a_share_opens_reading_alone_and_never_to_its_owner() {
-  let folder = scratch("refused");
+  let folder = scratch("members-refused");
   let address = serve(&folder).await;
   let (owner, stranger) = (client(&address, OWNER), client(&address, STRANGER));
 
@@ -318,7 +267,7 @@ async fn a_share_opens_reading_alone_and_never_to_its_owner() {
 
 #[tokio::test]
 async fn where_the_account_service_cannot_be_asked_nothing_is_shared_and_nothing_stays() {
-  let folder = scratch("unchecked");
+  let folder = scratch("members-unchecked");
   // Nothing answers on the discard port, so no relation can be written or checked.
   let address = serve_asking(&folder, "http://127.0.0.1:9").await;
   let owner = client(&address, OWNER);
@@ -349,7 +298,7 @@ async fn where_the_account_service_cannot_be_asked_nothing_is_shared_and_nothing
 
 #[tokio::test]
 async fn a_member_named_by_no_account_is_refused() {
-  let folder = scratch("no-account");
+  let folder = scratch("members-no-account");
   let address = serve(&folder).await;
   let owner = client(&address, OWNER);
 

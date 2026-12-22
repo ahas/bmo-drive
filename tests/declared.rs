@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use bmo_drive::declared::{declare, lines};
 
-use crate::support::{KEY_OWN, keep_key, scratch, settings, stand_accounts};
+use crate::support::{KEY_OWN, Stand, keep_key, scratch, settings, stand_accounts};
 
 #[test]
 fn every_line_stands_in_the_drives_own_namespace_with_a_subject_a_declaration_may_name() {
@@ -39,15 +39,25 @@ fn every_line_stands_in_the_drives_own_namespace_with_a_subject_a_declaration_ma
 
 #[tokio::test]
 async fn the_drive_declares_its_lines_under_its_key_asking_again_while_the_account_service_fails() {
-  let folder = scratch("declare");
+  let folder = scratch("declared-declare");
   let (accounts, stood) = stand_accounts().await;
 
   keep_key(&folder, KEY_OWN);
   stood.lock().unwrap().declare_answers.extend([503, 500]);
 
-  declare(&settings(&folder, &accounts, "http://[::1]:9"), Duration::ZERO)
-    .await
-    .expect("the third ask is taken");
+  declare(
+    &settings(
+      &folder,
+      Stand {
+        accounts: &accounts,
+        node: "http://[::1]:9",
+        ..Default::default()
+      },
+    ),
+    Duration::ZERO,
+  )
+  .await
+  .expect("the third ask is taken");
 
   let stood = stood.lock().unwrap();
 
@@ -58,9 +68,16 @@ async fn the_drive_declares_its_lines_under_its_key_asking_again_while_the_accou
 
 #[tokio::test]
 async fn a_refused_declaration_and_a_drive_with_no_key_ask_no_further() {
-  let folder = scratch("refused");
+  let folder = scratch("declared-refused");
   let (accounts, stood) = stand_accounts().await;
-  let settings = settings(&folder, &accounts, "http://[::1]:9");
+  let settings = settings(
+    &folder,
+    Stand {
+      accounts: &accounts,
+      node: "http://[::1]:9",
+      ..Default::default()
+    },
+  );
 
   assert!(declare(&settings, Duration::ZERO).await.is_err_and(|why| why.contains("key")));
   assert_eq!(stood.lock().unwrap().declare_calls, 0);
