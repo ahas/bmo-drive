@@ -10,6 +10,7 @@ description = "Browses, reads, changes and shares the files on the machines a pe
 icon_name = "i-material-symbols-folder-open-outline"
 categories = ["app"]
 repository = "https://github.com/ahas/bmo-drive"
+category = "files-documents"
 
 [contributes]
 apps = ["drive"]
