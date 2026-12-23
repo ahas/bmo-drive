@@ -92,3 +92,31 @@ why = "The testbed probes the unit's health."
 # no relation: the node service's list and connections, the receiver's acting-account read and the account
 #   service's relation checks and writes are calls on those units' objects, which they declare and judge.
 # no relation: a share link's and a member share's own tuples are written as each is made, never designed.
+
+# What the core gives this service today, asked for by itself (bmo-app-sdk's docs/attach.md).
+
+[[relation]]
+subject = "service:drive"
+relation = "member"
+object = "web/account-service:root"
+why = "drive calls the account service under its own key"
+
+[[relation]]
+subject = "service:drive"
+relation = "editor"
+object = "brain/declaration:*"
+why = "The drive unit declares and withdraws its own standing set in every agent's brain; a key stands for its own unit's set alone."
+
+# What it asks of the services filling a slot (bmo-app-sdk's docs/slots.md).
+
+[[relation]]
+subject = "service:drive"
+relation = "viewer"
+object = "agency/machines:list"
+why = "Reads the machines and what each offers."
+
+[[relation]]
+subject = "service:drive"
+relation = "viewer"
+object = "agency/machines:login"
+why = "Reads how to log in to a machine it works on."

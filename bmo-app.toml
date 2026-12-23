@@ -30,11 +30,15 @@ personal_data_allowed = ["dev@ahas.io"]
 [attach]
 name = { en = "Drive", ko = "드라이브" }
 icon = "i-material-symbols-folder-open-outline"
+section = { id = "files", default = "read" }
 
 [[attach.links]]
 kind = "file"
 name = { en = "Drive file", ko = "드라이브 파일" }
 icon = "i-material-symbols-draft-outline"
+
+[[attach.fills]]
+slot = "common/office-files"
 
 [console]
 project = "client"
