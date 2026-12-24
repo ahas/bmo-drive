@@ -2,7 +2,7 @@
 
 use bmo_drive::tool::answer;
 use bmo_drive::wire::{FolderRequest, WriteQuery};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::standins::{
   ALL, FIRST, OTHER_PLAN, PLAN, Paths, RECEIVER_TOKEN, Turn, call, entry_calls, held_object, lines, paths,
@@ -64,6 +64,32 @@ async fn every_entry_asks_the_receiver_first_and_the_service_as_that_person_alon
     "each entry calls its own routes alone, by their own methods: {:?}",
     seen.service.iter().map(|call| call.line.clone()).collect::<Vec<_>>()
   );
+}
+
+#[tokio::test]
+async fn the_receiver_is_asked_of_the_room_the_session_record_names_and_of_none_where_it_names_none() {
+  let (asked, root) = stand_ins("room", Turn::Own).await;
+  let place = root.join("place");
+
+  std::fs::create_dir_all(&place).expect("the run's folder is made");
+  std::fs::write(
+    place.join("run.json"),
+    json!({ "person": false, "env": { "BMO_RUN_CHAT": "-910" } }).to_string(),
+  )
+  .expect("the run is written");
+
+  let unplaced = call(&root, "drive_places", "u60", json!({}));
+  let mut placed: Value = serde_json::from_str(&unplaced).expect("the call reads");
+
+  placed["session"]["labels"] = json!({ "place": place.to_string_lossy() });
+
+  for handed in [placed.to_string(), unplaced] {
+    let result = answer(&handed).await;
+
+    assert_eq!(result["isError"], json!(false), "{result}");
+  }
+
+  assert_eq!(record(&asked).rooms, [Some("-910".to_owned()), None]);
 }
 
 #[tokio::test]

@@ -68,13 +68,21 @@ impl Receiver {
   }
 
   /// What `supervisor` is to act as: its own owner account, never another's, beside the reading of the turn
-  /// that supervisor is answering. Refused where the receiver knows no supervisor of that name, or where
-  /// agency registers it under an organisation unit or no owner account.
-  pub async fn acting_for(&self, supervisor: &str) -> Result<ActingAccount, ReceiverError> {
-    let asked = self
+  /// that supervisor is answering: in `room` alone where one is named, in every room otherwise. Refused where
+  /// the receiver knows no supervisor of that name, or where agency registers it under an organisation unit or
+  /// no owner account.
+  pub async fn acting_for(
+    &self,
+    supervisor: &str,
+    room: Option<i64>,
+  ) -> Result<ActingAccount, ReceiverError> {
+    let mut asked = self
       .http
       .get(format!("{}/acting-account", self.address))
       .query(&[("supervisor", supervisor)]);
+    if let Some(room) = room {
+      asked = asked.query(&[("room", room)]);
+    }
     let unreachable = |why: String| ReceiverError::Unreached(why);
     let answer = under_key("the receiver", asked, self.key.as_deref(), &self.token)
       .await

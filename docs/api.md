@@ -624,9 +624,12 @@ one changes its own file, its manifest block and its schemas alone.
 
 - **Every entry acts for one person:** the person whose own words the turn the call answers holds.
   - The session record's holder, which the session's issuer writes and no argument changes, is asked of the
-    receiver: `GET /acting-account?supervisor=`. The receiver answers the account agency registers as that
+    receiver: `GET /acting-account?supervisor=&room=`. The receiver answers the account agency registers as that
     supervisor's owner, never another's, whether every word of the turn that supervisor is answering is that
     person's own, and the folders of its own ground.
+  - `room` is the room the call comes from, read off the session record and never off an argument, so that turn
+    is the one of that room alone. It is left out where the record tells no room, and the receiver then judges
+    every turn the supervisor is answering.
   - The acting account's id written as a decimal number is the owner key the call carries to the service's
     routes (「Owners」), and the service reaches that key's places alone: its own drive and the machines its reach
     names, the storage and the quotas as its relations allow (「Owners」), and another owner's space is never
@@ -719,7 +722,7 @@ one changes its own file, its manifest block and its schemas alone.
 | Reached | How |
 |---|---|
 | this service | its routes, at `http://` and the settings' `server.listen`, under the tool host's key and, where that is refused or none stands, the settings' `server.token`, with `Owner-Key` the acting account's id |
-| the receiver | `GET /acting-account?supervisor=`, with the session's own holder, for the account that supervisor acts as, whose words the turn it is answering holds, and the ground a path it names is opened within |
+| the receiver | `GET /acting-account?supervisor=&room=`, with the session's own holder and the room of the call where its record tells one, for the account that supervisor acts as, whose words the turn it is answering holds, and the ground a path it names is opened within |
 
 ## The client
 

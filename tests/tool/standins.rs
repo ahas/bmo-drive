@@ -118,6 +118,8 @@ pub(super) struct Reached {
 pub(super) struct Asked {
   /// Each supervisor name the receiver was asked to act as, with the token it was asked with.
   pub(super) acting: Vec<(String, String)>,
+  /// The room each of those calls named, none where it named none.
+  pub(super) rooms: Vec<Option<String>>,
   /// Each call the stand-in service saw, but the reads of what an owner reaches.
   pub(super) service: Vec<Reached>,
   /// Each owner key whose reach the stand-in service was asked.
@@ -170,11 +172,14 @@ pub(super) async fn acting_account(
     .map(|(_, value)| value.clone())
     .unwrap_or_default();
 
-  asked
-    .lock()
-    .expect("the record opens")
-    .acting
-    .push((supervisor.clone(), bearer(&headers)));
+  let room = query.iter().find(|(name, _)| name == "room").map(|(_, value)| value.clone());
+
+  {
+    let mut held = asked.lock().expect("the record opens");
+
+    held.acting.push((supervisor.clone(), bearer(&headers)));
+    held.rooms.push(room);
+  }
 
   let account: i64 = match supervisor.as_str() {
     "u60" | "u61" | "u62" => supervisor.trim_start_matches('u').parse().expect("a number"),
@@ -570,6 +575,7 @@ pub(super) fn record(asked: &Shared) -> Asked {
 
   Asked {
     acting: held.acting.clone(),
+    rooms: held.rooms.clone(),
     service: held.service.clone(),
     reach: held.reach.clone(),
   }

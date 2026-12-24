@@ -4,9 +4,9 @@
 //! the plumbing here knows none of them by name.
 //!
 //! Every call acts for one person, decided here once before an entry runs: the session record's holder, asked
-//! of the receiver for its own account, for whose words the turn it is answering holds, and for the standing
-//! that account holds on the machine (`person`). An entry takes no argument naming a person, an account or an
-//! owner key, and none of its schemas offers one.
+//! of the receiver for its own account, for whose words the turn it is answering holds in the room the record
+//! says the call comes from, and for the standing that account holds on the machine (`person`). An entry takes
+//! no argument naming a person, an account, a room or an owner key, and none of its schemas offers one.
 
 pub mod person;
 pub mod reading;
@@ -18,10 +18,11 @@ use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
 
+use receiver_client::calling_room;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::client::{ClientFailure, DriveClient};
 use crate::declared;
@@ -38,8 +39,8 @@ pub const PROTOCOL: u32 = 1;
 /// The record's variable naming the data root.
 pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
 
-/// One session's record, as much of it as the tool reads: who holds it, and where the deployment's settings
-/// stand. The holder is written by the issuer of the session and no argument names another.
+/// One session's record, as much of it as the tool reads: who holds it, where the deployment's settings stand,
+/// and what names the room of the call. The session's issuer writes it and no argument changes it.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Session {
@@ -47,6 +48,8 @@ struct Session {
   holder_name: String,
   #[serde(default)]
   variables: BTreeMap<String, String>,
+  #[serde(default)]
+  labels: Map<String, Value>,
 }
 
 /// One call as the host hands it.
@@ -302,7 +305,8 @@ pub async fn answer(input: &str) -> Value {
     Ok(settings) => settings,
     Err(why) => return failure(&format!("{why}")),
   };
-  let person = match person::decide(&settings, &handed.session.holder_name).await {
+  let room = calling_room(&handed.session.variables, &handed.session.labels);
+  let person = match person::decide(&settings, &handed.session.holder_name, room).await {
     Ok(person) => person,
     Err(why) => return refusal(&why),
   };
