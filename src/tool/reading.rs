@@ -142,7 +142,7 @@ struct ReadAsk {
 /// with them, which the Files screen shows beside their own.
 struct ListPlaces;
 
-impl Entry for ListPlaces {
+impl Entry<Calling> for ListPlaces {
   const NAME: &'static str = "drive_places";
 
   fn schemas(&self) -> Schemas {
@@ -177,7 +177,7 @@ impl Entry for ListPlaces {
 /// a folder shared with the person.
 struct ListEntries;
 
-impl Entry for ListEntries {
+impl Entry<Calling> for ListEntries {
   const NAME: &'static str = "drive_entries";
 
   fn schemas(&self) -> Schemas {
@@ -217,7 +217,7 @@ impl Entry for ListEntries {
 /// written down on the machine this call runs on.
 struct ReadFile;
 
-impl Entry for ReadFile {
+impl Entry<Calling> for ReadFile {
   const NAME: &'static str = "drive_read";
 
   fn schemas(&self) -> Schemas {

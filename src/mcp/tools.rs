@@ -7,6 +7,7 @@ use std::pin::Pin;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use bmo_app_mcp::McpTool;
 use schemars::generate::SchemaGenerator;
 use schemars::{JsonSchema, Schema};
 use serde::de::DeserializeOwned;
@@ -129,6 +130,30 @@ where
         serde_json::to_value(answer).map_err(|why| ToolFailure::Arguments(why.to_string()))
       })
     }),
+  }
+}
+
+impl McpTool for DriveTool {
+  type Client = DriveClient;
+
+  fn name(&self) -> &'static str {
+    self.name
+  }
+
+  fn description(&self) -> &'static str {
+    self.description
+  }
+
+  fn input(&self, generator: &mut SchemaGenerator) -> Schema {
+    (self.input)(generator)
+  }
+
+  fn output(&self, generator: &mut SchemaGenerator) -> Schema {
+    (self.output)(generator)
+  }
+
+  async fn call(&self, client: &DriveClient, arguments: Value) -> Result<Value, Value> {
+    (self.call)(client.clone(), arguments).await.map_err(|failure| failure.content())
   }
 }
 

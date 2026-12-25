@@ -37,6 +37,10 @@ base64 = "0.22.1"
 bmo-app-service = { path = "../../base/app-sdk/crates/service" }
 # The road a call to another unit of this machine takes: the socket beside its port where one answers.
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport" }
+# The shared pieces: the harness plugin's MCP server, the settings and the files around them, the hosted tool.
+bmo-app-mcp = { path = "../../base/app-sdk/crates/mcp" }
+bmo-app-settings = { path = "../../base/app-sdk/crates/settings" }
+bmo-app-tool = { path = "../../base/app-sdk/crates/tool" }
 # A zip entry's time, as this machine's clock writes it.
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 clap = { version = "4.6.7", features = ["derive", "env"] }
@@ -62,8 +66,6 @@ rand = "0.9.2"
 reqwest = { version = "0.13.5", features = ["json", "query", "stream"] }
 # The receiver's own type for its acting-account answer, so the name it reads is the receiver's.
 receiver-client = { path = "../receiver/crates/receiver-client" }
-# The harness tools, served over MCP on standard input and output.
-rmcp = { version = "3.5.1", default-features = false, features = ["server", "transport-io"] }
 # A volume's free space.
 rustix = { version = "1.1.5", default-features = false, features = ["fs", "std"] }
 # The JSON Schemas of the wire types, for the OpenAPI document and the tools.

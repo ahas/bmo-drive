@@ -133,7 +133,7 @@ struct ShareAsk {
 /// a place.
 struct WriteFile;
 
-impl Entry for WriteFile {
+impl Entry<Calling> for WriteFile {
   const NAME: &'static str = "drive_write";
 
   fn schemas(&self) -> Schemas {
@@ -161,7 +161,7 @@ impl Entry for WriteFile {
 /// `drive_folder`: `POST /places/{placeName}/folders`, a folder made.
 struct MakeFolder;
 
-impl Entry for MakeFolder {
+impl Entry<Calling> for MakeFolder {
   const NAME: &'static str = "drive_folder";
 
   fn schemas(&self) -> Schemas {
@@ -183,7 +183,7 @@ impl Entry for MakeFolder {
 /// `drive_move`: `PATCH /places/{placeName}/entries/{entryPath}`, an entry moved or named again.
 struct MoveEntry;
 
-impl Entry for MoveEntry {
+impl Entry<Calling> for MoveEntry {
   const NAME: &'static str = "drive_move";
 
   fn schemas(&self) -> Schemas {
@@ -209,7 +209,7 @@ impl Entry for MoveEntry {
 /// `drive_copy`: `POST /places/{placeName}/copies`, entries copied into a folder.
 struct CopyEntries;
 
-impl Entry for CopyEntries {
+impl Entry<Calling> for CopyEntries {
   const NAME: &'static str = "drive_copy";
 
   fn schemas(&self) -> Schemas {
@@ -255,7 +255,7 @@ impl Entry for CopyEntries {
 /// `drive_delete`: `DELETE /places/{placeName}/entries/{entryPath}`, one entry deleted for good.
 struct DeleteEntry;
 
-impl Entry for DeleteEntry {
+impl Entry<Calling> for DeleteEntry {
   const NAME: &'static str = "drive_delete";
 
   fn schemas(&self) -> Schemas {
@@ -282,7 +282,7 @@ impl Entry for DeleteEntry {
 /// `drive_share`: `POST /shares`, one entry handed out under a link.
 struct MakeShare;
 
-impl Entry for MakeShare {
+impl Entry<Calling> for MakeShare {
   const NAME: &'static str = "drive_share";
 
   fn schemas(&self) -> Schemas {

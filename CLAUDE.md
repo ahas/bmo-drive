@@ -33,7 +33,7 @@ These hold every bmo repository, and every change here (archive document #301, i
 - **A client of another service is one module named for that service** under `src/clients/`, holding
   only the calls this repository makes, so it can be swapped for that service's own client.
 - **Dependencies:** crates from the registry pinned in `Cargo.toml`, and among other repositories only
-  the base libraries `bmo-app-transport`, `bmo-chat`, `bmo-chat-client`, `bmo-console-face` and
+  the base libraries `bmo-app-transport`, `bmo-app-mcp`, `bmo-app-settings`, `bmo-app-tool`, `bmo-chat`, `bmo-chat-client`, `bmo-console-face` and
   `bmo-ui`, and the receiver's public client `receiver-client`, which this service calls. Another unit is reached over HTTP on the road the transport gives it: the machine's socket
   beside its port where one answers there, and its address everywhere else, which is how a node's jake hub
   reached on another machine keeps travelling that address.
