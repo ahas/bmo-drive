@@ -737,8 +737,10 @@ types generated from `docs/openapi.json`.
 ## Calls this service makes
 
 - **The unit's own key goes first** (`<data root>/env/identity/drive.token`): as the bearer to the machines service,
-  as `Caller-Key` beside the token to the account service. A callee that answers 401 or 403 is asked the same
-  once more under the token alone, said once in the journal for each callee.
+  as `Caller-Key` beside the token to the account service. An account service that answers 401 or 403 is asked the
+  same once more under the token alone, said once in the journal; the machines service is asked under the key alone.
+- **The machines slot** is read off the account service: an unread list is answered 503 `access-unchecked`, and a
+  filler that does not answer 502 `upstream-failed`.
 - **The hosted tool calls under the tool host's key** (`agency.token`) first, the receiver and this service
   alike, and under the token the settings hold where that is refused.
 
