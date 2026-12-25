@@ -88,11 +88,6 @@ impl DriveTool {
   pub fn output(&self, generator: &mut SchemaGenerator) -> Schema {
     (self.output)(generator)
   }
-
-  /// Calls the tool's route on the service `client` reaches, with the tool's arguments.
-  pub fn call(&self, client: DriveClient, arguments: Value) -> Answered {
-    (self.call)(client, arguments)
-  }
 }
 
 /// A tool whose input is `I` and whose answer is `O`, calling `call` with the arguments read as `I`.
