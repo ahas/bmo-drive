@@ -607,6 +607,22 @@
         ],
         "type": "object"
       },
+      "OfficeEngine": {
+        "description": "The service office files are opened with.",
+        "properties": {
+          "service": {
+            "description": "Its name as the console calls it; none where nothing fills the office slot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "service"
+        ],
+        "type": "object"
+      },
       "OfficeFileInfo": {
         "description": "What the office engine is told of a file it opens, in WOPI's CheckFileInfo shape.",
         "properties": {
@@ -1969,13 +1985,13 @@
                 }
               }
             },
-            "description": "The node list as the node service answers it now, this machine left out."
+            "description": "The node list as the machines service answers it now, this machine left out."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The node list as the node service answers it now, this machine left out.",
+        "summary": "The node list as the machines service answers it now, this machine left out.",
         "tags": [
           "machine"
         ],
@@ -1984,6 +2000,49 @@
           "forbidden",
           "bad-request",
           "not-found",
+          "upstream-failed"
+        ]
+      }
+    },
+    "/office/engine": {
+      "get": {
+        "operationId": "readOfficeEngine",
+        "parameters": [
+          {
+            "description": "The opaque key of the owner the caller acts for, 1 to 200 characters.",
+            "in": "header",
+            "name": "Owner-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeEngine"
+                }
+              }
+            },
+            "description": "The service office files are opened with, none where nothing fills the office slot."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The service office files are opened with, none where nothing fills the office slot.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden",
+          "bad-request",
           "upstream-failed"
         ]
       }

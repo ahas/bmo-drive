@@ -40,7 +40,6 @@ with what the drive's design (`relations.toml`, declared at start) gives the uni
 | routes | the key's unit holds | the person |
 |---|---|---|
 | `/links/*` | `viewer` on `drive/link-read:root`, asked of the key alone | named by `Owner-Key` |
-| `/project-source/*` | `viewer` on `drive/source:*` | named by `Owner-Key` |
 | `GET /shares/{token}` and its content | `viewer` on `drive/link:*` | none |
 | `GET /health` | `viewer` on `drive/health:root` | none |
 | the console face | `editor` on `drive/console:root` | the face's own reading of the call |
@@ -163,10 +162,10 @@ kind, its `id` the event number, and its `data` `{"id", "kind", "at", "data"}`.
 - **`GET /machine`** is this machine and its drives, read now; with `nodeName`, that node, read now, the
   reading replacing the one its places were listed from. The machine asked for is the asking owner's to
   reach, as with a place.
-- **`GET /nodes`** is the node list as the node service answers it now, kept to the nodes the asking owner
+- **`GET /nodes`** is the node list as the machines service answers it now, kept to the nodes the asking owner
   reaches, in its order, each node `name` and `label` (its name where the list gives it no label), a node the
   list marks as this machine left out since this machine stands for it; the cursor `after` is how many nodes
-  were already read, and `limit` is 1 to 1000, 1000 where none is asked. A node service that does not answer
+  were already read, and `limit` is 1 to 1000, 1000 where none is asked. A machines service that does not answer
   is refused 502 `upstream-failed`, and relations that cannot be asked 503 `access-unchecked`.
 - **A node that cannot be read** is refused 502 `upstream-failed`, the sentence saying why; a node the node
   list does not hold is refused 404 `not-found`.
@@ -370,6 +369,7 @@ starts; an entry that fails once the zip has started ends the answer as broken.
 
 | Method and path | Sends | Answers |
 |---|---|---|
+| `GET /office/engine` | | 200, `service`: the name of the service filling `common/office`, null where none does |
 | `POST /places/{placeName}/entries/{entryPath}/office` | `name?` | 200, a session |
 | `POST /shared/{id}/office` | `path`, `name?` | 200, a session |
 | `GET /wopi/files/{fileId}` | query `access_token` | 200, the file's facts (WOPI CheckFileInfo) |
@@ -402,8 +402,7 @@ starts; an entry that fails once the zip has started ends the answer as broken.
 The drive attaches as bmo-app-sdk's `docs/attach.md` states: it offers the one kind `file`, a file or a folder,
 declared in `bmo-app.toml`, and answers the three reads under `/links`, each named for its reader in `Owner-Key`
 alone, and each reaches that reader's own space and nothing else: no machine place, and no other person's space.
-A thing's reference is its path from the space's top. The same reads also stand under `/project-source`, for
-bmo-project's source contract.
+A thing's reference is its path from the space's top.
 
 | Method and path | Sends | Answers |
 |---|---|---|
@@ -438,7 +437,7 @@ them as the contract names. This section names only what the drive hands the cra
   | `role` | `member`, so every member of the console opens the screen; what each reaches is judged by relation (「Owners」) |
   | `ownerKey` | true |
   | `events`, `websocket` | false |
-  | `calls` | `artifact`, which stands the office engine (「Office files」) |
+  | `calls` | empty: the office engine is reached as a service offering panels (「Office files」) |
   | `pushKinds`, `relays` | none: the screens read no event stream |
   | `shareReads` | `/shares/{token}` and `/shares/{token}/content`, the two reads a link's holder makes (「Share links」) |
 
@@ -455,7 +454,7 @@ them as the contract names. This section names only what the drive hands the cra
   the sharer by the directory's `person` (`docs/files.md`, 「The Files screen」). These are the bundle's own
   service.
 - **Its office file screen** under `/files/office` calls the drive's session routes (「Office files」) and, of the
-  artifact service, `GET /office/formats`, `POST /office/hosted` and the engine's relayed pages.
+  service `GET /office/engine` names, `GET /office/formats`, `POST /office/hosted` and the engine's relayed pages.
 - **Its share page** is the contract's share page: a link's page under `/files/share/` and the token, reading
   the link and its content through the two share reads. Since the manifest names share reads, the module and
   the stylesheet are answered with no owner key.
@@ -527,7 +526,7 @@ that document states them (`bad-request`, `unauthorized`, `forbidden`, `no-route
   by any key but its owner's or, for a reading, its member's.
 - **`conflict`** covers a name already taken (with `names`) and a bucket asked to be deleted that still
   holds objects.
-- **`upstream-failed`** covers the node service not answering, a node that could not be reached or whose
+- **`upstream-failed`** covers the machines service not answering, a node that could not be reached or whose
   script failed, an upload that could not be put onto a node, and Garage not answering as asked or
   refusing the profile's key; the sentence says which, with the login's or the script's last line where
   there is one, and never a credential.
@@ -737,16 +736,17 @@ types generated from `docs/openapi.json`.
 
 ## Calls this service makes
 
-- **The unit's own key goes first** (`<data root>/env/identity/drive.token`): as the bearer to the node service,
+- **The unit's own key goes first** (`<data root>/env/identity/drive.token`): as the bearer to the machines service,
   as `Caller-Key` beside the token to the account service. A callee that answers 401 or 403 is asked the same
   once more under the token alone, said once in the journal for each callee.
 - **The hosted tool calls under the tool host's key** (`agency.token`) first, the receiver and this service
   alike, and under the token the settings hold where that is refused.
 
-### The node service
+### The machines service
 
-Each to the node service's address under the drive's key and, where that is refused or none stands, the
-service's token, as bmo-node's `docs/api.md` states it.
+Each to the address of the service filling `agency/machines`, asked of the account service's attachments, under
+the drive's key alone. Where nothing fills the slot no call is made: no node is listed or reached, and the other
+places stand.
 
 | Call | Route | Why |
 |---|---|---|
@@ -754,7 +754,7 @@ service's token, as bmo-node's `docs/api.md` states it.
 | a node's connection | `GET /nodes/{name}/target` | an ssh node's `sshArgs` and `shell?`, or a hub node's `hubAddress`, `hubTokenFile` and `agentName` |
 
 - **The node list's own page** is read whole: the next page is asked with the last node's name as `after`,
-  so a list the node service hands over in parts still stands before this service as one list.
+  so a list the machines service hands over in parts still stands before this service as one list.
 - **The batch SSH login is the connection's `sshArgs`,** laid out for `ssh` ahead of the command: each
   OpenSSH option after `-o`, the key after `-i` with its home already expanded, the port after `-p` where it
   is not 22, and `user@host` last. A node whose connection carries none has no road, and its drives are
@@ -764,7 +764,7 @@ service's token, as bmo-node's `docs/api.md` states it.
   the key, so the put rests on the documented order of `sshArgs`.
 - **A refusal is a non-2xx answer of `code` and `error`.** Where the list is refused the whole reading
   fails; where one node's connection is refused that node alone is unreadable, and the rest stand.
-- **A node service that does not answer** leaves this machine's places as they are, and a node asked for
+- **A machines service that does not answer** leaves this machine's places as they are, and a node asked for
   is refused 502 `upstream-failed`.
 
 ### The account service
@@ -826,7 +826,6 @@ token lets no caller in with it.
 | `storage` | `backup` | how the storage is backed up, as the owner decided it: a sentence `GET /storage` answers; none where empty |
 | `office` | `callback` | the address the office engine reaches the `/wopi/…` routes at (「Office files」); the server's own where empty |
 | `quota` | `default_bytes` | the quota of a space no quota was set for, 5 GiB where none is set |
-| `node` | `address`, `token` | the node service's base address and its token |
 | `receiver` | `address`, `token` | the receiver's base address and its token, which the hosted tool asks for the account a supervisor acts as (「The hosted tool」); where either stands empty no call of the hosted tool reaches a person, and nothing else this service does reads them |
 | `garage` | `config` | Garage's configuration file, `/etc/garage.toml` where none is set |
 | `garage` | `profile` | the AWS profile Garage is reached through, `garage` where none is set |
@@ -843,7 +842,7 @@ The install writes `env/drive.toml` only where it does not stand, so an install 
 (`testbed.toml`, step `settle-settings`), and its failure stops the flip. It reads the file the release's
 `settings.local.toml` links to: where `[accounts]` names no address, it adds the `WEB_ADDRESS` of bmo-web's
 `web.env` beside it; where it holds neither a token nor a token's file, it adds `token_file`, the path of bmo-web's
-`web.token` beside it, never the token itself. Every other table and key stands as written. The changed file is
+`web.token` beside it, never the token itself. A `[node]` table, which no release reads, is taken out; every other table and key stands as written. The changed file is
 written beside the old one with its mode and read back as this release's settings before it replaces it. The
 result must name the account service with a token that reads, and the account service must answer a check with
 that token.

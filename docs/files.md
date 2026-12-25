@@ -21,7 +21,7 @@ flowchart TD
   Caller[a caller: a screen, a harness, the command] --> Drive[this service]
   Drive --> Disks[this machine's volumes]
   Drive --> Garage[Garage over S3]
-  Drive --> Node[node service: the node list and each node's connection]
+  Drive --> Node[machines service: the node list and each node's connection]
   Drive --> Roads[each node's own road]
   Roads --> Nodes[the nodes' volumes]
   Drive --> Storage[the drive's storage location: one space per owner]
@@ -53,7 +53,7 @@ flowchart TD
 
 - **Every drive of every machine is walked by its own people:** this machine, and each node of the node
   list, each by the accounts holding `editor` on its node. The service keeps no list of machines of its own and no
-  ownership of its own: it reads the node list from the node service and asks the account service's relations
+  ownership of its own: it reads the node list from the machines service and asks the account service's relations
   for each node of it whenever a machine is asked for, answers
   the nodes as the list names them within that reach, and knows a node it is asked for by its name there.
   One owner's reach is read again within a quarter-minute at most, so one folder walking many pages asks
@@ -99,7 +99,7 @@ flowchart TD
 
 ### A node's drives
 
-- **A node is reached by the connection the node service gives for it,** and by no other: an ssh node by a
+- **A node is reached by the connection the machines service gives for it,** and by no other: an ssh node by a
   batch SSH login with the arguments that connection lays out, a hub node by its hub's exec, which takes a
   POSIX script aimed at the node's own agent. Each reading, listing and file is one script run over that
   road, in the language the road's shell speaks.
@@ -488,10 +488,9 @@ flowchart TD
   file renamed or deleted is not made again.
 - **A save never lands over a newer file:** the engine hands back the moment it was told the file was last
   written, and a save that read an older one is refused as WOPI's conflict.
-- **The engine is the artifact service's.** The Files screen reads from it which extensions the engine reads and
-  asks it the engine's page for the session's file (bmo-artifact's `docs/api.md`, 「Office files」); its settings
-  name this service under `office.hosts`, a line the install adds. Where no engine stands, an office file has no
-  preview.
+- **The engine is whatever fills `common/office`.** The Files screen asks this service its name, reads from it
+  which extensions the engine reads and asks it the engine's page for the session's file. Where the slot is empty,
+  an office file has no preview.
 - **On the Files screen** a file the engine reads shows its opening in the preview, and a double press or the
   menu's open leads to the same screen of its own: the engine's page under one row of the way back, the file's
   name, its download, and a read-only mark where the file is not changed there.

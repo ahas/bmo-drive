@@ -10,8 +10,6 @@ use crate::http::{Class, Refused, Standing};
 
 /// The routes of the screens and the tool.
 pub const SCREENS: &str = "drive/screen:*";
-/// The three reads of a project's source.
-pub const SOURCES: &str = "drive/source:*";
 /// The three reads of a linked entry, judged on the key alone.
 pub const LINK_READS: &str = "drive/link-read:root";
 /// The two reads a share link's holder makes.
@@ -32,7 +30,6 @@ pub async fn admit(
   let changing = if matches!(*method, Method::GET | Method::HEAD) { VIEWER } else { EDITOR };
   let (relation, object, owner) = match class {
     Class::Screens => (changing, SCREENS, owner),
-    Class::Source => (VIEWER, SOURCES, owner),
     Class::Linked => (VIEWER, LINK_READS, owner),
     Class::Link => (VIEWER, LINKS, None),
     Class::Health => (VIEWER, HEALTH, None),

@@ -1,9 +1,8 @@
 # What this unit's own design allows, declared to the account service under the unit's key every time it starts
-# (docs/api.md, 「Who calls」). Each line's object stands in this unit's own namespace. The classes of route a key
-# is judged on are `drive/screen:*` (every route of the screens and the tool), `drive/source:*` (the three reads of
-# a project's source), `drive/link-read:root` (the three reads of a linked entry), `drive/link:*` (the two reads a
-# share link's holder makes), `drive/health:root` and the
-# console's own standing; what a person reaches is judged on their space, the machines and the shares themselves.
+# (docs/api.md, 「Who calls」). Each line's object stands in this unit's own namespace. The classes of route a key is
+# judged on are `drive/screen:*` (every route of the screens and the tool), `drive/link-read:root` (the three reads of
+# a linked entry), `drive/link:*` (the two reads a share link's holder makes), `drive/health:root` and the console's
+# own standing; what a person reaches is judged on their space, the machines and the shares themselves.
 
 # The console acts for every signed-in person and relays the share page's reads.
 [[relation]]
@@ -43,19 +42,6 @@ relation = "editor"
 object = "drive/screen:*"
 why = "The drive tool lists, reads, writes, moves, copies, deletes and shares entries."
 
-# The project unit reads a person's own files as a source a project links.
-[[relation]]
-subject = "service:project"
-relation = "act_for"
-object = "drive/user:*"
-why = "The project unit reads the files of the reader a project source names."
-
-[[relation]]
-subject = "service:project"
-relation = "viewer"
-object = "drive/source:*"
-why = "The project unit finds, resolves and reads a file or folder of the reader's space."
-
 # What attaches (bmo-app-sdk's docs/attach.md): any registered unit reads the files of the reader it names.
 [[relation]]
 subject = "service:*"
@@ -63,18 +49,12 @@ relation = "viewer"
 object = "drive/link-read:root"
 why = "Any registered unit finds, resolves and reads a file or folder of the reader's space to link it."
 
-# Every signed-in person uses the screens and has their own files read as a project's source.
+# Every signed-in person uses the screens.
 [[relation]]
 subject = "user:*"
 relation = "editor"
 object = "drive/screen:*"
 why = "Every signed-in person uses the screens; what they reach is judged on their space, the machines and the shares."
-
-[[relation]]
-subject = "user:*"
-relation = "viewer"
-object = "drive/source:*"
-why = "Every signed-in person links their own files to a project."
 
 # The deployment's health probe.
 [[relation]]
@@ -89,7 +69,7 @@ why = "The testbed probes the unit's health."
 #   settings' server token alone, to prove the settings name one that answers it.
 # no relation: a hub's control token (`src/files/node/road.rs`): the hub is a program outside the platform that
 #   does not tell its callers apart.
-# no relation: the node service's list and connections, the receiver's acting-account read and the account
+# no relation: the machines service's list and connections, the receiver's acting-account read and the account
 #   service's relation checks and writes are calls on those units' objects, which they declare and judge.
 # no relation: a share link's and a member share's own tuples are written as each is made, never designed.
 

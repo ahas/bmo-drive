@@ -10,7 +10,7 @@
   "events": false,
   "websocket": false,
   "pushKinds": [],
-  "calls": ["artifact"],
+  "calls": [],
   "relays": [],
   "shareReads": ["/shares/{token}", "/shares/{token}/content"]
 }

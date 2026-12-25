@@ -1,4 +1,4 @@
-//! The drive as a project's source (docs/api.md, 「Linked files」): the three reads answer the reader
+//! The drive's linked reads (docs/api.md, 「Linked files」): the three reads answer the reader
 //! `Owner-Key` names, over that reader's own space alone.
 
 use crate::support::{Stand, TOKEN, scratch, serve, settings};
@@ -28,7 +28,7 @@ async fn asked(
 
 #[tokio::test]
 async fn a_reader_finds_resolves_and_reads_files_of_their_own_space_alone() {
-  let folder = scratch("source-read");
+  let folder = scratch("linked-read");
   let address = serve(settings(&folder, Stand::default())).await;
   let tester = DriveClient::new(&address, TOKEN).with_owner("tester");
   tester
@@ -46,40 +46,22 @@ async fn a_reader_finds_resolves_and_reads_files_of_their_own_space_alone() {
     .await
     .expect("the file is written");
 
-  let (_, found) = asked(
-    &address,
-    reqwest::Method::GET,
-    "/project-source/find?kind=file&q=plans/lau",
-    "tester",
-    None,
-  )
-  .await;
+  let (_, found) =
+    asked(&address, reqwest::Method::GET, "/links/find?kind=file&q=plans/lau", "tester", None).await;
   let (_, resolved) = asked(
     &address,
     reqwest::Method::POST,
-    "/project-source/resolve",
+    "/links/resolve",
     "tester",
     Some(json!({ "refs": ["plans/launch.md", "plans/missing.md"] })),
   )
   .await;
-  let (read, text) = asked(
-    &address,
-    reqwest::Method::GET,
-    "/project-source/read?ref=plans/launch.md",
-    "tester",
-    None,
-  )
-  .await;
-  let (_, others) = asked(
-    &address,
-    reqwest::Method::GET,
-    "/project-source/find?kind=file&q=plans/",
-    "someone",
-    None,
-  )
-  .await;
+  let (read, text) =
+    asked(&address, reqwest::Method::GET, "/links/read?ref=plans/launch.md", "tester", None).await;
+  let (_, others) =
+    asked(&address, reqwest::Method::GET, "/links/find?kind=file&q=plans/", "someone", None).await;
   let (folder_read, refused) =
-    asked(&address, reqwest::Method::GET, "/project-source/read?ref=plans", "tester", None).await;
+    asked(&address, reqwest::Method::GET, "/links/read?ref=plans", "tester", None).await;
 
   assert_eq!(found["items"][0]["ref"], "plans/launch.md");
   assert_eq!(resolved["items"][0]["state"], "ok");

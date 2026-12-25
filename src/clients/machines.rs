@@ -1,24 +1,77 @@
-//! The node service (`docs/api.md`, 「The node service」): the node list and a node's connection, as the
-//! node service's own boundary document states them. Answers are camelCase JSON: a list is a page of
+//! What fills `agency/machines` (`docs/api.md`, 「The machines slot」): the node list and a node's connection, as
+//! the slot's document states them. Answers are camelCase JSON: a list is a page of
 //! `items` and a `more` mark, and a refusal is a non-2xx status with a body of `code` and `error`.
+
+use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::clients::under_key;
+use crate::slots::{Filled, MACHINES};
 
-/// The node service at the address the settings name, with the drive's key and its token.
+/// The machines service at one address, asked under the drive's own key.
 #[derive(Clone, Debug)]
 pub struct Node {
   http: reqwest::Client,
   address: String,
-  token: String,
-  /// The drive's own key, the bearer tried before the token.
-  key: Option<String>,
+  key: String,
 }
 
-/// One node of the list, as the node service answers it; only what this service reads.
+/// Whatever fills the slot of machines, asked where the list of attachments says it stands. With the slot empty
+/// there is no node to list and no connection to hand.
+#[derive(Debug)]
+pub struct Machines {
+  filled: Arc<Filled>,
+  key: String,
+  /// The client of the filler last asked, kept while it stands at the same address.
+  kept: Mutex<Option<Node>>,
+}
+
+impl Machines {
+  pub fn new(filled: Arc<Filled>, key: Option<String>) -> Self {
+    Self {
+      filled,
+      key: key.unwrap_or_default(),
+      kept: Mutex::default(),
+    }
+  }
+
+  /// The client of the slot's filler; none where nothing fills it.
+  pub async fn filler(&self) -> Result<Option<Node>, NodeError> {
+    let filler = self.filled.first(MACHINES).await.map_err(NodeError::Unreachable)?;
+
+    Ok(filler.map(|filler| {
+      let mut kept = self.kept.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+
+      match kept.as_ref() {
+        Some(node) if node.address == filler.address.trim_end_matches('/') => node.clone(),
+        _ => kept.insert(Node::new(&filler.address, &self.key)).clone(),
+      }
+    }))
+  }
+
+  /// The node list of the filler, empty where nothing fills the slot.
+  pub async fn nodes(&self) -> Result<Vec<NodeView>, NodeError> {
+    match self.filler().await? {
+      Some(node) => node.nodes().await,
+      None => Ok(Vec::new()),
+    }
+  }
+
+  /// One node's connection, refused where nothing fills the slot.
+  pub async fn target(&self, name: &str) -> Result<Target, NodeError> {
+    match self.filler().await? {
+      Some(node) => node.target(name).await,
+      None => Err(NodeError::Refused {
+        code: "not-found".to_owned(),
+        message: "nothing here reaches other machines".to_owned(),
+      }),
+    }
+  }
+}
+
+/// One node of the list, as the machines service answers it; only what this service reads.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeView {
@@ -54,14 +107,14 @@ pub enum Target {
   },
 }
 
-/// Why a call to the node service gave no answer.
+/// Why a call to the machines service gave no answer.
 #[derive(Debug, thiserror::Error)]
 pub enum NodeError {
   /// It did not answer, or not as its document says.
-  #[error("the node service did not answer: {0}")]
+  #[error("the machines service did not answer: {0}")]
   Unreachable(String),
   /// It refused, under its own code.
-  #[error("the node service refused ({code}): {message}")]
+  #[error("the machines service refused ({code}): {message}")]
   Refused { code: String, message: String },
 }
 
@@ -73,23 +126,21 @@ struct NodePage {
 }
 
 impl Node {
-  /// The node service at its address, asked over the road the base gives that address: its socket beside
-  /// its port where one answers on this machine, its address everywhere else.
-  pub fn new(address: &str, token: &str) -> Self {
+  /// The service at its address, asked over the road the base gives that address: its socket beside its port
+  /// where one answers on this machine, its address everywhere else.
+  pub fn new(address: &str, key: &str) -> Self {
     Self {
       http: bmo_app_transport::apply(reqwest::Client::builder(), address)
         .build()
         .unwrap_or_default(),
       address: address.trim_end_matches('/').to_owned(),
-      token: token.to_owned(),
-      key: None,
+      key: key.to_owned(),
     }
   }
 
-  /// The same, asked first under the drive's own `key`.
-  pub fn with_key(mut self, key: Option<String>) -> Self {
-    self.key = key;
-    self
+  /// The address the service is asked at.
+  pub fn address(&self) -> &str {
+    &self.address
   }
 
   /// The whole node list, in its order: `GET /nodes`, read page after page until nothing stands past the
@@ -133,12 +184,10 @@ impl Node {
     self.http.get(format!("{}{path}", self.address))
   }
 
-  /// What the node service answered a request with: its body, or why there was none to read.
+  /// What the service answered a request with: its body, or why there was none to read.
   async fn answered<T: DeserializeOwned>(&self, asked: reqwest::RequestBuilder) -> Result<T, NodeError> {
     let unreachable = |why: String| NodeError::Unreachable(why);
-    let answer = under_key("the node service", asked, self.key.as_deref(), &self.token)
-      .await
-      .map_err(|why| unreachable(why.to_string()))?;
+    let answer = asked.bearer_auth(&self.key).send().await.map_err(|why| unreachable(why.to_string()))?;
     let status = answer.status();
     let read: Value = answer.json().await.map_err(|why| unreachable(why.to_string()))?;
 

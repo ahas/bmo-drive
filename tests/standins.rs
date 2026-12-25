@@ -1,5 +1,5 @@
 //! The units the service calls, stood in on loopback ports for the tests that need them: the account service's
-//! relation store and the node service's list.
+//! relation store and the machines service's list.
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
@@ -30,7 +30,7 @@ fn bearer(headers: &HeaderMap) -> String {
     .to_owned()
 }
 
-/// The node list as the node service answers it: this machine's entry, one person's PC and one shared card.
+/// The node list as the machines service answers it: this machine's entry, one person's PC and one shared card.
 pub(crate) async fn stand_nodes() -> String {
   let app = Router::new().route(
     "/nodes",
@@ -161,7 +161,8 @@ pub(crate) async fn stand_relations(written: &[Tuple]) -> (String, Held) {
   };
   let app = Router::new()
     .route("/relations/checks", post(checks))
-    .route("/relations", put(write).delete(remove));
+    .route("/relations", put(write).delete(remove))
+    .route("/attachments", get(crate::support::attachments_of));
 
   (serve_standin(app).await, held)
 }

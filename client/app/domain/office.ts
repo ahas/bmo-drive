@@ -1,12 +1,18 @@
 import { relayCall } from "bmo-ui/app/domain/relay";
 import { lastName } from "./files";
 
+import type { components } from "../../shared/openapi";
 import type { PlaceRoad } from "./drive";
 
-// Office files on the Files screen (docs/files.md, "Office files"): the drive opens a session on the file, and the
-// artifact service, which stands the office engine, says which extensions it reads and answers its page for the file.
+type Wire = components["schemas"];
 
-const ENGINE = "artifact";
+// Office files on the Files screen (docs/files.md, "Office files"): the drive opens a session on the file and names the
+// service filling the office slot, which says which extensions it reads and answers its page for the file.
+
+/** The office engine's name as the console calls it, asked each time so one plugged in later is found. */
+async function readEngine(): Promise<string | null> {
+  return (await relayCall<Wire["OfficeEngine"]>("drive", "/office/engine")).service ?? null;
+}
 
 /** The extensions the engine edits and those it only shows. */
 export interface OfficeFormats {
@@ -16,13 +22,17 @@ export interface OfficeFormats {
 
 let formats: Promise<OfficeFormats> | null = null;
 
-/** The extensions the engine reads, read once; none where no engine stands or the call fails. */
+/** The extensions the engine reads, read once; none, and asked again next time, where no engine stands or a call fails. */
 export function readOfficeFormats(): Promise<OfficeFormats> {
-  formats ??= relayCall<OfficeFormats>(ENGINE, "/office/formats").catch(() => {
+  const none = (): OfficeFormats => {
     formats = null;
 
     return { edit: [], view: [] };
-  });
+  };
+
+  formats ??= readEngine()
+    .then((engine) => (engine === null ? none() : relayCall<OfficeFormats>(engine, "/office/formats")))
+    .catch(none);
 
   return formats;
 }
@@ -54,8 +64,12 @@ export interface OfficePage {
 
 /** A file opened to the engine for this reader, the engine's words in `language`. */
 export async function openOffice(road: PlaceRoad, path: string, reader: string | undefined, language: string): Promise<OfficePage> {
+  const engine = await readEngine();
+
+  if (engine === null) throw new Error("No office engine stands.");
+
   const session = await road.office(path, reader);
-  const page = await relayCall<{ action: string; edits: boolean }>(ENGINE, "/office/hosted", {
+  const page = await relayCall<{ action: string; edits: boolean }>(engine, "/office/hosted", {
     method: "POST",
     body: { source: session.source, name: lastName(path), language }
   });

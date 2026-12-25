@@ -7,7 +7,6 @@ use axum::Router;
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use bmo_drive::client::DriveClient;
-use bmo_drive::clients::node::Node;
 use bmo_drive::clients::receiver::Receiver;
 use bmo_drive::clients::web::{Tuple, Web};
 use serde_json::json;
@@ -71,9 +70,6 @@ async fn roads(address: &str, name: &str) {
   let web = Web::new(address, TOKEN).with_key(Some(KEY_OWN.to_owned()));
   assert_eq!(web.checks(&[asked]).await.expect("the checks are answered"), [true]);
 
-  let node = Node::new(address, TOKEN).with_key(Some(KEY_OWN.to_owned()));
-  assert!(node.nodes().await.expect("the nodes are listed").is_empty());
-
   let folder = scratch(name);
   keep_key(&folder, KEY_OWN);
   std::fs::write(folder.join("data/env/identity/agency.token"), KEY_AGENCY).expect("the key is kept");
@@ -81,7 +77,6 @@ async fn roads(address: &str, name: &str) {
     &folder,
     Stand {
       accounts: address,
-      node: address,
       ..Default::default()
     },
   );
@@ -112,7 +107,6 @@ async fn a_callee_that_takes_the_key_is_asked_once() {
     came(&seen),
     [
       call("/relations/checks", TOKEN, KEY_OWN),
-      call("/nodes", KEY_OWN, ""),
       call("/acting-account", KEY_AGENCY, ""),
       call("/owner", KEY_AGENCY, ""),
     ]
@@ -130,8 +124,6 @@ async fn a_callee_that_refuses_the_key_is_asked_again_under_the_token() {
     [
       call("/relations/checks", TOKEN, KEY_OWN),
       call("/relations/checks", TOKEN, ""),
-      call("/nodes", KEY_OWN, ""),
-      call("/nodes", TOKEN, ""),
       call("/acting-account", KEY_AGENCY, ""),
       call("/acting-account", TOKEN, ""),
       call("/owner", KEY_AGENCY, ""),

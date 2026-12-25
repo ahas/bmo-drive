@@ -1,6 +1,7 @@
 //! Who reaches which machine (`docs/api.md`, 「Owners」): the account service's relations, one check for each node
 //! of the node list, `editor` on the node's object, and this machine stands among them by its own entry of the
-//! list. Where the relations cannot be asked, or the list cannot be read, no machine is reached. One owner's
+//! list. Where nothing fills the slot of machines, or the relations cannot be asked, or the list cannot be read, no
+//! machine is reached. One owner's
 //! answer is kept a short while, so one folder walked over many pages asks once.
 
 use std::collections::BTreeSet;
@@ -8,6 +9,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::access;
+use crate::clients::machines::{Node, NodeError};
 use crate::http::{Refused, Standing};
 use crate::owner::Owner;
 
@@ -89,13 +91,16 @@ pub async fn of(owner: &Owner, standing: &Standing) -> Result<Arc<Reach>, Refuse
   // The reading belongs to the services it was read from as much as to the owner, so one kept answer is never
   // handed to a service started against other addresses.
   let settings = &standing.settings;
-  let key = format!("{}|{}|{}", settings.accounts.address, settings.node.address, owner.key);
+  // Who fills the slot is the account service's to say, so an unread answer is an unchecked one.
+  let machines = standing.node.filler().await.map_err(|why| access::unchecked(&why))?;
+  let address = machines.as_ref().map_or("", Node::address);
+  let key = format!("{}|{address}|{}", settings.accounts.address, owner.key);
 
   if let Some(kept) = kept(&key) {
     return Ok(kept);
   }
 
-  let reach = resolve(owner, standing).await?;
+  let reach = resolve(owner, standing, machines).await?;
 
   keep(&key, reach.clone());
 
@@ -104,12 +109,15 @@ pub async fn of(owner: &Owner, standing: &Standing) -> Result<Arc<Reach>, Refuse
 
 /// The reach read now: every node of the list asked in one batch, and this machine judged by the entry the list
 /// names as itself. A key naming no account holds no relation and reaches no machine.
-async fn resolve(owner: &Owner, standing: &Standing) -> Result<Arc<Reach>, Refused> {
-  let listed = standing
-    .node
-    .nodes()
-    .await
-    .map_err(|why| Refused::upstream(format!("the node list could not be read: {why}")))?;
+async fn resolve(
+  owner: &Owner,
+  standing: &Standing,
+  machines: Option<Node>,
+) -> Result<Arc<Reach>, Refused> {
+  let listed = match machines {
+    Some(machines) => machines.nodes().await.map_err(|why| list_unread(&why))?,
+    None => Vec::new(),
+  };
   let asked: Vec<(&'static str, String)> =
     listed.iter().map(|view| (REACHING, node_object(&view.name))).collect();
   let held = access::holds_each(standing, owner, &asked).await?;
@@ -120,6 +128,10 @@ async fn resolve(owner: &Owner, standing: &Standing) -> Result<Arc<Reach>, Refus
     this_machine: reached.iter().any(|view| view.this_machine),
     nodes: reached.into_iter().map(|view| view.name).collect(),
   }))
+}
+
+fn list_unread(why: &NodeError) -> Refused {
+  Refused::upstream(format!("the node list could not be read: {why}"))
 }
 
 fn kept(key: &str) -> Option<Arc<Reach>> {

@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 
 use crate::standins::{Tuple, stand_nodes};
 use crate::support::{
-  CONSOLE_TOKEN, KEY_AGENCY, KEY_OTHER, KEY_PROJECT, KEY_TESTBED, KEY_UNKNOWN, KEY_WEB, Stand, Stood,
-  TOKEN, scratch, serve, settings, stand_accounts,
+  CONSOLE_TOKEN, KEY_AGENCY, KEY_OTHER, KEY_TESTBED, KEY_UNKNOWN, KEY_WEB, Stand, Stood, TOKEN, scratch,
+  serve, settings, stand_accounts,
 };
 
 const OWNER: &str = "7";
@@ -168,13 +168,7 @@ async fn a_unit_no_line_names_reads_the_named_readers_linked_files_and_nothing_e
   for reader in [None, Some("someone")] {
     assert_eq!(service.status(Method::GET, &find, KEY_OTHER, reader).await, 403, "{reader:?}");
   }
-  for path in [
-    "/owner",
-    "/places/drive/entries",
-    "/project-source/find",
-    "/shares/some-token",
-    "/health",
-  ] {
+  for path in ["/owner", "/places/drive/entries", "/shares/some-token", "/health"] {
     assert_eq!(service.status(Method::GET, path, KEY_OTHER, Some(OWNER)).await, 403, "{path}");
   }
 }
@@ -187,7 +181,6 @@ async fn a_key_the_design_gives_nothing_reaches_no_route() {
     for (path, owner) in [
       ("/owner", Some(OWNER)),
       ("/owner", None),
-      ("/project-source/find", Some(OWNER)),
       ("/shares/some-token", None),
       ("/health", None),
     ] {
@@ -200,12 +193,7 @@ async fn a_key_the_design_gives_nothing_reaches_no_route() {
 #[tokio::test]
 async fn each_unit_reaches_its_own_class_of_routes_alone() {
   let service = served("classes").await;
-  let find = "/project-source/find";
-
-  assert_eq!(service.status(Method::GET, find, KEY_PROJECT, Some(OWNER)).await, 200);
-  assert_eq!(service.status(Method::GET, find, KEY_WEB, Some(OWNER)).await, 403);
-  // It acts for the person, who holds the screens, and holds no line on them of its own.
-  assert_eq!(service.status(Method::GET, "/owner", KEY_PROJECT, Some(OWNER)).await, 403);
+  assert_eq!(service.status(Method::GET, "/project-source/find", TOKEN, Some(OWNER)).await, 404);
 
   assert_eq!(service.status(Method::GET, "/health", KEY_TESTBED, None).await, 200);
   assert_eq!(service.status(Method::GET, "/health", KEY_WEB, None).await, 403);
@@ -219,7 +207,6 @@ async fn a_key_naming_no_person_is_never_the_platform() {
   // The console's key holds the screens, and still needs the person the route is for.
   let (status, refused) = service.ask(Method::GET, "/owner", KEY_WEB, None, None).await;
   assert_eq!((status, refused["code"].as_str()), (403, Some("forbidden")), "{refused}");
-  assert_eq!(service.status(Method::GET, "/owner", KEY_PROJECT, None).await, 403);
   // A key acts for an account alone.
   assert_eq!(service.status(Method::GET, "/owner", KEY_WEB, Some("someone")).await, 403);
 }

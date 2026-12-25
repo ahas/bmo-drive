@@ -2,7 +2,7 @@
 //! starts on it (`docs/api.md`, 「Settings an earlier install wrote」). Every relation this release asks goes to the
 //! account service, and an install written before it was named leaves `[accounts]` out, so the deployment adds the
 //! address and the token's file from what bmo-web's install writes for the units that ask it, and stops the flip
-//! where they cannot be added or do not answer.
+//! where they cannot be added or do not answer. The table of a peer now found by its slot is taken out.
 
 use std::path::{Path, PathBuf};
 
@@ -20,10 +20,15 @@ pub const SERVICE_FILE: &str = "web.env";
 /// The file bmo-web's install keeps its server's token in, beside the settings file.
 pub const TOKEN_FILE: &str = "web.token";
 
-/// What a settings file came to: the keys of `[accounts]` added, by name alone.
+/// The table no release reads any more.
+const GONE: &str = "node";
+
+/// What a settings file came to: the keys of `[accounts]` added, by name alone, and whether a retired table was
+/// taken out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settled {
   pub added: Vec<&'static str>,
+  pub dropped: bool,
 }
 
 /// Settles the settings file `file`, a link followed to the file it names: where `[accounts]` names no address,
@@ -38,6 +43,7 @@ pub fn settle(file: &Path, service: &Path, token_file: &Path) -> Result<Settled,
     std::fs::read_to_string(&file).map_err(|why| format!("{} could not be read: {why}", file.display()))?;
   let mut document: DocumentMut =
     text.parse().map_err(|why| format!("{} does not read as TOML: {why}", file.display()))?;
+  let dropped = document.remove(GONE).is_some();
   let accounts = document
     .entry(TABLE)
     .or_insert_with(|| Item::Table(Table::new()))
@@ -57,13 +63,13 @@ pub fn settle(file: &Path, service: &Path, token_file: &Path) -> Result<Settled,
     added.push("token_file");
   }
 
-  if added.is_empty() {
+  if added.is_empty() && !dropped {
     named(&file)?;
     return Ok(Settled::default());
   }
 
   replace(&file, &document.to_string())?;
-  Ok(Settled { added })
+  Ok(Settled { added, dropped })
 }
 
 /// The account service the settled file `file` names, asked once whether it answers its token: the settings it

@@ -176,6 +176,9 @@ async fn settle_settings(file: Option<PathBuf>) -> ExitCode {
     }
   };
 
+  if settled.dropped {
+    println!("settings: {} lost a table no release reads", target.display());
+  }
   if settled.added.is_empty() {
     println!("settings: {} names the account service already", target.display());
   } else {

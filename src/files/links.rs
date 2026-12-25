@@ -1,6 +1,5 @@
 //! The entries another unit links (`docs/api.md`, 「Linked files」): the three reads of bmo-app-sdk's attach contract,
-//! each for the reader `Owner-Key` names, over that reader's own space alone. They also stand under the project
-//! source's base. A file's or a folder's reference is its path from the space's top.
+//! each for the reader `Owner-Key` names, over that reader's own space alone. A file's or a folder's reference is its path from the space's top.
 
 use axum::body::to_bytes;
 use axum::http::{Method, StatusCode};
@@ -37,11 +36,6 @@ fn reader(call: &Call) -> Result<Owner, Refused> {
   Ok(Owner::of_key(key))
 }
 
-/// What a key is judged on at the base a read stands under.
-const fn class(linked: bool) -> Class {
-  if linked { Class::Linked } else { Class::Source }
-}
-
 /// The console path that opens the folder an entry stands in, in the files screen.
 fn path_of(path: &str) -> String {
   let folder = path.rsplit_once('/').map(|(folder, _)| folder).unwrap_or("");
@@ -62,12 +56,12 @@ struct FindQuery {
 
 /// `GET /links/find`: the entries of a folder of the reader's space whose names hold the words — the
 /// words after the last `/` matched in the folder the words before it name, the top where they name none.
-pub struct SourceFind<const LINKED: bool>;
+pub struct LinkFind;
 
-impl<const LINKED: bool> Route for SourceFind<LINKED> {
+impl Route for LinkFind {
   const METHOD: Method = Method::GET;
-  const PATH: &'static str = if LINKED { "/links/find" } else { "/project-source/find" };
-  const CLASS: Class = class(LINKED);
+  const PATH: &'static str = "/links/find";
+  const CLASS: Class = Class::Linked;
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let owner = reader(&call)?;
@@ -96,8 +90,7 @@ impl<const LINKED: bool> Route for SourceFind<LINKED> {
   }
 }
 
-crate::route!(SourceFind::<false>);
-crate::route!(SourceFind::<true>);
+crate::route!(LinkFind);
 
 #[derive(Debug, Deserialize)]
 struct Resolving {
@@ -106,12 +99,12 @@ struct Resolving {
 
 /// `POST /links/resolve`: each path of the reader's space as it stands — `ok` with its name, its change
 /// and the path that opens its folder, or `gone` where nothing stands there now.
-pub struct SourceResolve<const LINKED: bool>;
+pub struct LinkResolve;
 
-impl<const LINKED: bool> Route for SourceResolve<LINKED> {
+impl Route for LinkResolve {
   const METHOD: Method = Method::POST;
-  const PATH: &'static str = if LINKED { "/links/resolve" } else { "/project-source/resolve" };
-  const CLASS: Class = class(LINKED);
+  const PATH: &'static str = "/links/resolve";
+  const CLASS: Class = Class::Linked;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let owner = reader(&call)?;
@@ -141,8 +134,7 @@ impl<const LINKED: bool> Route for SourceResolve<LINKED> {
   }
 }
 
-crate::route!(SourceResolve::<false>);
-crate::route!(SourceResolve::<true>);
+crate::route!(LinkResolve);
 
 #[derive(Debug, Deserialize)]
 struct ReadQuery {
@@ -152,12 +144,12 @@ struct ReadQuery {
 
 /// `GET /links/read`: a file of the reader's space as text, its first million bytes; 422 `no-text` for a
 /// folder or a file that is not UTF-8 text.
-pub struct SourceRead<const LINKED: bool>;
+pub struct LinkRead;
 
-impl<const LINKED: bool> Route for SourceRead<LINKED> {
+impl Route for LinkRead {
   const METHOD: Method = Method::GET;
-  const PATH: &'static str = if LINKED { "/links/read" } else { "/project-source/read" };
-  const CLASS: Class = class(LINKED);
+  const PATH: &'static str = "/links/read";
+  const CLASS: Class = Class::Linked;
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let owner = reader(&call)?;
@@ -178,5 +170,4 @@ impl<const LINKED: bool> Route for SourceRead<LINKED> {
   }
 }
 
-crate::route!(SourceRead::<false>);
-crate::route!(SourceRead::<true>);
+crate::route!(LinkRead);

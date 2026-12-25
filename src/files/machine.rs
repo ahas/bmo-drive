@@ -266,7 +266,7 @@ impl Route for MachineRead {
 
 crate::route!(MachineRead);
 
-/// The node list as the node service answers it now, kept to the nodes the asking owner reaches.
+/// The node list as the machines service answers it now, kept to the nodes the asking owner reaches.
 pub struct NodesList;
 
 impl Route for NodesList {

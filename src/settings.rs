@@ -29,7 +29,6 @@ pub const DEPLOYED_FILE: &str = "drive.toml";
 pub struct Settings {
   pub server: Server,
   pub store: Store,
-  pub node: Node,
   pub receiver: Receiver,
   pub accounts: Accounts,
   pub garage: Garage,
@@ -66,13 +65,6 @@ pub struct Server {
 pub struct Store {
   /// The SQLite file; a relative one is read from where the process starts.
   pub path: PathBuf,
-}
-
-/// The node service.
-#[derive(Clone, Debug, Deserialize)]
-pub struct Node {
-  pub address: String,
-  pub token: String,
 }
 
 /// The account service, the platform's relation store, asked who reaches what this service keeps (`docs/api.md`,

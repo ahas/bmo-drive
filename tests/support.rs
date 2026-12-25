@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{post, put};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use bmo_drive::client::{ClientFailure, DriveClient};
 use bmo_drive::http::{Standing, router};
@@ -26,7 +26,6 @@ pub(crate) const CONSOLE_TOKEN: &str = "drive-console-token";
 pub(crate) const KEY_OWN: &str = "key-drive";
 pub(crate) const KEY_WEB: &str = "key-web";
 pub(crate) const KEY_AGENCY: &str = "key-agency";
-pub(crate) const KEY_PROJECT: &str = "key-project";
 pub(crate) const KEY_TESTBED: &str = "key-testbed";
 /// A unit the account service knows and the drive's design names in no line.
 pub(crate) const KEY_OTHER: &str = "key-other";
@@ -230,7 +229,6 @@ pub(crate) async fn stand_accounts() -> (String, Stood) {
     (KEY_OWN, "drive"),
     (KEY_WEB, "web"),
     (KEY_AGENCY, "agency"),
-    (KEY_PROJECT, "project"),
     (KEY_TESTBED, "testbed"),
     (KEY_OTHER, "other"),
   ]
@@ -243,6 +241,7 @@ pub(crate) async fn stand_accounts() -> (String, Stood) {
     .route("/relations", put(write).delete(remove))
     .route("/relations/designed", put(declared))
     .route("/callers/check", post(callers_check))
+    .route("/attachments", get(attachments_of))
     .with_state(stood.clone());
 
   (serve_standin(app).await, stood)
@@ -273,7 +272,7 @@ pub(crate) fn keep_key(folder: &Path, key: &str) {
 
 /// What a test's service is stood with, beside what every one is.
 pub(crate) struct Stand<'a> {
-  /// The node service's address; nothing answers the default.
+  /// The address of the machines slot's filler; the default fills nothing.
   pub node: &'a str,
   /// The account service's address; none is named where empty.
   pub accounts: &'a str,
@@ -297,6 +296,28 @@ impl Default for Stand<'_> {
   }
 }
 
+/// The node stand-in each account stand-in lists as the filler of the machines slot, by the stand-in's address.
+pub(crate) static MACHINE_FILLERS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+/// `GET /attachments` of an account stand-in: the node stand-in a test named beside it.
+pub(crate) async fn attachments_of(headers: HeaderMap) -> Json<Value> {
+  let host = headers.get(header::HOST).and_then(|host| host.to_str().ok()).unwrap_or_default();
+  let machines = MACHINE_FILLERS
+    .lock()
+    .expect("the fillers are read")
+    .get(&format!("http://{host}"))
+    .cloned();
+  let attachments: Vec<Value> = machines
+    .into_iter()
+    .map(|address| {
+      json!({ "service": "machines", "address": address, "name": { "en": "Machines" }, "icon": "i",
+        "fills": [{ "slot": "agency/machines" }] })
+    })
+    .collect();
+
+  Json(json!({ "attachments": attachments }))
+}
+
 /// The settings of a service with its data root, store, spaces and bundle folder under `folder`.
 pub(crate) fn settings(folder: &Path, stand: Stand) -> Settings {
   let root = stand.root.map_or_else(|| folder.join("spaces").display().to_string(), str::to_owned);
@@ -304,6 +325,16 @@ pub(crate) fn settings(folder: &Path, stand: Stand) -> Settings {
     .share
     .map(|address| format!("[share]\naddress = \"{address}\"\n"))
     .unwrap_or_default();
+  if !stand.accounts.is_empty() && stand.node != Stand::default().node {
+    MACHINE_FILLERS
+      .lock()
+      .expect("the fillers are written")
+      .insert(stand.accounts.to_owned(), stand.node.to_owned());
+  }
+  // A service that reads a slot reads it under its own key.
+  if stand.node != Stand::default().node && !folder.join("data/env/identity/drive.token").exists() {
+    keep_key(folder, KEY_OWN);
+  }
   let written = format!(
     r#"
 [server]
@@ -313,10 +344,6 @@ data_root = "{data}"
 
 [store]
 path = "{store}"
-
-[node]
-address = "{node}"
-token = "node-token"
 
 [accounts]
 address = "{accounts}"
@@ -337,7 +364,6 @@ backup = "A test's storage, kept nowhere."
 "#,
     data = folder.join("data").display(),
     store = folder.join("drive.db").display(),
-    node = stand.node,
     accounts = stand.accounts,
     bundle = folder.join("dist").display(),
     office = stand.office,

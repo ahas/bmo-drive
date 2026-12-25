@@ -18,6 +18,7 @@ pub mod openapi;
 pub mod owner;
 pub mod settings;
 pub mod settle;
+pub mod slots;
 pub mod store;
 pub mod tool;
 pub mod wire;

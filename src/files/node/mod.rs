@@ -1,5 +1,5 @@
 //! The nodes of the node list as machines the viewer walks (`docs/files.md`, 「A node's drives」): the list
-//! and each node's connection read from the node service, each node read over its own road when it is
+//! and each node's connection read from the machines service, each node read over its own road when it is
 //! asked for, its drives by the rules for that kind of machine, and each of its volumes a place whose
 //! every reading and change is one script on the node.
 
@@ -17,7 +17,7 @@ use tokio::sync::mpsc;
 
 use super::drives::Drive;
 use super::{Entry, Opened, Pending, Place, Places, Refused, Span, Upload, Within, no_place, outside};
-use crate::clients::node::{NodeError, Target};
+use crate::clients::machines::{NodeError, Target};
 use crate::http::Standing;
 use crate::wire;
 use posix::Posix;
@@ -50,7 +50,7 @@ pub fn node_of(id: &str) -> Option<&str> {
   id.strip_prefix(NODE).map(|rest| rest.split(':').next().unwrap_or(rest))
 }
 
-/// The node list, in its order, read from the node service. A node it marks as this machine is not listed
+/// The node list, in its order, read from the machines service. A node it marks as this machine is not listed
 /// again: this machine stands for it.
 pub async fn listed(standing: &Standing) -> Result<Vec<Listed>, Refused> {
   let nodes = standing.node.nodes().await.map_err(|why| nodes_unread(&why))?;
@@ -184,11 +184,11 @@ pub async fn machine(standing: &Standing, name: &str, fresh: bool) -> Result<Arc
   Ok(read)
 }
 
-/// The node's own road, out of the connection the node service gives for it: a fault where it gives none
+/// The node's own road, out of the connection the machines service gives for it: a fault where it gives none
 /// that serves, a refusal where it did not answer.
 async fn road(standing: &Standing, name: &str) -> Result<Result<Arc<dyn Road>, Fault>, Refused> {
   let incomplete = |why: String| {
-    Refused::upstream(format!("the node service holds no usable connection for {name}: {why}"))
+    Refused::upstream(format!("the machines service holds no usable connection for {name}: {why}"))
   };
   let protect = &standing.settings.protect;
   let posix = || -> Arc<dyn Shell> {

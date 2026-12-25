@@ -68,7 +68,7 @@ fn upload_failed(why: String) -> Refused {
 /// An ssh node's road: a batch login with the arguments its connection lays out for it.
 pub struct SshRoad {
   /// The login's arguments, ahead of the command it runs: its options, the key, the port where it is
-  /// not 22, and `user@host` last (`docs/api.md`, 「The node service」).
+  /// not 22, and `user@host` last (`docs/api.md`, 「The machines service」).
   pub login: Vec<String>,
   pub shell: Arc<dyn Shell>,
 }
@@ -264,7 +264,7 @@ pub struct HubRoad {
   pub shell: Arc<dyn Shell>,
   /// The client of this hub's control address, on the road the base gives that address: the hub's
   /// socket beside its port where one answers on this machine, its address everywhere else. A hub
-  /// stands where the node service names it, which is usually another machine, and then the address
+  /// stands where the machines service names it, which is usually another machine, and then the address
   /// carries the call.
   http: reqwest::Client,
 }
@@ -293,7 +293,7 @@ fn encoded(value: &str) -> String {
   utf8_percent_encode(value, NON_ALPHANUMERIC).to_string()
 }
 
-/// A path as the node service writes it, `~/` standing for this process's home.
+/// A path as the machines service writes it, `~/` standing for this process's home.
 fn expand_home(path: &str) -> PathBuf {
   let home = || std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
 

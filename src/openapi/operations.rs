@@ -11,9 +11,9 @@ use crate::wire::{
   ArchiveRequest, Bookmark, BookmarkPage, BookmarkRequest, BookmarksQuery, ContentQuery, CopyRequest,
   EntriesQuery, Entry, EntryMove, EntryPage, EventPage, EventsQuery, FolderRequest, Health, Machine,
   MachineQuery, MemberShare, MemberShareChange, MemberSharePage, MemberShareRequest, MemberSharesQuery,
-  NodePage, NodesQuery, OfficeAccessQuery, OfficeFileInfo, OfficeOpening, OfficeSaved, OfficeSession,
-  Owner, PlacePage, PlacesQuery, Quota, QuotaRequest, Share, SharePage, ShareRequest, SharedContentQuery,
-  SharedOfficeOpening, SharedPage, SharedQuery, SharesQuery, Storage, WriteQuery,
+  NodePage, NodesQuery, OfficeAccessQuery, OfficeEngine, OfficeFileInfo, OfficeOpening, OfficeSaved,
+  OfficeSession, Owner, PlacePage, PlacesQuery, Quota, QuotaRequest, Share, SharePage, ShareRequest,
+  SharedContentQuery, SharedOfficeOpening, SharedPage, SharedQuery, SharesQuery, Storage, WriteQuery,
 };
 
 /// What a session's opening can refuse with.
@@ -149,7 +149,7 @@ pub(super) fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       id: "listNodes",
       owned: true,
       tag: "machine",
-      summary: "The node list as the node service answers it now, this machine left out.",
+      summary: "The node list as the machines service answers it now, this machine left out.",
       parameters: query::<NodesQuery>(generator),
       body: None,
       answers: vec![(200, json_answer::<NodePage>(generator))],
@@ -647,6 +647,18 @@ pub(super) fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
         "access-unchecked",
         "failed",
       ],
+    },
+    Operation {
+      method: "get",
+      path: "/office/engine",
+      id: "readOfficeEngine",
+      owned: true,
+      tag: "office",
+      summary: "The service office files are opened with, none where nothing fills the office slot.",
+      parameters: vec![],
+      body: None,
+      answers: vec![(200, json_answer::<OfficeEngine>(generator))],
+      codes: &["unauthorized", "bad-request", "upstream-failed"],
     },
     Operation {
       method: "post",

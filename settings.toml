@@ -14,11 +14,6 @@ data_root = ""
 # The SQLite file the share links and the kept events stand in.
 path = "drive.db"
 
-[node]
-# The node service's base address and its token.
-address = "http://127.0.0.1:3310"
-token = ""
-
 # The account service, the platform's relation store, and its server's token (docs/api.md, 「The account
 # service」): the token itself, or the file holding it where the token stands empty. A deployment names the
 # address and one of them; where the address is empty no relation is asked, and what needs one is refused.

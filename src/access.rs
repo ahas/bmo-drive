@@ -23,7 +23,7 @@ pub const MEMBER: &str = "member";
 pub const SERVICE: &str = "drive/service:root";
 
 /// 503 `access-unchecked`: the account service did not answer, so nothing that needs it is allowed.
-pub fn unchecked(why: &RelationError) -> Refused {
+pub fn unchecked(why: &dyn std::fmt::Display) -> Refused {
   Refused::new(axum::http::StatusCode::SERVICE_UNAVAILABLE, "access-unchecked", why.to_string())
     .next("Ask again once the account service answers; until then nothing a relation decides is allowed.")
 }

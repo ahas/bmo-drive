@@ -2,16 +2,16 @@
 //! on this machine, its address everywhere else (`docs/api.md`, 「Calls this service makes」).
 //!
 //! The node client is the repository's client of a unit's address, so the road is checked from its side:
-//! a stand-in node service answers the route with the road it was reached by.
+//! a stand-in machines service answers the route with the road it was reached by.
 
 use axum::Json;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::routing::get;
-use bmo_drive::clients::node::{Node, NodeError};
+use bmo_drive::clients::machines::{Node, NodeError};
 use serde_json::json;
 
-/// A stand-in node service, answering each route the node client calls with the road it was reached
+/// A stand-in machines service, answering each route the node client calls with the road it was reached
 /// by: a refusal of one node's connection, and a node list read whole.
 fn stand_in(road: &'static str) -> Router {
   let said = Json(json!({ "code": "road", "error": road }));

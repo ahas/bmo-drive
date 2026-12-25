@@ -711,6 +711,14 @@ pub struct SharedOfficeOpening {
   pub name: Option<String>,
 }
 
+/// The service office files are opened with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OfficeEngine {
+  /// Its name as the console calls it; none where nothing fills the office slot.
+  pub service: Option<String>,
+}
+
 /// A file opened to the office engine.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

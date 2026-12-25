@@ -9,8 +9,8 @@ type Wire = components["schemas"];
 // kept, so a listing read again holds it. It answers only the routes the screen reads on opening a folder and on
 // choosing a file, the upload's content route, the bookmark routes over what it keeps, and the copy and office
 // session routes, which it records and answers as done; any other is answered 404 and counted, so a test sees a
-// route the screen began asking that the stand-in does not hold. The artifact service's office formats are answered
-// as no engine standing. The length a request goes with is the browser's network's own, set below where a test's
+// route the screen began asking that the stand-in does not hold. It names `engine` as the office engine, which the
+// test stands itself. The length a request goes with is the browser's network's own, set below where a test's
 // interception reads it, so what the stand-in keeps of an upload is the bytes that came.
 
 const DRIVE = "drive";
@@ -114,6 +114,7 @@ function answer(state: StandIn, method: string, path: string, query: URLSearchPa
   const parts = path.split("/").filter((part) => part !== "").map(decodeURIComponent);
 
   if (method === "GET" && path === "/owner") return { status: 200, body: OWNER };
+  if (method === "GET" && path === "/office/engine") return { status: 200, body: { service: "engine" } };
   if (method === "GET" && path === "/places") return { status: 200, body: { items: [PLACE], more: false } };
   // The screen reads the node list beside the places.
   if (method === "GET" && path === "/nodes") {
@@ -206,10 +207,10 @@ export async function standBehind(context: BrowserContext, state: StandIn): Prom
       return route.fulfill({ status: given.status, contentType: "application/json", body: JSON.stringify(given.body ?? null) });
     }
   );
-  // The screen asks the artifact service which extensions its office engine reads; behind the stand-in no engine
+  // The screen asks the office engine which extensions it reads; behind the stand-in no engine
   // stands, and a test that stands one routes it after this.
   await context.route(
-    (url) => url.pathname === "/artifact/office/formats",
+    (url) => url.pathname === "/engine/office/formats",
     (route: Route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ edit: [], view: [] }) })
   );
 }

@@ -26,9 +26,10 @@ use crate::events::now_ms;
 use crate::http::{Admission, Call, Refused, Route, Standing, answer};
 use crate::owner::Owner;
 use crate::settings::Settings;
+use crate::slots::OFFICE;
 use crate::wire::{
-  self, Conflict, OfficeAccessQuery, OfficeFileInfo, OfficeOpening, OfficeSaved, OfficeSession, ShareKind,
-  SharedOfficeOpening,
+  self, Conflict, OfficeAccessQuery, OfficeEngine, OfficeFileInfo, OfficeOpening, OfficeSaved,
+  OfficeSession, ShareKind, SharedOfficeOpening,
 };
 
 // What a refusal calls the rows this module reads and writes.
@@ -237,6 +238,29 @@ async fn open(standing: &Standing, asked: Asked, changing: bool) -> Result<Respo
     },
   ))
 }
+
+/// The service a screen opens office files with: the filler of the office slot, none where nothing fills it. The
+/// screen calls it through the console under that name.
+pub struct OfficeEngineRead;
+
+impl Route for OfficeEngineRead {
+  const METHOD: Method = Method::GET;
+  const PATH: &'static str = "/office/engine";
+
+  async fn answer(&self, call: Call) -> Result<Response, Refused> {
+    call.owner()?;
+    let filler = call.standing().slots.first(OFFICE).await.map_err(Refused::upstream)?;
+
+    Ok(answer(
+      StatusCode::OK,
+      OfficeEngine {
+        service: filler.map(|filler| filler.service),
+      },
+    ))
+  }
+}
+
+crate::route!(OfficeEngineRead);
 
 /// A file of the asking owner's places opened to the office engine.
 pub struct OfficeOpen;

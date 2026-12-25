@@ -1,6 +1,6 @@
 //! The deployment's settings file an earlier install wrote, settled before the flip (docs/api.md, 「Settings an
 //! earlier install wrote」): a copy of a file holding no `[accounts]` gains the account service's address and its
-//! token's file, by path, every other table kept as written; a settled file is left as it stands; and a file that
+//! token's file, by path, a table no release reads is taken out, every other one kept as written; a settled file is left as it stands; and a file that
 //! cannot be settled is left untouched.
 
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -20,10 +20,6 @@ token = "service-token"
 
 [store]
 path = "drive.db"
-
-[node]
-address = "http://127.0.0.1:3310"
-token = "node-token"
 
 [share]
 address = "http://localhost:3000/files/share"
@@ -127,6 +123,21 @@ fn a_file_with_no_accounts_gains_the_address_and_the_tokens_file_and_keeps_the_r
     text,
     "and is left as it stands"
   );
+}
+
+#[test]
+fn a_retired_table_goes_from_a_file_that_is_otherwise_settled() {
+  let folder = scratch("retired", "http://127.0.0.1:3240");
+  let file = folder.join("env/drive.toml");
+  let named =
+    format!("{EARLIER}\n[accounts]\naddress = \"http://127.0.0.1:4000\"\ntoken = \"{WEB_TOKEN}\"\n");
+  std::fs::write(&file, format!("{named}\n[node]\naddress = \"a\"\ntoken = \"t\"\n"))
+    .expect("the settings are written");
+
+  let settled = settled_in(&folder).expect("the file settles");
+
+  assert!(settled.dropped && settled.added.is_empty());
+  assert_eq!(std::fs::read_to_string(&file).expect("the file reads"), named);
 }
 
 #[test]

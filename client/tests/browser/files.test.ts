@@ -1,5 +1,5 @@
 // The Files screen's flows that save, share and open (docs/files.md, 「The Files screen」 and 「Office files」), driven
-// in Chromium at a wide window against stand-ins of the drive and of the artifact service, which stands the office
+// in Chromium at a wide window against stand-ins of the drive and of an office
 // engine: files dropped or pasted are written into the open folder, a paste into a field stays the field's text,
 // entries copied on the screen are pasted, entries are bookmarked and let go, an office file opens with its session's
 // token posted into its frame and never in an address, and a file shared with the owner opens read only.
@@ -39,21 +39,21 @@ window.addEventListener("message", (event) => {
 parent.postMessage(JSON.stringify({ MessageId: "App_LoadingStatus", Values: { Status: "Frame_Ready" } }), "*");
 </script></body></html>`;
 
-// What the artifact service was asked: each page of another host's file, and what the engine's page was posted.
+// What the office engine was asked: each page of another host's file, and what the engine's page was posted.
 interface Engine {
   hosted: unknown[];
   posted: { address: string; body: string }[];
 }
 
-// The office engine standing for `.docx`, routed after the drive's stand-in, whose answer says no engine stands.
+// The office engine standing for `.docx` under the name the drive's stand-in gives.
 async function standEngine(context: BrowserContext): Promise<Engine> {
   const engine: Engine = { hosted: [], posted: [] };
 
   await context.route(
-    (url) => url.pathname.startsWith("/artifact/"),
+    (url) => url.pathname.startsWith("/engine/"),
     async (route) => {
       const request = route.request();
-      const path = new URL(request.url()).pathname.slice("/artifact".length);
+      const path = new URL(request.url()).pathname.slice("/engine".length);
       const json = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
       if (path === "/office/formats") return json({ edit: ["docx"], view: [] });
@@ -61,7 +61,7 @@ async function standEngine(context: BrowserContext): Promise<Engine> {
       if (path === "/office/hosted") {
         engine.hosted.push(request.postDataJSON());
 
-        return json({ action: `${screen.origin}/artifact/office/editor/browser/x/cool.html?WOPISrc=source`, edits: true });
+        return json({ action: `${screen.origin}/engine/office/editor/browser/x/cool.html?WOPISrc=source`, edits: true });
       }
 
       if (path === "/office/editor/browser/x/cool.html") {

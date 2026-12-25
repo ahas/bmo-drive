@@ -8,10 +8,6 @@ token = "drive-token"
 [store]
 path = "/srv/bmo-drive/drive.db"
 
-[node]
-address = "http://127.0.0.1:3310"
-token = "node-token"
-
 # The receiver the hosted tool asks for the account a supervisor acts as. Where either stands empty, no call
 # of the hosted tool reaches a person.
 [receiver]

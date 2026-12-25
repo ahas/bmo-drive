@@ -1,6 +1,6 @@
-//! What the node service answers, as this service reads it (`docs/api.md`, 「The node service」): the node
-//! list read page after page, each kind of connection read out of the one shape the node service answers
-//! it in, and a refusal kept under the node service's own code. The node service is stood in on a
+//! What the machines service answers, as this service reads it (`docs/api.md`, 「The machines service」): the node
+//! list read page after page, each kind of connection read out of the one shape the machines service answers
+//! it in, and a refusal kept under the machines service's own code. The machines service is stood in on a
 //! loopback port; every stand-in takes the bearer token, so a call that sent none would be refused.
 
 use std::collections::HashMap;
@@ -12,7 +12,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
-use bmo_drive::clients::node::{Node, NodeError, Target};
+use bmo_drive::clients::machines::{Node, NodeError, Target};
 
 use crate::standins::serve_standin;
 
@@ -30,7 +30,7 @@ fn took_token(headers: &HeaderMap) -> bool {
   headers.get(axum::http::header::AUTHORIZATION).and_then(|one| one.to_str().ok()) == Some(BEARER)
 }
 
-/// The node list as the node service answers it: `items` and a `more` mark, the next page asked with the
+/// The node list as the machines service answers it: `items` and a `more` mark, the next page asked with the
 /// last node's name as `after`. Two pages stand here, so a reading that stops at the first is caught.
 fn listed(name: &str, this_machine: bool) -> Value {
   json!({
@@ -101,7 +101,7 @@ async fn the_node_list_is_read_page_after_page() {
   );
 }
 
-/// One node of each kind, each answered the whole way the node service answers it, the other kind's
+/// One node of each kind, each answered the whole way the machines service answers it, the other kind's
 /// fields null.
 async fn nodes_answering_targets() -> Node {
   let app = Router::new().route(

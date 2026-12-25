@@ -20,13 +20,14 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use crate::callers;
-use crate::clients::node::Node;
+use crate::clients::machines::Machines;
 use crate::clients::web::Web;
 use crate::console;
 use crate::declared;
 use crate::events::Events;
 use crate::owner::{OWNER_KEY, Owner};
 use crate::settings::Settings;
+use crate::slots::Filled;
 use crate::store::Store;
 
 pub use inventory;
@@ -59,8 +60,6 @@ pub enum Admission {
 pub enum Class {
   /// A route of the screens and the tool, reached as the person `Owner-Key` names.
   Screens,
-  /// A read of a project's source, reached as the person `Owner-Key` names.
-  Source,
   /// A read of a linked entry, for the person `Owner-Key` names, the key judged alone.
   Linked,
   /// A read a share link's holder makes, for no person.
@@ -277,8 +276,10 @@ pub struct Standing {
   pub settings: Arc<Settings>,
   /// The share links' and the events' store, open and migrated.
   pub store: Store,
-  /// The node service, at the address the settings name.
-  pub node: Node,
+  /// Whatever fills the slot of machines.
+  pub node: Arc<Machines>,
+  /// The services filling the slots.
+  pub slots: Arc<Filled>,
   /// The account service, asked who holds a relation on what this service keeps and on the machines it walks.
   pub web: Web,
   /// The keys whose space ownership the account service has been told in this service's life.
@@ -293,12 +294,13 @@ pub struct Standing {
 impl Standing {
   pub fn new(settings: Settings, store: Store) -> Self {
     let key = declared::own_key(&settings).ok();
-    let node = Node::new(&settings.node.address, &settings.node.token).with_key(key.clone());
     let token = settings.accounts.bearer().unwrap_or_else(|why| {
       eprintln!("bmo-drive: no relation is asked: {why}");
       String::new()
     });
-    let web = Web::new(&settings.accounts.address, &token).with_key(key);
+    let web = Web::new(&settings.accounts.address, &token).with_key(key.clone());
+    let slots = Arc::new(Filled::new(&settings.accounts.address, &token, key.as_deref()));
+    let node = Arc::new(Machines::new(slots.clone(), key));
     let events = Events::new(store.clone());
     let face = console::face_of(&settings, &web);
 
@@ -306,6 +308,7 @@ impl Standing {
       settings: Arc::new(settings),
       store,
       node,
+      slots,
       web,
       owned: Arc::default(),
       events,

@@ -133,8 +133,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The node list as the node service answers it now, this machine left out. */
+        /** The node list as the machines service answers it now, this machine left out. */
         get: operations["listNodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/office/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The service office files are opened with, none where nothing fills the office slot. */
+        get: operations["readOfficeEngine"];
         put?: never;
         post?: never;
         delete?: never;
@@ -691,6 +708,11 @@ export interface components {
         NodePage: {
             items: components["schemas"]["ListedNode"][];
             more: boolean;
+        };
+        /** @description The service office files are opened with. */
+        OfficeEngine: {
+            /** @description Its name as the console calls it; none where nothing fills the office slot. */
+            service: string | null;
         };
         /** @description What the office engine is told of a file it opens, in WOPI's CheckFileInfo shape. */
         OfficeFileInfo: {
@@ -1267,13 +1289,37 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The node list as the node service answers it now, this machine left out. */
+            /** @description The node list as the machines service answers it now, this machine left out. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["NodePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readOfficeEngine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The opaque key of the owner the caller acts for, 1 to 200 characters. */
+                "Owner-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The service office files are opened with, none where nothing fills the office slot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficeEngine"];
                 };
             };
             default: components["responses"]["Error"];
