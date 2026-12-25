@@ -208,6 +208,7 @@ async fn the_command_names_the_keys_it_added_and_never_a_value() {
   let ran = tokio::process::Command::new(env!("CARGO_BIN_EXE_bmo-drive"))
     .args(["settle-settings", "--file"])
     .arg(folder.join("release/settings.local.toml"))
+    .env("BMO_DATA_DIR", &folder)
     .kill_on_drop(true)
     .output()
     .await

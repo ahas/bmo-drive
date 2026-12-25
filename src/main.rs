@@ -146,6 +146,10 @@ fn shared(done: Result<Vec<String>, Failure>) -> ExitCode {
 /// earlier install wrote」): bmo-web's files read beside the file the link names, what was added said by key name
 /// alone, never a value.
 async fn settle_settings(file: Option<PathBuf>) -> ExitCode {
+  if let Err(why) = bmo_drive::settle::retire_console_lines() {
+    eprintln!("bmo-drive: {why}");
+    return ExitCode::FAILURE;
+  }
   let file = match file {
     Some(file) => file,
     None => match bmo_drive::settings::folder() {
