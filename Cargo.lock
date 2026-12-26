@@ -2783,6 +2783,7 @@ dependencies = [
 name = "receiver-client"
 version = "0.0.0"
 dependencies = [
+ "bmo-app-openapi",
  "reqwest",
  "schemars",
  "serde",
