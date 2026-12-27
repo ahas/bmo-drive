@@ -82,7 +82,8 @@ token = "{{token.receiver.service}}"
 address = "{{input.web.public-address}}files/share"
 
 [owners]
-command = "{{value.web.owner-account}}"
+# The owner's account: the first user of a fresh account service, whose ids count from 1.
+command = "1"
 
 [console]
 token = "{{token.drive.console}}"
