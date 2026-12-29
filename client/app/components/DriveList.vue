@@ -144,13 +144,9 @@
         <div v-if="marquee !== null" class="pointer-events-none absolute border border-primary bg-primary/10" :style="marqueeStyle" />
       </div>
 
-      <p
-        v-if="props.failure === '' && props.entries !== null && props.entries.length === 0"
-        class="pointer-events-none absolute inset-x-0 top-1/2 flex justify-center p-4 text-sm text-muted"
-        role="status"
-      >
-        {{ $t("drive.status.empty_folder") }}
-      </p>
+      <div v-if="props.failure === '' && props.entries !== null && props.entries.length === 0" class="pointer-events-none absolute inset-x-0 top-1/2">
+        <EmptyState :text="$t('drive.status.empty_folder')" class="p-4" role="status" />
+      </div>
 
       <!-- Files carried in from the desktop: the whole list says where they will land. -->
       <div

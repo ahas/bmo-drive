@@ -15,7 +15,7 @@
 
     <UAlert v-else-if="failed !== ''" color="error" variant="subtle" :description="failed" />
 
-    <p v-else-if="shares !== null && shares.length === 0" class="py-4 text-center text-sm text-muted">{{ $t("drive.status.no_shares") }}</p>
+    <EmptyState v-else-if="shares !== null && shares.length === 0" :text="$t('drive.status.no_shares')" class="py-4" />
 
     <ul v-else-if="shares !== null" class="flex flex-col gap-1" :aria-label="$t('drive.label.share_links')">
       <li v-for="share in shares" :key="share.token" class="flex items-center gap-3 px-2 py-2">
